@@ -11,7 +11,7 @@ Legend: [ ] todo · [~] in progress · [x] done · ∥ can run in parallel
 - [ ] P6 — `npx supabase login` and `npx supabase link --project-ref <ref>` (after T01)
 
 ## Phase 1 — Foundation
-- [ ] T01 — Base project (Vite + React + TS + Vitest + ESLint) with `validate` script and personal-data protection
+- [x] T01 — Base project (Vite + React + TS + Vitest + ESLint) with `validate` script and personal-data protection
   - Files: `package.json`, `vite.config.ts`, `src/main.tsx`, `src/App.tsx`, `.gitignore`, `.env.example`, `scripts/check-private.mjs`
   - Depends on: P1, P2
   - Acceptance: `npm run validate` (lint + types + tests + check-private) passes; `npm run dev` opens at http://127.0.0.1:5173; .gitignore has the list from @CLAUDE.md (data/, *.xlsx, *.xls, *.csv, *.ods, *.ofx, .env* except .env.example, supabase/.temp/; exception scripts/import/fixtures/); `git status` shows neither the spreadsheet nor `.env.local`; check-private fails if a .xlsx/.csv/.env is added to Git (test with a fake file and revert)

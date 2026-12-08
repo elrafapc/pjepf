@@ -1,0 +1,21 @@
+# Dependencies and build output
+node_modules/
+dist/
+coverage/
+*.log
+.DS_Store
+
+# Personal data — never in Git (see CLAUDE.md)
+data/
+*.xlsx
+*.xls
+*.csv
+*.ods
+*.ofx
+.env*
+!.env.example
+supabase/.temp/
+
+# Exception: fake parser fixtures only
+!scripts/import/fixtures/
+!scripts/import/fixtures/**
