@@ -96,3 +96,10 @@
 - Decision: every finance table has `unique (household_id, id)`, and references between finance rows are composite foreign keys on `(household_id, <ref>_id)`. Months are a `month_start` domain (day 1 only). Plan amounts are positive; transaction amounts are signed from the account's point of view.
 - Alternatives: triggers checking the household — more code, easy to forget on a new table.
 - Consequence: inserts must carry household_id; scripts/rls-check.ts proves a cross-household reference fails.
+
+## ADR-016 — Recurring item edits never reach the past
+- Date: 2026-12-08
+- Context: ADR-006 keeps history fixed, but some edits to a recurring item (default amount, start, end) would silently change months already lived.
+- Decision: in place, only name, category and the owner's-salary flag can be edited. Amounts change via `changeAmountFrom` (insert into recurring_amounts, or replace the change starting that same month; later changes are kept). "End from month X on" sets end_month = X − 1 and only ever shortens an item; X must be after the start month. Overrides and status changes upsert the (item, month) entry on demand, touching only the columns they set.
+- Alternatives: deleting later amount changes on a new change — loses scheduled changes the user entered on purpose.
+- Consequence: src/data/recurring.ts and src/data/monthEntries.ts expose no way to rewrite a past month; removing an item that should never have existed needs a separate, explicit delete (not in the MVP).

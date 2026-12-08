@@ -37,7 +37,7 @@ Legend: [ ] todo · [~] in progress · [x] done · ∥ can run in parallel
   - Files: `src/domain/recurrence.ts` + test
   - Depends on: T02
   - Acceptance: `buildMonth(month, items, amounts, entries)` → month items; precedence: monthly entry > current amount change > default; item outside start/end is hidden; one-off only in its month; tests: override in Mar does not change Feb/Apr; change from Jun applies Jun+ and not May; ended in Sep is gone in Oct
-- [ ] T07 — Recurrence and monthly entries data layer
+- [x] T07 — Recurrence and monthly entries data layer
   - Files: `src/data/recurring.ts`, `src/data/monthEntries.ts` + tests
   - Depends on: T05, T06
   - Acceptance: create/edit recurring item; override amount for one month; change amount from a month on; end from a month on; create one-off; mark paid/received and undo
