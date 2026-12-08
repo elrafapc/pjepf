@@ -156,3 +156,31 @@ export function markDone(ref: MonthItemRef): Promise<MonthEntry> {
 export function markPending(ref: MonthItemRef): Promise<MonthEntry> {
   return setStatus(ref, 'pending')
 }
+
+/** Changes a one-off's amount (one-offs exist in a single month, so no other month changes). */
+export async function updateOneOffAmount(entryId: string, amountCents: number): Promise<MonthEntry> {
+  assertCents(amountCents)
+  const { data, error } = await getClient()
+    .from('month_entries')
+    .update({ amount_cents: amountCents })
+    .eq('id', entryId)
+    .is('recurring_item_id', null)
+    .select(ENTRY_COLUMNS)
+    .single<MonthEntryRow>()
+  if (error) throw new Error(`Failed to update one-off: ${error.message}`)
+  return toMonthEntry(data)
+}
+
+/**
+ * Drops a recurring item's single-month override in that month, so the month follows the
+ * item's amount changes again. Status is kept. Does nothing when the month has no entry.
+ */
+export async function clearOverride(itemId: string, month: Month): Promise<void> {
+  assertMonth(month)
+  const { error } = await getClient()
+    .from('month_entries')
+    .update({ amount_cents: null })
+    .eq('recurring_item_id', itemId)
+    .eq('month', month)
+  if (error) throw new Error(`Failed to clear override: ${error.message}`)
+}

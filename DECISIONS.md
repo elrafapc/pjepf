@@ -90,16 +90,16 @@
 - Decision: goals stored as % change vs a baseline period (Jul–Dec/2026 average), computed from imported transactions; guardrail goal (cards + daily) prevents counting a card→debit shift as savings.
 - Consequence: depends on the history import (T21); goal values in SCOPE.md stay relative.
 
-## ADR-015 — Same-household references enforced by composite foreign keys
+## ADR-015 — Design system in the repo, UI kit before screens
 - Date: 2026-12-08
-- Context: foreign-key checks bypass RLS, so a member could link a row to another household's row by its id (e.g. a transaction on someone else's account).
-- Decision: every finance table has `unique (household_id, id)`, and references between finance rows are composite foreign keys on `(household_id, <ref>_id)`. Months are a `month_start` domain (day 1 only). Plan amounts are positive; transaction amounts are signed from the account's point of view.
-- Alternatives: triggers checking the household — more code, easy to forget on a new table.
-- Consequence: inserts must carry household_id; scripts/rls-check.ts proves a cross-household reference fails.
+- Context: screens must look consistent and match the approved mockups without paying for rework in every screen task.
+- Decision: the "Finanças" design system (calm-ledger look, Manrope, pine/brass/clay) lives in `design/tokens.json`, `design/DESIGN.md` and `design/SCREENS.md`; T07a generates `src/ui/tokens.css` and builds the UI kit and app shell once; every screen task composes from `src/ui`. Plain CSS with variables, no UI library.
+- Alternatives: a UI library (MUI, Chakra) — another look to fight and more weight; styling each screen ad hoc — inconsistency and rework.
+- Consequence: a token change is one edit + `npm run tokens`; mockups stay in the Claude Design canvas as visual reference, not in the repo.
 
-## ADR-016 — Recurring item edits never reach the past
+## ADR-016 — Personal income outside the business
 - Date: 2026-12-08
-- Context: ADR-006 keeps history fixed, but some edits to a recurring item (default amount, start, end) would silently change months already lived.
-- Decision: in place, only name, category and the owner's-salary flag can be edited. Amounts change via `changeAmountFrom` (insert into recurring_amounts, or replace the change starting that same month; later changes are kept). "End from month X on" sets end_month = X − 1 and only ever shortens an item; X must be after the start month. Overrides and status changes upsert the (item, month) entry on demand, touching only the columns they set.
-- Alternatives: deleting later amount changes on a new change — loses scheduled changes the user entered on purpose.
-- Consequence: src/data/recurring.ts and src/data/monthEntries.ts expose no way to rewrite a past month; removing an item that should never have existed needs a separate, explicit delete (not in the MVP).
+- Context: "Outras entradas" (e.g. a sibling's health-plan reimbursement) was ambiguous between business and personal money.
+- Decision: renamed "Entradas pessoais", shown in a separate "Pessoa física" block; kind personal_income enters the checking account when received; it is NOT part of net profit, tithe base or budget base.
+- Alternatives: count it in personal income — a reimbursement would be tithed and inflate the budget.
+- Consequence: it raises the checking balance and, at month close, the leftover suggested for savings.

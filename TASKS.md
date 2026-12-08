@@ -9,45 +9,50 @@ Legend: [ ] todo · [~] in progress · [x] done · ∥ can run in parallel
 - [ ] P4 — Supabase → Authentication: turn off "Allow new users to sign up"; create the 2 users (email + password); Site URL and Redirect URLs `http://127.0.0.1:5173`
 - [ ] P5 — Create `.env.local` with `VITE_SUPABASE_URL=` and `VITE_SUPABASE_PUBLISHABLE_KEY=`
 - [ ] P6 — `npx supabase login` and `npx supabase link --project-ref <ref>` (after T01)
+- [ ] P7 — Copy `design/` (tokens.json, DESIGN.md, SCREENS.md) to the repo root
 
 ## Phase 1 — Foundation
-- [x] T01 — Base project (Vite + React + TS + Vitest + ESLint) with `validate` script and personal-data protection
+- [ ] T01 — Base project (Vite + React + TS + Vitest + ESLint) with `validate` script and personal-data protection
   - Files: `package.json`, `vite.config.ts`, `src/main.tsx`, `src/App.tsx`, `.gitignore`, `.env.example`, `scripts/check-private.mjs`
   - Depends on: P1, P2
   - Acceptance: `npm run validate` (lint + types + tests + check-private) passes; `npm run dev` opens at http://127.0.0.1:5173; .gitignore has the list from @CLAUDE.md (data/, *.xlsx, *.xls, *.csv, *.ods, *.ofx, .env* except .env.example, supabase/.temp/; exception scripts/import/fixtures/); `git status` shows neither the spreadsheet nor `.env.local`; check-private fails if a .xlsx/.csv/.env is added to Git (test with a fake file and revert)
-- [x] T02 ∥ — Base domain: money and month
+- [ ] T02 ∥ — Base domain: money and month
   - Files: `src/domain/money.ts`, `src/domain/month.ts` + tests
   - Depends on: T01
   - Acceptance: `parseBRL("1.234,56") = 123456`; `formatBRL(123456) = "R$ 1.234,56"`; negatives; round half up; `addMonths`, `monthLabel("2026-12-01") = "dez/2026"`, `isBetween(month, start, end?)`
-- [x] T03 — Supabase client + email/password login
+- [ ] T03 — Supabase client + email/password login
   - Files: `src/data/client.ts`, `src/data/auth.ts`, `src/pages/Login.tsx`, `src/App.tsx` + tests
   - Depends on: T01, P3–P5 · allowed dependencies: @supabase/supabase-js, react-router-dom
   - Acceptance: email/password login; session persists on reload; Sign out button; protected route redirects to Login; no sign-up link; UI does not import the client
-- [x] T04 — Household schema + RLS
+- [ ] T04 — Household schema + RLS
   - Files: `supabase/migrations/0001_household.sql`, `scripts/setup-household.sql`, `scripts/rls-check.ts`, `src/data/household.ts`
   - Depends on: T03, P6
   - Acceptance: households (name, tithe_base default 'personal_income', envelope_cents default 600000), household_members (household_id, user_id); `is_member()` function; setup-household.sql creates the household and links the 2 emails (emails as parameters, not hardcoded); rls-check proves a user outside the household can neither read nor change anything
 
 ## Phase 2 — Core
-- [~] T05 — Finance schema + RLS + types
+- [ ] T05 — Finance schema + RLS + types
   - Files: `supabase/migrations/0002_finance.sql`, `src/data/types.ts`, `scripts/rls-check.ts`
   - Depends on: T04
   - Acceptance: tables with household_id and RLS: accounts (type checking/savings/card, name, bank, opening balance, opening date, goal, closing day, due day, archived), categories (name, icon, archived), recurring_items (kind: business_revenue/business_cost/personal_income/fixed/other_outflow, name, default amount, start month, nullable end month, is_owner_salary, category_id), recurring_amounts (item, from month, amount), month_entries (month, null item = one-off, kind, name, amount, status, transaction_id), transactions (account_id, date, competence_month, signed amount, type, category_id, description, transfer_group, invoice_month, installment i/N, purchase_group, month_entry_id, debt_id, import_batch, created_by), debts, debt_balances (month, balance), budget_percentages (null month = global, group, %), month_settings (month, no_tithe, offering, envelope, closed_at); money as bigint cents; rls-check covers all
-- [x] T06 — Recurrence rule (pure)
+- [ ] T06 — Recurrence rule (pure)
   - Files: `src/domain/recurrence.ts` + test
   - Depends on: T02
   - Acceptance: `buildMonth(month, items, amounts, entries)` → month items; precedence: monthly entry > current amount change > default; item outside start/end is hidden; one-off only in its month; tests: override in Mar does not change Feb/Apr; change from Jun applies Jun+ and not May; ended in Sep is gone in Oct
-- [x] T07 — Recurrence and monthly entries data layer
+- [ ] T07 — Recurrence and monthly entries data layer
   - Files: `src/data/recurring.ts`, `src/data/monthEntries.ts` + tests
   - Depends on: T05, T06
   - Acceptance: create/edit recurring item; override amount for one month; change amount from a month on; end from a month on; create one-off; mark paid/received and undo
+- [x] T07a ∥ — UI foundation: tokens + UI kit + app shell
+  - Files: `scripts/build-tokens.mjs`, `src/ui/tokens.css`, `src/ui/*.tsx` + tests, `index.html` (Manrope link), `src/App.tsx` (routes inside AppShell)
+  - Depends on: T03 (can run in parallel with T04–T07)
+  - Acceptance: `npm run tokens` generates `src/ui/tokens.css` from `design/tokens.json` (light on :root, dark under prefers-color-scheme, type classes, spacing, radius); every component in the @design/DESIGN.md UI kit table exists with a test (render + main interaction); MonthPicker: arrows cross year boundaries, sheet picks year/month, "Ir para o mês atual"; BottomSheet traps focus and closes on Esc; ProgressBar tone switches at 80% and 100%; AppShell + BottomNav wrap all protected routes (placeholder pages for Início, Mês, Contas, Relatórios, Mais); no hardcoded hex outside tokens.css; text contrast ≥ 4.5:1 in both themes
 - [ ] T08 — Month: income (business and personal)
   - Files: `src/domain/business.ts` + test, `src/pages/Month.tsx`, `src/components/IncomeSection.tsx`
-  - Depends on: T07
+  - Depends on: T07, T07a
   - Acceptance: net profit = revenue − costs (owner's salary included); personal income = owner's salary + net profit; fake-data test: revenue 10,000.00, costs 3,000.00 (owner's salary 1,000.00) → net profit 7,000.00 and personal income 8,000.00; unreceived revenue shown as "a receber"; previous/next month navigation; edit amount and mark received in ≤ 2 taps
 - [ ] T09 — Accounts: checking and savings boxes
   - Files: `src/domain/balances.ts` + test, `src/data/accounts.ts`, `src/data/transactions.ts` + tests, `src/pages/Accounts.tsx`
-  - Depends on: T05
+  - Depends on: T05, T07a
   - Acceptance: balance = opening + transactions (test); savings box with bank, goal and % reached; movements: deposit (transfer checking → savings), yield, withdrawal only with mandatory reason (highlighted); weekly reconciliation: entering the real checking balance creates an "unidentified" adjustment; marking owner's salary/profit distribution as received (T08) creates income in checking
 - [ ] T10 — Month: fixed expenses and other outflows
   - Files: `src/components/ExpenseSection.tsx` + test
@@ -107,10 +112,10 @@ Legend: [ ] todo · [~] in progress · [x] done · ∥ can run in parallel
   - Acceptance: goals table (name, metric, baseline start/end month, target %, deadline month); defaults from @SCOPE.md: card statements −80%, cards + daily −50% (baseline Jul–Dec/2026 average, deadline Jun/2027), savings ≥ 15% of personal income for 3 consecutive months, unidentified ≤ 5% of envelope; baseline computed from history, never typed; each goal shows baseline, current month, % change and on-track/off-track status; fake-data test: baseline 10,000.00, current 3,000.00 → −70%, target −80% → off-track; panel on the dashboard
 
 ## Phase 5 — Release
-- [ ] T23 — Mobile layout + navigation
-  - Files: `src/components/AppShell.tsx`, `NavBar.tsx` + test, CSS
+- [ ] T23 — Desktop layout + polish
+  - Files: `src/ui/AppShell.tsx`, `src/ui/SideNav.tsx` + test, CSS
   - Depends on: T19, T22
-  - Acceptance: below 768px, bottom navigation (Início, Mês, Contas, Relatórios, Mais); "+ Gasto" always visible; touch ≥ 44px; no horizontal scroll at 375px; AA contrast
+  - Acceptance: ≥ 1024px: side nav replaces bottom nav, cards in a 2-column grid; < 768px unchanged from T07a; no horizontal scroll at 375px; every screen checked against @design/SCREENS.md; empty and loading states present
 - [ ] T24 — Deploy to Vercel
   - Files: `vercel.json`, `README.md`
   - Depends on: T23
@@ -130,6 +135,7 @@ Legend: [ ] todo · [~] in progress · [x] done · ∥ can run in parallel
 
 TASK: TXX — <one-line goal>
 CONTEXT: @CLAUDE.md @SCOPE.md @TASKS.md @DECISIONS.md @<relevant files>
+(screen tasks also: @design/DESIGN.md @design/SCREENS.md)
 DO:
 - Implement TXX as described in TASKS.md
 DON'T:

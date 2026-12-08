@@ -12,13 +12,17 @@ Household finance manager (2 users, same view): business income, checking accoun
 - Install: `npm install`
 - Run: `npm run dev` → http://127.0.0.1:5173
 - Validate (lint + types + tests + check-private): `npm run validate`  ← run before finishing any task
-- Migrations: `supabase/migrations/*.sql`, apply with `npx supabase db push`
+- Migrations: `supabase/migrations/*.sql`, apply with `npx supabase db push --remote`
+- RLS check (local, needs secret key): `npm run rls-check`
+- Design tokens: `npm run tokens` (design/tokens.json → src/ui/tokens.css)
 - Import (local only): `npm run import:parse -- <file.xlsx>` and `npm run import:load -- <file.csv>`
 
 ## Structure
 - `src/data/` — ALL Supabase access. The UI never imports the Supabase client.
 - `src/domain/` — pure, 100% tested rules: money, month, recurrence, business, tithe, installments, balances, budget, goals
-- `src/pages/`, `src/components/` — UI
+- `src/ui/` — design tokens (generated CSS) and the UI kit; screens build only from it
+- `src/pages/`, `src/components/` — screens and screen sections
+- `design/` — tokens.json, DESIGN.md (rules + UI kit), SCREENS.md (screen specs)
 - `scripts/import/` — spreadsheet parser and loader
 - `data/` — spreadsheet, CSVs and import reports (NEVER in Git)
 - Tests: `*.test.ts(x)` next to the tested file
@@ -40,9 +44,10 @@ Household finance manager (2 users, same view): business income, checking accoun
 - Account/savings balances change only through transactions; never an editable field.
 - Editing a month never changes another; amount changes are always "from month X on".
 - Every table has `household_id` + RLS via `is_member()`; a table without RLS does not pass.
-- `.env.local`: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`. `SUPABASE_SECRET_KEY` only in scripts/import, never with the VITE_ prefix, never committed.
+- `.env.local`: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`. `SUPABASE_SECRET_KEY` only in local scripts (scripts/import, scripts/rls-check.ts), never with the VITE_ prefix, never committed.
+- Supabase CLI targets the local stack by default: use `--remote` for the linked project (e.g. `npx supabase db push --remote`).
 - Supabase mocked in UI tests.
-- Mobile-first: touch targets ≥ 44px, no horizontal scroll at 375px.
+- UI: follow @design/DESIGN.md; use `src/ui` components and CSS variables, never a hardcoded hex/px a token covers; mobile-first, touch targets ≥ 44px, no horizontal scroll at 375px.
 - Do not add dependencies without asking. Do not refactor outside the task. Targeted edits.
 
 ## Workflow

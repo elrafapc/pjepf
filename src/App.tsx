@@ -1,12 +1,16 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
-import { onAuthChange, signOut, type AuthUser } from './data/auth.ts'
+import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
+import { onAuthChange, type AuthUser } from './data/auth.ts'
+import Accounts from './pages/Accounts.tsx'
+import Dashboard from './pages/Dashboard.tsx'
 import Login from './pages/Login.tsx'
+import Month from './pages/Month.tsx'
+import More from './pages/More.tsx'
+import Reports from './pages/Reports.tsx'
+import { AppShell } from './ui/AppShell.tsx'
 
 const text = {
-  title: 'Finanças',
   loading: 'Carregando…',
-  signOut: 'Sair',
 }
 
 type RedirectState = { from?: string } | null
@@ -23,17 +27,6 @@ function LoginRoute({ user }: { user: AuthUser | null }) {
   return <Login />
 }
 
-function Home() {
-  return (
-    <main>
-      <h1>{text.title}</h1>
-      <button type="button" onClick={() => void signOut()} style={{ minHeight: 44 }}>
-        {text.signOut}
-      </button>
-    </main>
-  )
-}
-
 export default function App() {
   // undefined = session not resolved yet; null = signed out
   const [user, setUser] = useState<AuthUser | null | undefined>(undefined)
@@ -46,13 +39,20 @@ export default function App() {
     <Routes>
       <Route path="/login" element={<LoginRoute user={user} />} />
       <Route
-        path="/"
         element={
           <RequireAuth user={user}>
-            <Home />
+            <AppShell>
+              <Outlet />
+            </AppShell>
           </RequireAuth>
         }
-      />
+      >
+        <Route path="/" element={<Dashboard />} />
+        <Route path="/mes/:month?" element={<Month />} />
+        <Route path="/contas" element={<Accounts />} />
+        <Route path="/relatorios" element={<Reports />} />
+        <Route path="/mais" element={<More />} />
+      </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )

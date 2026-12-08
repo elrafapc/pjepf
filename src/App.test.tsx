@@ -44,21 +44,53 @@ describe('App', () => {
     expect(screen.queryByRole('button', { name: 'Sair' })).not.toBeInTheDocument()
   })
 
-  it('shows the app with a Sign out button when a session exists (e.g. after reload)', () => {
+  it('shows the home screen inside the app shell when a session exists (e.g. after reload)', () => {
     renderAt('/')
     act(() => emit(user))
-    expect(screen.getByRole('heading', { name: 'Finanças' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Sair' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Início' })).toBeInTheDocument()
+    expect(screen.getByRole('navigation', { name: 'Principal' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Gasto' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Início' })).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('links the bottom nav to the Month page', () => {
+    renderAt('/')
+    act(() => emit(user))
+    expect(screen.getByRole('link', { name: 'Mês' })).toHaveAttribute('href', '/mes')
+  })
+
+  it.each([
+    ['/contas', 'Contas'],
+    ['/relatorios', 'Relatórios'],
+    ['/mais', 'Mais'],
+  ])('renders %s inside the app shell with its tab active', (path, title) => {
+    renderAt(path)
+    act(() => emit(user))
+    expect(screen.getByRole('heading', { level: 1, name: title })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: title })).toHaveAttribute('aria-current', 'page')
+  })
+
+  it.each(['/contas', '/relatorios', '/mais'])('protects %s', (path) => {
+    renderAt(path)
+    act(() => emit(null))
+    expect(screen.getByRole('button', { name: 'Entrar' })).toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: 'Principal' })).not.toBeInTheDocument()
+  })
+
+  it('protects the Month page', () => {
+    renderAt('/mes/2026-03')
+    act(() => emit(null))
+    expect(screen.getByRole('button', { name: 'Entrar' })).toBeInTheDocument()
   })
 
   it('sends a signed-in user away from /login', () => {
     renderAt('/login')
     act(() => emit(user))
-    expect(screen.getByRole('button', { name: 'Sair' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Início' })).toBeInTheDocument()
   })
 
-  it('returns to Login after signing out', () => {
-    renderAt('/')
+  it('signs out from Mais and returns to Login', () => {
+    renderAt('/mais')
     act(() => emit(user))
     fireEvent.click(screen.getByRole('button', { name: 'Sair' }))
     expect(signOut).toHaveBeenCalled()

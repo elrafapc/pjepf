@@ -1,0 +1,539 @@
+/* Base styles and UI kit. Colors, type, spacing and radius come only from tokens.css. */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--surface);
+  color: var(--ink);
+  font: var(--text-body);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+a {
+  color: var(--pine);
+}
+
+:focus-visible {
+  outline: 2px solid var(--pine);
+  outline-offset: 2px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------- AppShell ---------- */
+.app-shell {
+  --nav-height: 72px;
+  min-height: 100dvh;
+}
+
+.app-shell__main {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: var(--space-8) var(--space-4)
+    calc(var(--nav-height) + 48px + var(--space-8) + env(safe-area-inset-bottom));
+  overflow-x: hidden;
+}
+
+/* ---------- BottomNav ---------- */
+.bottom-nav {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 10;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  height: calc(72px + env(safe-area-inset-bottom));
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--surface-raised);
+  border-top: 1px solid var(--line);
+}
+
+.bottom-nav__item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-width: 0;
+  min-height: 44px;
+  color: var(--ink-muted);
+  text-decoration: none;
+  font: var(--text-caption);
+}
+
+.bottom-nav__item[aria-current='page'] {
+  color: var(--pine);
+  font-weight: 700;
+}
+
+/* ---------- FabGasto ---------- */
+.fab-gasto {
+  position: fixed;
+  right: var(--space-4);
+  bottom: calc(72px + var(--space-4) + env(safe-area-inset-bottom));
+  z-index: 11;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 48px;
+  padding: 0 var(--space-6) 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: var(--pine);
+  color: var(--on-pine);
+  font: var(--text-heading);
+  cursor: pointer;
+}
+
+/* ---------- Button ---------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 48px;
+  padding: 0 var(--space-4);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  font: var(--text-label);
+  cursor: pointer;
+}
+
+.btn--primary {
+  background: var(--pine);
+  color: var(--on-pine);
+}
+
+.btn--secondary {
+  background: var(--surface-raised);
+  border-color: var(--pine);
+  color: var(--pine);
+}
+
+.btn--ghost {
+  background: transparent;
+  color: var(--pine);
+}
+
+.btn--block {
+  width: 100%;
+}
+
+.btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+/* ---------- Chip ---------- */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+  color: var(--ink);
+  font: var(--text-label);
+  cursor: pointer;
+}
+
+.chip[aria-pressed='true'] {
+  background: var(--pine-soft);
+  border-color: var(--pine);
+  color: var(--pine);
+}
+
+/* ---------- Badge ---------- */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  font: var(--text-caption);
+  white-space: nowrap;
+}
+
+.badge--neutral {
+  background: var(--surface);
+  color: var(--ink-muted);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.badge--estimated {
+  background: var(--brass-soft);
+  color: var(--brass);
+}
+
+.badge--alert {
+  background: var(--clay-soft);
+  color: var(--clay);
+}
+
+.badge--ok {
+  background: var(--pine-soft);
+  color: var(--pine);
+}
+
+/* ---------- Card / StatCard ---------- */
+.card {
+  padding: var(--space-4);
+  background: var(--surface-raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+
+.card + .card {
+  margin-top: var(--space-6);
+}
+
+.card__header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.card__title {
+  font: var(--text-heading);
+}
+
+.card__aside {
+  color: var(--ink-muted);
+  font: var(--text-label);
+}
+
+.stat__label {
+  color: var(--ink-muted);
+  font: var(--text-label);
+}
+
+.stat__amount {
+  margin-top: var(--space-1);
+  font: var(--text-amount-xl);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.stat__amount--negative {
+  color: var(--clay);
+}
+
+.stat__hint {
+  margin-top: var(--space-2);
+  font: var(--text-caption);
+}
+
+.tone-neutral {
+  color: var(--ink-muted);
+}
+
+.tone-estimated {
+  color: var(--brass);
+}
+
+.tone-alert {
+  color: var(--clay);
+}
+
+.tone-ok {
+  color: var(--pine);
+}
+
+/* ---------- ItemRow ---------- */
+.item-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 56px;
+  padding: var(--space-1) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.item-row:last-child {
+  border-bottom: 0;
+}
+
+.item-row__toggle {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin-left: calc(-1 * var(--space-2));
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.item-row__check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--ink-muted);
+  border-radius: 50%;
+  color: var(--on-pine);
+}
+
+.item-row__toggle[aria-checked='true'] .item-row__check {
+  background: var(--pine);
+  border-color: var(--pine);
+}
+
+.item-row__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--brass);
+}
+
+.item-row__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.item-row__name {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.item-row__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--ink-muted);
+  font: var(--text-caption);
+}
+
+.item-row__amount {
+  flex: none;
+  min-height: 44px;
+  padding: 0 var(--space-2);
+  margin-right: calc(-1 * var(--space-2));
+  border: 0;
+  background: none;
+  font: var(--text-heading);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.item-row--paid .item-row__amount {
+  color: var(--ink-muted);
+}
+
+/* ---------- ProgressBar ---------- */
+.progress__head {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-1);
+  font: var(--text-label);
+}
+
+.progress__label {
+  color: var(--ink-muted);
+}
+
+.progress__value {
+  font-variant-numeric: tabular-nums;
+}
+
+.progress__track {
+  height: 8px;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--pine-soft);
+}
+
+.progress__fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--pine);
+}
+
+.progress--warn .progress__fill {
+  background: var(--brass);
+}
+
+.progress--warn .progress__value {
+  color: var(--brass);
+}
+
+.progress--over .progress__fill {
+  background: var(--clay);
+}
+
+.progress--over .progress__value {
+  color: var(--clay);
+}
+
+/* ---------- BottomSheet ---------- */
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgb(0 0 0 / 0.45);
+}
+
+.sheet {
+  width: 100%;
+  max-width: 640px;
+  max-height: 90dvh;
+  overflow-y: auto;
+  padding: var(--space-2) var(--space-4) calc(var(--space-6) + env(safe-area-inset-bottom));
+  background: var(--surface-raised);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+
+.sheet__handle {
+  width: 40px;
+  height: 4px;
+  margin: 0 auto var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--line);
+}
+
+.sheet__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+
+.sheet__title {
+  font: var(--text-title);
+}
+
+/* ---------- MonthPicker ---------- */
+.month-picker {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+.month-picker__label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 44px;
+  padding: 0 var(--space-2);
+  border: 0;
+  background: none;
+  font: var(--text-title);
+  cursor: pointer;
+}
+
+.month-sheet__year {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-3);
+  font: var(--text-heading);
+}
+
+.month-sheet__grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+
+.month-sheet__grid .chip {
+  justify-content: center;
+  padding: 0;
+}
+
+/* ---------- AmountInput / EditAmountSheet ---------- */
+.field {
+  display: block;
+}
+
+.field__label {
+  display: block;
+  margin-bottom: var(--space-1);
+  color: var(--ink-muted);
+  font: var(--text-label);
+}
+
+.amount-input {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--ink-muted);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+  font: var(--text-amount-xl);
+  font-variant-numeric: tabular-nums;
+}
+
+.edit-amount {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.btn--danger {
+  color: var(--clay);
+}

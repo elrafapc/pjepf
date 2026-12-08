@@ -19,7 +19,7 @@ Mobile-first household finance manager: business income, checking account, savin
 
 ## Prerequisites
 
-- Node.js 20+
+- Node.js 24+ (runs `.ts` scripts natively)
 - Supabase account (project created, public sign-up disabled)
 - Supabase CLI via `npx supabase`
 
@@ -37,7 +37,7 @@ npm run dev                  # http://127.0.0.1:5173
 |---|---|---|
 | `VITE_SUPABASE_URL` | `.env.local` and Vercel | Project URL |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | `.env.local` and Vercel | Public key |
-| `SUPABASE_SECRET_KEY` | `.env.local` only | Used only by import scripts. Never on Vercel, never with the `VITE_` prefix |
+| `SUPABASE_SECRET_KEY` | `.env.local` only | Used only by local scripts (import, rls-check). Never on Vercel, never with the `VITE_` prefix |
 
 ## Scripts
 
@@ -46,7 +46,9 @@ npm run dev                  # http://127.0.0.1:5173
 | `npm run dev` | Start the app locally |
 | `npm run validate` | Lint + types + tests + private-data check (required before commit) |
 | `npm run build` | Production build |
-| `npx supabase db push` | Apply database migrations |
+| `npm run tokens` | Generate `src/ui/tokens.css` from `design/tokens.json` |
+| `npx supabase db push --remote` | Apply database migrations to the linked project |
+| `npm run rls-check` | Prove users outside a household can't read or write its data |
 | `npm run import:parse -- data/NEW_FINANCE_SHEET.xlsx` | Generate `data/import.csv` for review |
 | `npm run import:load -- data/import.csv` | Load history (`--dry-run` to simulate) |
 
@@ -57,11 +59,13 @@ src/
   domain/      pure, tested rules (money, month, recurrence, tithe, installments, balances, budget, goals)
   data/        single access point to Supabase
   pages/       screens
-  components/  UI components
+  ui/          design tokens (generated) and UI kit
+  components/  screen sections
 supabase/
   migrations/  database schema (SQL)
 scripts/
   import/      spreadsheet parser and loader
+design/        tokens.json, DESIGN.md, SCREENS.md
 data/          spreadsheet and CSVs (not in Git)
 ```
 
@@ -102,6 +106,8 @@ Personal financial data never goes into the repository. `.gitignore` blocks spre
 - [DECISIONS.md](DECISIONS.md) — technical decisions (ADRs)
 - [TASKS.md](TASKS.md) — backlog
 - [CLAUDE.md](CLAUDE.md) — instructions for Claude Code
+- [design/DESIGN.md](design/DESIGN.md) — design rules and UI kit
+- [design/SCREENS.md](design/SCREENS.md) — screen specs
 
 ## Deployment
 

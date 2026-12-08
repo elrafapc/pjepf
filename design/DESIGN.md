@@ -1,0 +1,57 @@
+# Design — Finanças
+
+Source of truth: the "Finanças" design system (tokens in `design/tokens.json`). Screens: `design/SCREENS.md`.
+Look: a calm ledger. Warm paper, dark ink, one brand green; color only when something needs attention.
+
+## Principles
+1. Numbers first: amounts are the largest, darkest text on a card; labels small above them in `ink-muted`.
+2. Lines, not shadows: cards are `surface-raised` + 1px `line` border. No shadows, no gradients.
+3. Color means something: `pine` = brand/primary action; `brass` = look soon (estimated, pending, envelope > 80%); `clay` = problem (overspend, savings withdrawal, high unidentified).
+4. Never color alone: status always pairs with an icon or sign (✓, ▲, dot, −).
+5. Positive balances are `ink`, not green. Only negatives/overspend turn `clay`.
+6. One `pine` primary button per screen. Touch targets ≥ 44px.
+
+## Tokens → CSS
+`src/ui/tokens.css` is generated from `design/tokens.json` by `scripts/build-tokens.mjs`:
+- colors → `--<name>` on `:root` (light) and inside `@media (prefers-color-scheme: dark)` (dark)
+- type styles → `--font-sans` plus utility classes `.t-amount-xl`, `.t-title`, `.t-heading`, `.t-body`, `.t-label`, `.t-caption`
+- spacing → `--space-1..8`; radius → `--radius-sm|md|lg`
+Never hardcode a hex or px value that a token covers. Amounts use `font-variant-numeric: tabular-nums` (`.num`).
+Font: Manrope (Google Fonts link in `index.html`, weights 400/500/600/700).
+
+## Type
+| Class | Size/line/weight | Use |
+|---|---|---|
+| `.t-amount-xl` | 32/36 700 | headline number of a card |
+| `.t-title` | 20/26 700 | screen and sheet titles |
+| `.t-heading` | 16/22 600 | card titles, row amounts |
+| `.t-body` | 15/22 400 | row names, text |
+| `.t-label` | 13/18 600 | labels, chips, buttons |
+| `.t-caption` | 12/16 500 | badges, dates, helper text |
+
+## UI kit (`src/ui/`) — every screen builds from these
+| Component | Props (summary) | Notes |
+|---|---|---|
+| `AppShell` | `children` | scroll area + `BottomNav` + `FabGasto`; side margin `space-4` |
+| `BottomNav` | `active` | 5 items: Início, Mês, Contas, Relatórios, Mais; active `pine`, others `ink-muted`; 72px tall |
+| `FabGasto` | `onClick` | floating "+ Gasto", `pine`, `radius-lg`, above nav, bottom-right |
+| `MonthPicker` | `month`, `onChange` | ‹ label ▾ ›; arrows ±1 month across years; label opens a sheet with year ‹ › and a 4×3 month grid + "Ir para o mês atual" |
+| `Card` | `title?`, `aside?`, `children` | `surface-raised`, `line`, `radius-md`, padding `space-4` |
+| `StatCard` | `label`, `amount`, `hint?`, `hintTone?` | label above `.t-amount-xl` |
+| `ItemRow` | `name`, `amount`, `badge?`, `status`, `onToggle`, `onEditAmount` | min 56px; paid = ✓ + amount `ink-muted`; pending = `brass` dot |
+| `Badge` | `tone: neutral|estimated|alert|ok` | `.t-caption`, `radius-sm`, soft bg + strong text |
+| `ProgressBar` | `value`, `max`, `label?` | 8px; track `pine-soft`; fill `pine`, `brass` > 80%, `clay` > 100%; % also written |
+| `Button` | `variant: primary|secondary|ghost` | primary `pine`/`on-pine`, `radius-md`, height 48 |
+| `Chip` | `selected`, `onClick` | selected `pine-soft` + `pine` border/text |
+| `BottomSheet` | `open`, `title`, `onClose`, `children` | `surface-raised`, top radius `radius-lg`, grab handle, dim backdrop, focus trapped, Esc closes |
+| `AmountInput` | `value` (cents), `onChange` | BRL mask from digits; numeric keypad on mobile |
+| `InfoTip` | `text` | small ⓘ icon button (44px hit area) that opens a short popover/sheet with the help text; `aria-label="Ajuda: <title>"` |
+| `ItemFormSheet` | `kind`, `onSave` | BottomSheet form: Nome, Valor (AmountInput), Frequência (Todo mês / Só uma vez as a segmented control), Mês inicial (month select in pt-BR, never the browser's English date picker), "Sem data de fim" checkbox (default on) revealing Mês final, "É o pró-labore" only for business costs; one primary "Salvar" |
+| `Field` | `label`, `help?`, `error?`, `children` | label `.t-label` above input; inputs 48px, `radius-sm`, 1px `ink-muted` border, focus ring `pine`; help/error `.t-caption` below |
+| `EditAmountSheet` | `item`, `onSave(scope)` | value + "Só este mês" / "A partir deste mês" + "Encerrar a partir deste mês" |
+
+## Voice (UI copy pt-BR)
+Short and plain: "Falta pagar", "Conferir saldo", "Mover para caixinha". Verb-first buttons, sentence case. No exclamation marks, no emoji. Money `R$ 1.234,56`, negative `−R$ 85,00`, months `dez/2026`.
+
+## Icons
+One outline set, 24px, 1.75 stroke (Lucide-style), inline SVG. `ink-muted` by default, status color when carrying status. `aria-hidden` on decorative icons; `aria-label` on icon-only buttons.

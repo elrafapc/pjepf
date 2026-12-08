@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vitest'
+import {
+  businessCosts,
+  businessRevenue,
+  netProfit,
+  otherIncome,
+  ownerSalary,
+  personalIncome,
+  revenueToReceive,
+  type IncomeItem,
+} from './business.ts'
+
+// Fake values only.
+function item(kind: IncomeItem['kind'], amountCents: number, extra: Partial<IncomeItem> = {}): IncomeItem {
+  return { kind, amountCents, isOwnerSalary: false, status: 'pending', ...extra }
+}
+
+const acceptance = [
+  item('business_revenue', 1_000_000),
+  item('business_cost', 100_000, { isOwnerSalary: true }),
+  item('business_cost', 200_000),
+]
+
+describe('business income', () => {
+  it('revenue 10,000.00, costs 3,000.00 (owner salary 1,000.00) → net profit 7,000.00, personal income 8,000.00', () => {
+    expect(businessRevenue(acceptance)).toBe(1_000_000)
+    expect(businessCosts(acceptance)).toBe(300_000)
+    expect(ownerSalary(acceptance)).toBe(100_000)
+    expect(netProfit(acceptance)).toBe(700_000)
+    expect(personalIncome(acceptance)).toBe(800_000)
+  })
+
+  it('adds other personal income to personal income, not to net profit', () => {
+    const items = [...acceptance, item('personal_income', 50_000)]
+    expect(otherIncome(items)).toBe(50_000)
+    expect(netProfit(items)).toBe(700_000)
+    expect(personalIncome(items)).toBe(850_000)
+  })
+
+  it('ignores outflow kinds', () => {
+    const items = [...acceptance, item('fixed', 99_999), item('other_outflow', 11_111)]
+    expect(netProfit(items)).toBe(700_000)
+    expect(personalIncome(items)).toBe(800_000)
+  })
+
+  it('only counts the owner salary flag on business costs', () => {
+    expect(ownerSalary([item('business_revenue', 5_000, { isOwnerSalary: true })])).toBe(0)
+  })
+
+  it('allows a negative net profit', () => {
+    const items = [item('business_revenue', 100_000), item('business_cost', 150_000, { isOwnerSalary: true })]
+    expect(netProfit(items)).toBe(-50_000)
+    expect(personalIncome(items)).toBe(100_000)
+  })
+
+  it('is zero for an empty month', () => {
+    expect(netProfit([])).toBe(0)
+    expect(personalIncome([])).toBe(0)
+    expect(revenueToReceive([])).toBe(0)
+  })
+
+  it('sums revenue still to be received', () => {
+    const items = [
+      item('business_revenue', 300_000),
+      item('business_revenue', 200_000, { status: 'done' }),
+      item('personal_income', 40_000),
+      item('business_cost', 10_000),
+    ]
+    expect(revenueToReceive(items)).toBe(300_000)
+  })
+})

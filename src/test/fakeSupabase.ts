@@ -1,5 +1,5 @@
 // Test-only, in-memory stand-in for the Supabase query builder. It supports the subset that
-// src/data/ uses (select/insert/update/upsert, eq/lte/or filters, order, single/maybeSingle),
+// src/data/ uses (select/insert/update/upsert, eq/is/lte/or filters, order, single/maybeSingle),
 // so data-layer tests can write and then read back, as against a real database.
 // Not a full PostgREST emulation: no RLS, column lists are ignored, only upsert checks conflicts.
 
@@ -79,6 +79,11 @@ export function createFakeSupabase(defaults: Record<string, Row> = {}) {
     eq(column: string, value: unknown) {
       this.filters.push((row) => row[column] === value)
       this.filterLog.push(`${column}=${String(value)}`)
+      return this
+    }
+    is(column: string, value: null) {
+      this.filters.push((row) => row[column] == value)
+      this.filterLog.push(`${column} is ${String(value)}`)
       return this
     }
     lte(column: string, value: unknown) {

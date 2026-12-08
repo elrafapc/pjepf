@@ -4,7 +4,8 @@ import { createFakeSupabase, type FakeSupabase } from '../test/fakeSupabase.ts'
 const db = vi.hoisted(() => ({ fake: undefined as unknown as FakeSupabase }))
 vi.mock('./client.ts', () => ({ getClient: () => db.fake.client }))
 
-const { createOneOff, getMonth, markDone, markPending, overrideAmount } = await import('./monthEntries.ts')
+const { clearOverride, createOneOff, getMonth, markDone, markPending, overrideAmount, updateOneOffAmount } =
+  await import('./monthEntries.ts')
 const { changeAmountFrom, createRecurringItem, endRecurringItem } = await import('./recurring.ts')
 
 // Fake values only.
@@ -227,5 +228,58 @@ describe('markDone / markPending', () => {
     await expect(markDone({ month: '2026-03-01', recurringItemId: null, entryId: oneOff.id })).rejects.toThrow(
       'Failed to update status: boom',
     )
+  })
+})
+
+describe('updateOneOffAmount', () => {
+  it('changes the one-off amount in its month', async () => {
+    const oneOff = await createOneOff(HOUSEHOLD, { month: '2026-03-01', kind: 'personal_income', name: 'Venda', amountCents: 30000 })
+    const updated = await updateOneOffAmount(oneOff.id, 35000)
+    expect(updated).toMatchObject({ id: oneOff.id, amountCents: 35000 })
+    expect(await amountIn('2026-03-01')).toEqual([35000])
+  })
+
+  it("refuses a recurring item's entry", async () => {
+    const rent = await createRent()
+    const entry = await overrideAmount(rent.id, '2026-03-01', 120000)
+    await expect(updateOneOffAmount(entry.id, 1)).rejects.toThrow('Failed to update one-off')
+    expect(await amountIn('2026-03-01')).toEqual([120000])
+  })
+
+  it('validates the amount', async () => {
+    await expect(updateOneOffAmount('x', -1)).rejects.toThrow('Invalid amount')
+  })
+})
+
+describe('clearOverride', () => {
+  it('lets the month follow the amount change again, keeping the status', async () => {
+    const rent = await createRent()
+    await overrideAmount(rent.id, '2026-03-01', 120000)
+    await markDone({ month: '2026-03-01', recurringItemId: rent.id, entryId: null })
+    await changeAmountFrom(rent.id, '2026-03-01', 130000)
+    expect(await amountIn('2026-03-01')).toEqual([120000])
+
+    await clearOverride(rent.id, '2026-03-01')
+    expect((await getMonth('2026-03-01'))[0]).toMatchObject({ amountCents: 130000, amountSource: 'amount_change', status: 'done' })
+  })
+
+  it('touches no other month', async () => {
+    const rent = await createRent()
+    await overrideAmount(rent.id, '2026-02-01', 90000)
+    await overrideAmount(rent.id, '2026-03-01', 120000)
+    await clearOverride(rent.id, '2026-03-01')
+    expect(await amountIn('2026-02-01')).toEqual([90000])
+  })
+
+  it('does nothing without an entry', async () => {
+    const rent = await createRent()
+    await clearOverride(rent.id, '2026-03-01')
+    expect(db.fake.tables.month_entries ?? []).toHaveLength(0)
+  })
+
+  it('validates the month and reports errors', async () => {
+    await expect(clearOverride('x', '2026-03')).rejects.toThrow('Invalid month')
+    db.fake.failNext('boom')
+    await expect(clearOverride('x', '2026-03-01')).rejects.toThrow('Failed to clear override: boom')
   })
 })

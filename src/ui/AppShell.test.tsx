@@ -1,0 +1,36 @@
+import { fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { describe, expect, it } from 'vitest'
+import { AppShell } from './AppShell.tsx'
+
+function renderAt(path: string) {
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <AppShell>
+        <h1>Conteúdo</h1>
+      </AppShell>
+    </MemoryRouter>,
+  )
+}
+
+describe('AppShell', () => {
+  it('wraps content in main with the bottom nav and the "+ Gasto" button', () => {
+    renderAt('/')
+    expect(screen.getByRole('main')).toHaveTextContent('Conteúdo')
+    expect(screen.getByRole('navigation', { name: 'Principal' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Gasto' })).toBeInTheDocument()
+  })
+
+  it('marks the tab of the current route as active', () => {
+    renderAt('/mes/2026-03')
+    expect(screen.getByRole('link', { name: 'Mês' })).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('"+ Gasto" opens the new expense sheet', () => {
+    renderAt('/contas')
+    fireEvent.click(screen.getByRole('button', { name: 'Gasto' }))
+    expect(screen.getByRole('dialog', { name: 'Novo gasto' })).toBeInTheDocument()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+})
