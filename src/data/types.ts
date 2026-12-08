@@ -1,0 +1,168 @@
+// Row types for the finance schema (supabase/migrations/0002_finance.sql), as PostgREST
+// returns them: snake_case columns, bigint cents as number, dates as 'YYYY-MM-DD' strings.
+// The value lists below mirror the database check constraints (types.test.ts keeps them in sync).
+
+/** First day of a month, 'YYYY-MM-DD' (see src/domain/month.ts). */
+export type MonthStart = string
+/** Calendar date, 'YYYY-MM-DD'. */
+export type DateString = string
+/** Timestamp with time zone, ISO 8601. */
+export type Timestamp = string
+/** Integer cents (ADR-005). */
+export type Cents = number
+
+export const ACCOUNT_TYPES = ['checking', 'savings', 'card'] as const
+export type AccountType = (typeof ACCOUNT_TYPES)[number]
+
+export const ITEM_KINDS = ['business_revenue', 'business_cost', 'personal_income', 'fixed', 'other_outflow'] as const
+export type ItemKind = (typeof ITEM_KINDS)[number]
+
+export const ENTRY_STATUSES = ['pending', 'done'] as const
+/** done = paid (outflows) or received (income). */
+export type EntryStatus = (typeof ENTRY_STATUSES)[number]
+
+export const TRANSACTION_TYPES = [
+  'income',
+  'expense',
+  'transfer',
+  'yield',
+  'withdrawal',
+  'adjustment',
+  'preloaded_statement',
+] as const
+export type TransactionType = (typeof TRANSACTION_TYPES)[number]
+
+export const BUDGET_GROUPS = ['fixed', 'cards', 'daily', 'tithe_offering', 'savings', 'other'] as const
+export type BudgetGroup = (typeof BUDGET_GROUPS)[number]
+
+export type AccountRow = {
+  id: string
+  household_id: string
+  type: AccountType
+  name: string
+  bank: string | null
+  opening_balance_cents: Cents
+  opening_date: DateString
+  /** Savings boxes only. */
+  goal_cents: Cents | null
+  /** Cards only. */
+  closing_day: number | null
+  /** Cards only. */
+  due_day: number | null
+  archived: boolean
+  created_at: Timestamp
+}
+
+export type CategoryRow = {
+  id: string
+  household_id: string
+  name: string
+  icon: string | null
+  archived: boolean
+  created_at: Timestamp
+}
+
+export type RecurringItemRow = {
+  id: string
+  household_id: string
+  kind: ItemKind
+  name: string
+  default_amount_cents: Cents
+  start_month: MonthStart
+  /** Last month the item appears in (inclusive); null = no end. */
+  end_month: MonthStart | null
+  /** Only on business_cost items. */
+  is_owner_salary: boolean
+  category_id: string | null
+  created_at: Timestamp
+}
+
+export type RecurringAmountRow = {
+  id: string
+  household_id: string
+  recurring_item_id: string
+  from_month: MonthStart
+  amount_cents: Cents
+  created_at: Timestamp
+}
+
+export type MonthEntryRow = {
+  id: string
+  household_id: string
+  month: MonthStart
+  /** Null = one-off item. */
+  recurring_item_id: string | null
+  kind: ItemKind
+  /** Null on a recurring item's entry = use the item's name. */
+  name: string | null
+  /** Null on a recurring item's entry = use the current amount. */
+  amount_cents: Cents | null
+  status: EntryStatus
+  transaction_id: string | null
+  created_at: Timestamp
+}
+
+export type TransactionRow = {
+  id: string
+  household_id: string
+  account_id: string
+  date: DateString
+  competence_month: MonthStart
+  /** Signed from the account's point of view: positive in, negative out. */
+  amount_cents: Cents
+  type: TransactionType
+  category_id: string | null
+  description: string | null
+  transfer_group: string | null
+  /** Card only: statement due month. */
+  invoice_month: MonthStart | null
+  installment_number: number | null
+  installment_count: number | null
+  purchase_group: string | null
+  month_entry_id: string | null
+  debt_id: string | null
+  import_batch: string | null
+  created_by: string | null
+  created_at: Timestamp
+}
+
+export type DebtRow = {
+  id: string
+  household_id: string
+  name: string
+  creditor: string | null
+  total_cents: Cents
+  archived: boolean
+  created_at: Timestamp
+}
+
+export type DebtBalanceRow = {
+  id: string
+  household_id: string
+  debt_id: string
+  month: MonthStart
+  balance_cents: Cents
+  created_at: Timestamp
+}
+
+export type BudgetPercentageRow = {
+  id: string
+  household_id: string
+  /** Null = global default. */
+  month: MonthStart | null
+  budget_group: BudgetGroup
+  percent: number
+  created_at: Timestamp
+}
+
+export type MonthSettingsRow = {
+  id: string
+  household_id: string
+  month: MonthStart
+  no_tithe: boolean
+  offering_cents: Cents
+  /** Null = the household's default envelope. */
+  envelope_cents: Cents | null
+  closed_at: Timestamp | null
+  created_at: Timestamp
+}

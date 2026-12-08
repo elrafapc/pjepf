@@ -29,11 +29,11 @@ Legend: [ ] todo · [~] in progress · [x] done · ∥ can run in parallel
   - Acceptance: households (name, tithe_base default 'personal_income', envelope_cents default 600000), household_members (household_id, user_id); `is_member()` function; setup-household.sql creates the household and links the 2 emails (emails as parameters, not hardcoded); rls-check proves a user outside the household can neither read nor change anything
 
 ## Phase 2 — Core
-- [ ] T05 — Finance schema + RLS + types
+- [~] T05 — Finance schema + RLS + types
   - Files: `supabase/migrations/0002_finance.sql`, `src/data/types.ts`, `scripts/rls-check.ts`
   - Depends on: T04
   - Acceptance: tables with household_id and RLS: accounts (type checking/savings/card, name, bank, opening balance, opening date, goal, closing day, due day, archived), categories (name, icon, archived), recurring_items (kind: business_revenue/business_cost/personal_income/fixed/other_outflow, name, default amount, start month, nullable end month, is_owner_salary, category_id), recurring_amounts (item, from month, amount), month_entries (month, null item = one-off, kind, name, amount, status, transaction_id), transactions (account_id, date, competence_month, signed amount, type, category_id, description, transfer_group, invoice_month, installment i/N, purchase_group, month_entry_id, debt_id, import_batch, created_by), debts, debt_balances (month, balance), budget_percentages (null month = global, group, %), month_settings (month, no_tithe, offering, envelope, closed_at); money as bigint cents; rls-check covers all
-- [ ] T06 — Recurrence rule (pure)
+- [x] T06 — Recurrence rule (pure)
   - Files: `src/domain/recurrence.ts` + test
   - Depends on: T02
   - Acceptance: `buildMonth(month, items, amounts, entries)` → month items; precedence: monthly entry > current amount change > default; item outside start/end is hidden; one-off only in its month; tests: override in Mar does not change Feb/Apr; change from Jun applies Jun+ and not May; ended in Sep is gone in Oct

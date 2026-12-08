@@ -89,3 +89,10 @@
 - Context: the goal is cutting variable spending (cards), but the repo is public and must not expose real amounts.
 - Decision: goals stored as % change vs a baseline period (Jul–Dec/2026 average), computed from imported transactions; guardrail goal (cards + daily) prevents counting a card→debit shift as savings.
 - Consequence: depends on the history import (T21); goal values in SCOPE.md stay relative.
+
+## ADR-015 — Same-household references enforced by composite foreign keys
+- Date: 2026-12-08
+- Context: foreign-key checks bypass RLS, so a member could link a row to another household's row by its id (e.g. a transaction on someone else's account).
+- Decision: every finance table has `unique (household_id, id)`, and references between finance rows are composite foreign keys on `(household_id, <ref>_id)`. Months are a `month_start` domain (day 1 only). Plan amounts are positive; transaction amounts are signed from the account's point of view.
+- Alternatives: triggers checking the household — more code, easy to forget on a new table.
+- Consequence: inserts must carry household_id; scripts/rls-check.ts proves a cross-household reference fails.
