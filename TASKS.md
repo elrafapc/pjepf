@@ -15,7 +15,7 @@ Legend: [ ] todo · [~] in progress · [x] done · ∥ can run in parallel
   - Files: `package.json`, `vite.config.ts`, `src/main.tsx`, `src/App.tsx`, `.gitignore`, `.env.example`, `scripts/check-private.mjs`
   - Depends on: P1, P2
   - Acceptance: `npm run validate` (lint + types + tests + check-private) passes; `npm run dev` opens at http://127.0.0.1:5173; .gitignore has the list from @CLAUDE.md (data/, *.xlsx, *.xls, *.csv, *.ods, *.ofx, .env* except .env.example, supabase/.temp/; exception scripts/import/fixtures/); `git status` shows neither the spreadsheet nor `.env.local`; check-private fails if a .xlsx/.csv/.env is added to Git (test with a fake file and revert)
-- [ ] T02 ∥ — Base domain: money and month
+- [x] T02 ∥ — Base domain: money and month
   - Files: `src/domain/money.ts`, `src/domain/month.ts` + tests
   - Depends on: T01
   - Acceptance: `parseBRL("1.234,56") = 123456`; `formatBRL(123456) = "R$ 1.234,56"`; negatives; round half up; `addMonths`, `monthLabel("2026-12-01") = "dez/2026"`, `isBetween(month, start, end?)`
