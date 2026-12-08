@@ -6,7 +6,7 @@ coverage/
 .DS_Store
 
 # Personal data — never in Git (see CLAUDE.md)
-data/
+/data/
 *.xlsx
 *.xls
 *.csv

@@ -23,7 +23,7 @@ Legend: [ ] todo · [~] in progress · [x] done · ∥ can run in parallel
   - Files: `src/data/client.ts`, `src/data/auth.ts`, `src/pages/Login.tsx`, `src/App.tsx` + tests
   - Depends on: T01, P3–P5 · allowed dependencies: @supabase/supabase-js, react-router-dom
   - Acceptance: email/password login; session persists on reload; Sign out button; protected route redirects to Login; no sign-up link; UI does not import the client
-- [ ] T04 — Household schema + RLS
+- [x] T04 — Household schema + RLS
   - Files: `supabase/migrations/0001_household.sql`, `scripts/setup-household.sql`, `scripts/rls-check.ts`, `src/data/household.ts`
   - Depends on: T03, P6
   - Acceptance: households (name, tithe_base default 'personal_income', envelope_cents default 600000), household_members (household_id, user_id); `is_member()` function; setup-household.sql creates the household and links the 2 emails (emails as parameters, not hardcoded); rls-check proves a user outside the household can neither read nor change anything

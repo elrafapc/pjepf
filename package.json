@@ -12,6 +12,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "check-private": "node scripts/check-private.mjs",
+    "rls-check": "node --env-file=.env.local scripts/rls-check.ts",
     "validate": "npm run lint && npm run typecheck && npm run test && npm run check-private"
   },
   "dependencies": {
