@@ -50,6 +50,7 @@ Legend: [ ] todo · [~] in progress · [x] done · ∥ can run in parallel
   - Files: `src/domain/business.ts` + test, `src/pages/Month.tsx`, `src/components/IncomeSection.tsx`
   - Depends on: T07, T07a
   - Acceptance: net profit = revenue − costs (owner's salary included); personal income = owner's salary + net profit; fake-data test: revenue 10,000.00, costs 3,000.00 (owner's salary 1,000.00) → net profit 7,000.00 and personal income 8,000.00; unreceived revenue shown as "a receber"; previous/next month navigation; edit amount and mark received in ≤ 2 taps
+  - T08 follow-up done: Month on the UI kit (MonthPicker, 4 tabs), CNPJ / Pessoa física blocks, InfoTip, Field, ItemFormSheet
 - [ ] T09 — Accounts: checking and savings boxes
   - Files: `src/domain/balances.ts` + test, `src/data/accounts.ts`, `src/data/transactions.ts` + tests, `src/pages/Accounts.tsx`
   - Depends on: T05, T07a

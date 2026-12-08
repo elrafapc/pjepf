@@ -1,7 +1,8 @@
 // Income of a month (ADR-007, ADR-017). Pure: works on the items buildMonth returns.
 //
 //   net profit      = business revenue − business costs (owner's salary is a business cost)
-//   personal income = owner's salary + net profit + other personal income
+//   personal income = owner's salary + net profit (base of tithe and budget)
+//   personal-income items ("Entradas pessoais", ADR-016) stay out of both
 //
 // Amounts are the planned ones; status only tells what is still to be received.
 
@@ -36,13 +37,14 @@ export function netProfit(items: readonly IncomeItem[]): number {
   return businessRevenue(items) - businessCosts(items)
 }
 
-/** Personal income outside the business (salary, other recurring or one-off income). */
+/** "Entradas pessoais": money outside the business; not in net profit, tithe base or budget base (ADR-016). */
 export function otherIncome(items: readonly IncomeItem[]): number {
   return sum(items, (item) => item.kind === 'personal_income')
 }
 
+/** Owner's salary + net profit. Personal-income items are not part of it (ADR-016). */
 export function personalIncome(items: readonly IncomeItem[]): number {
-  return ownerSalary(items) + netProfit(items) + otherIncome(items)
+  return ownerSalary(items) + netProfit(items)
 }
 
 /** Business revenue not yet marked received ("a receber"). */

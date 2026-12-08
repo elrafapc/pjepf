@@ -1,29 +1,31 @@
-import { useEffect, useState, type CSSProperties } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
 import IncomeSection from '../components/IncomeSection.tsx'
 import { getCurrentHousehold, type Household } from '../data/household.ts'
 import { getMonth } from '../data/monthEntries.ts'
-import { addMonths, currentMonth, isMonth, monthLabel, type Month as MonthValue } from '../domain/month.ts'
+import { currentMonth, isMonth, monthLabel, type Month as MonthValue } from '../domain/month.ts'
 import type { MonthItem } from '../domain/recurrence.ts'
+import { Button } from '../ui/Button.tsx'
+import { MonthPicker } from '../ui/MonthPicker.tsx'
+import { Tabs } from '../ui/Tabs.tsx'
+
+type Tab = 'entradas' | 'saidas' | 'cartoes' | 'plano'
+
+const TABS: { value: Tab; label: string }[] = [
+  { value: 'entradas', label: 'Entradas' },
+  { value: 'saidas', label: 'Saídas' },
+  { value: 'cartoes', label: 'Cartões' },
+  { value: 'plano', label: 'Plano' },
+]
 
 const text = {
-  home: 'Início',
-  previous: 'Mês anterior',
-  next: 'Próximo mês',
+  title: (label: string) => `Mês de ${label}`,
+  tabs: 'Seções do mês',
+  soon: 'Em breve.',
   loading: 'Carregando…',
   noHousehold: 'Sua conta ainda não faz parte de um domicílio.',
   loadError: 'Não foi possível carregar o mês.',
   retry: 'Tentar de novo',
-}
-
-const navLink: CSSProperties = {
-  display: 'inline-flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  minHeight: 44,
-  minWidth: 44,
-  padding: '0 8px',
-  fontSize: 16,
 }
 
 /** URL segment "2026-12" ↔ month "2026-12-01". */
@@ -40,6 +42,8 @@ type Loaded = { month: MonthValue; items: MonthItem[] | null }
 
 export default function Month() {
   const month = monthFromParam(useParams().month)
+  const navigate = useNavigate()
+  const [tab, setTab] = useState<Tab>('entradas')
   // undefined = loading; null = the user belongs to no household
   const [household, setHousehold] = useState<Household | null | undefined>(undefined)
   const [householdFailed, setHouseholdFailed] = useState(false)
@@ -79,39 +83,31 @@ export default function Month() {
   }
   const ready = loaded?.month === month ? loaded : null
 
-  let body
+  let income
   if (householdFailed || ready?.items === null) {
-    body = (
-      <div role="alert">
-        <p>{text.loadError}</p>
-        <button type="button" style={navLink} onClick={retry}>
+    income = (
+      <div role="alert" className="month-screen">
+        <p className="t-body">{text.loadError}</p>
+        <Button variant="secondary" onClick={retry}>
           {text.retry}
-        </button>
+        </Button>
       </div>
     )
   } else if (household === null) {
-    body = <p>{text.noHousehold}</p>
+    income = <p className="t-body">{text.noHousehold}</p>
   } else if (household === undefined || !ready?.items) {
-    body = <p>{text.loading}</p>
+    income = <p className="t-body tone-neutral">{text.loading}</p>
   } else {
-    body = <IncomeSection month={month} householdId={household.id} items={ready.items} onChanged={reload} />
+    income = <IncomeSection month={month} householdId={household.id} items={ready.items} onChanged={reload} />
   }
 
   return (
-    <div>
-      <Link to="/" style={navLink}>
-        {text.home}
-      </Link>
-      <nav aria-label="Navegação entre meses" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-        <Link to={monthPath(addMonths(month, -1))} aria-label={text.previous} style={navLink}>
-          ‹
-        </Link>
-        <h1 style={{ margin: 0, fontSize: 24 }}>{monthLabel(month)}</h1>
-        <Link to={monthPath(addMonths(month, 1))} aria-label={text.next} style={navLink}>
-          ›
-        </Link>
-      </nav>
-      {body}
+    <div className="month-screen">
+      <h1 className="visually-hidden">{text.title(monthLabel(month))}</h1>
+      <MonthPicker month={month} onChange={(value) => navigate(monthPath(value))} />
+      <Tabs label={text.tabs} tabs={TABS} value={tab} onChange={setTab}>
+        {tab === 'entradas' ? income : <p className="t-body tone-neutral">{text.soon}</p>}
+      </Tabs>
     </div>
   )
 }

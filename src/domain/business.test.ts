@@ -30,11 +30,11 @@ describe('business income', () => {
     expect(personalIncome(acceptance)).toBe(800_000)
   })
 
-  it('adds other personal income to personal income, not to net profit', () => {
+  it('keeps personal-income items out of net profit and personal income (ADR-016)', () => {
     const items = [...acceptance, item('personal_income', 50_000)]
     expect(otherIncome(items)).toBe(50_000)
     expect(netProfit(items)).toBe(700_000)
-    expect(personalIncome(items)).toBe(850_000)
+    expect(personalIncome(items)).toBe(800_000)
   })
 
   it('ignores outflow kinds', () => {

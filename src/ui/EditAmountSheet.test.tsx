@@ -57,4 +57,11 @@ describe('EditAmountSheet', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
     expect(onClose).toHaveBeenCalledOnce()
   })
+
+  it('shows a save error', () => {
+    render(
+      <EditAmountSheet item={{ name: 'Aluguel', amount: 100, recurring: true }} onSave={vi.fn()} onClose={vi.fn()} error="Falhou." />,
+    )
+    expect(screen.getByRole('alert')).toHaveTextContent('Falhou.')
+  })
 })

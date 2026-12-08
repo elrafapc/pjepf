@@ -26,7 +26,6 @@ function renderAt(path: string) {
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/mes/:month?" element={<Month />} />
-        <Route path="/" element={<p>home</p>} />
       </Routes>
     </MemoryRouter>,
   )
@@ -41,29 +40,29 @@ describe('Month', () => {
   it('opens the current month by default', async () => {
     renderAt('/mes')
     const month = currentMonth()
-    expect(screen.getByRole('heading', { name: monthLabel(month) })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: `Mês de ${monthLabel(month)}` })).toBeInTheDocument()
     expect(await screen.findByText(`income ${month}: item-${month}`)).toBeInTheDocument()
   })
 
   it('opens the month from the URL', async () => {
     renderAt('/mes/2026-03')
-    expect(screen.getByRole('heading', { name: 'mar/2026' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Mês de mar/2026' })).toBeInTheDocument()
     expect(await screen.findByText('income 2026-03-01: item-2026-03-01')).toBeInTheDocument()
   })
 
   it('falls back to the current month on an invalid URL', () => {
     renderAt('/mes/2026-13')
-    expect(screen.getByRole('heading', { name: monthLabel(currentMonth()) })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: `Mês de ${monthLabel(currentMonth())}` })).toBeInTheDocument()
   })
 
   it('navigates to the previous and next month, across years', async () => {
     renderAt('/mes/2026-12')
-    fireEvent.click(screen.getByRole('link', { name: 'Próximo mês' }))
-    expect(screen.getByRole('heading', { name: 'jan/2027' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Próximo mês' }))
+    expect(screen.getByRole('heading', { name: 'Mês de jan/2027' })).toBeInTheDocument()
     expect(await screen.findByText('income 2027-01-01: item-2027-01-01')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('link', { name: 'Mês anterior' }))
-    fireEvent.click(screen.getByRole('link', { name: 'Mês anterior' }))
-    expect(screen.getByRole('heading', { name: 'nov/2026' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Mês anterior' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Mês anterior' }))
+    expect(screen.getByRole('heading', { name: 'Mês de nov/2026' })).toBeInTheDocument()
     expect(await screen.findByText('income 2026-11-01: item-2026-11-01')).toBeInTheDocument()
   })
 
@@ -90,9 +89,22 @@ describe('Month', () => {
     expect(getCurrentHousehold).toHaveBeenCalledTimes(2)
   })
 
-  it('links back home', () => {
+  it('picks a month from the month sheet', async () => {
     renderAt('/mes/2026-03')
-    fireEvent.click(screen.getByRole('link', { name: 'Início' }))
-    expect(screen.getByText('home')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Escolher mês, atual mar/2026' }))
+    fireEvent.click(screen.getByRole('button', { name: 'ago/2026' }))
+    expect(screen.getByRole('heading', { name: 'Mês de ago/2026' })).toBeInTheDocument()
+    expect(await screen.findByText('income 2026-08-01: item-2026-08-01')).toBeInTheDocument()
+  })
+
+  it('has four tabs; only Entradas has content for now', async () => {
+    renderAt('/mes/2026-03')
+    const tabs = screen.getAllByRole('tab').map((tab) => tab.textContent)
+    expect(tabs).toEqual(['Entradas', 'Saídas', 'Cartões', 'Plano'])
+    expect(await screen.findByText('income 2026-03-01: item-2026-03-01')).toBeInTheDocument()
+    for (const name of ['Saídas', 'Cartões', 'Plano']) {
+      fireEvent.click(screen.getByRole('tab', { name }))
+      expect(screen.getByRole('tabpanel', { name })).toHaveTextContent('Em breve.')
+    }
   })
 })

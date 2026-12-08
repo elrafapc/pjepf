@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type FormEvent } from 'react'
+import { useRef, useState } from 'react'
 import {
   businessCosts,
   businessRevenue,
@@ -8,8 +8,7 @@ import {
   personalIncome,
   revenueToReceive,
 } from '../domain/business.ts'
-import { formatBRL, parseBRL } from '../domain/money.ts'
-import { compareMonths, isMonth, type Month } from '../domain/month.ts'
+import type { Month } from '../domain/month.ts'
 import type { ItemKind, MonthItem } from '../domain/recurrence.ts'
 import {
   clearOverride,
@@ -19,84 +18,74 @@ import {
   overrideAmount,
   updateOneOffAmount,
 } from '../data/monthEntries.ts'
-import { changeAmountFrom, createRecurringItem } from '../data/recurring.ts'
+import { changeAmountFrom, createRecurringItem, endRecurringItem } from '../data/recurring.ts'
+import { Badge } from '../ui/Badge.tsx'
+import { Button } from '../ui/Button.tsx'
+import { Card } from '../ui/Card.tsx'
+import { EditAmountSheet, type EditScope } from '../ui/EditAmountSheet.tsx'
+import { formatAmount } from '../ui/format.ts'
+import { PlusIcon } from '../ui/icons.tsx'
+import { InfoTip } from '../ui/InfoTip.tsx'
+import { ItemFormSheet, type ItemFormValues } from '../ui/ItemFormSheet.tsx'
+import { ItemRow } from '../ui/ItemRow.tsx'
 
 type IncomeKind = Extract<ItemKind, 'business_revenue' | 'business_cost' | 'personal_income'>
 
-const GROUPS: { kind: IncomeKind; title: string; doneLabel: string }[] = [
-  { kind: 'business_revenue', title: 'Receitas do CNPJ', doneLabel: 'Recebido' },
-  { kind: 'business_cost', title: 'Custos do CNPJ', doneLabel: 'Pago' },
-  { kind: 'personal_income', title: 'Outras entradas', doneLabel: 'Recebido' },
+type Group = { kind: IncomeKind; title: string; newTitle: string; help: string; doneLabel: string }
+
+const GROUPS: Record<IncomeKind, Group> = {
+  business_revenue: {
+    kind: 'business_revenue',
+    title: 'Receitas do CNPJ',
+    newTitle: 'Nova receita do CNPJ',
+    help: 'O que a empresa fatura no mês.',
+    doneLabel: 'Recebido',
+  },
+  business_cost: {
+    kind: 'business_cost',
+    title: 'Custos do CNPJ',
+    newTitle: 'Novo custo do CNPJ',
+    help: 'Tudo que a empresa paga, incluindo o pró-labore.',
+    doneLabel: 'Pago',
+  },
+  personal_income: {
+    kind: 'personal_income',
+    title: 'Entradas pessoais',
+    newTitle: 'Nova entrada pessoal',
+    help: 'Dinheiro que cai direto na sua conta, fora da empresa (ex.: reembolsos). Não entra no dízimo nem no planejamento.',
+    doneLabel: 'Recebido',
+  },
+}
+
+const BLOCKS: { title: string; kinds: IncomeKind[] }[] = [
+  { title: 'CNPJ', kinds: ['business_revenue', 'business_cost'] },
+  { title: 'Pessoa física', kinds: ['personal_income'] },
 ]
 
 const text = {
   title: 'Entradas',
+  summary: 'Resumo do mês',
+  netProfit: 'Saldo final',
+  netProfitHelp: 'Receitas − custos do CNPJ. É o lucro que vai para a sua conta.',
+  personalIncome: 'Renda pessoal',
+  personalIncomeHelp: 'Pró-labore + saldo final. Base do dízimo e do planejamento.',
   empty: 'Nenhum item neste mês.',
   add: 'Adicionar',
-  name: 'Nome',
-  amount: 'Valor (R$)',
-  recurring: 'Todo mês',
-  oneOff: 'Só uma vez',
-  frequency: 'Frequência',
-  startMonth: 'Mês inicial',
-  oneOffMonth: 'Mês',
-  endMonth: 'Mês final (opcional)',
-  ownerSalary: 'É o pró-labore',
-  ownerSalaryTag: 'pró-labore',
-  toReceive: 'a receber',
-  save: 'Salvar',
-  cancel: 'Cancelar',
-  newAmount: 'Novo valor (R$)',
-  thisMonthOnly: 'Só este mês',
-  fromThisMonth: 'A partir deste mês',
-  editAmount: (name: string) => `Editar valor de ${name}`,
-  totals: {
-    revenue: 'Receitas do CNPJ',
-    toReceive: 'A receber',
-    costs: 'Custos do CNPJ',
-    ownerSalary: 'Pró-labore (incluso nos custos)',
-    netProfit: 'Saldo final',
-    otherIncome: 'Outras entradas',
-    personalIncome: 'Renda pessoal',
-  },
-  errors: {
-    amount: 'Valor inválido. Use o formato 1.234,56.',
-    name: 'Informe o nome.',
-    month: 'Informe o mês.',
-    endBeforeStart: 'O mês final não pode ser antes do mês inicial.',
-    save: 'Não foi possível salvar. Tente novamente.',
-  },
+  addIn: (title: string) => `Adicionar em ${title}`,
+  recurring: 'Recorrente',
+  oneOff: 'Avulso',
+  ownerSalary: 'Pró-labore',
+  toReceive: 'A receber',
+  toReceiveNote: (amount: string) => `${amount} a receber`,
+  ownerSalaryNote: (amount: string) => `Pró-labore ${amount} incluso nos custos`,
+  saveError: 'Não foi possível salvar. Tente novamente.',
 }
 
-const touch: CSSProperties = { minHeight: 44, minWidth: 44, fontSize: 16 }
-const field: CSSProperties = { ...touch, display: 'block', width: '100%', boxSizing: 'border-box' }
-const row: CSSProperties = { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }
-
-/** Parses a non-negative BRL amount; null when invalid. */
-function parseAmount(input: string): number | null {
-  try {
-    const cents = parseBRL(input)
-    return cents >= 0 ? cents : null
-  } catch {
-    return null
-  }
-}
-
-/** "2026-12" (input type=month) → "2026-12-01"; null when empty or invalid. */
-function fromMonthInput(value: string): Month | null {
-  const month = `${value}-01`
-  return isMonth(month) ? month : null
-}
-
-function plainAmount(cents: number): string {
-  return formatBRL(cents).replace(/^R\$\s*/, '')
-}
+const INCOME_KINDS = new Set<ItemKind>(Object.keys(GROUPS) as IncomeKind[])
 
 function itemKey(item: MonthItem): string {
-  return item.entryId ?? item.recurringItemId ?? ''
+  return item.entryId ?? item.recurringItemId ?? item.name
 }
-
-type Run = (action: () => Promise<unknown>) => Promise<boolean>
 
 export type IncomeSectionProps = {
   month: Month
@@ -106,15 +95,20 @@ export type IncomeSectionProps = {
   onChanged: () => void
 }
 
+/** "Entradas" tab: summary, then the CNPJ and Pessoa física blocks (SCREENS.md §2). */
 export default function IncomeSection({ month, householdId, items, onChanged }: IncomeSectionProps) {
-  const [editing, setEditing] = useState<string | null>(null)
+  const [editing, setEditing] = useState<MonthItem | null>(null)
   const [adding, setAdding] = useState<IncomeKind | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const running = useRef(false)
 
-  const income = items.filter((item) => GROUPS.some((group) => group.kind === item.kind))
+  const income = items.filter((item) => INCOME_KINDS.has(item.kind))
 
-  const run: Run = async (action) => {
+  /** Runs one change at a time; true when it worked. */
+  async function run(action: () => Promise<unknown>): Promise<boolean> {
+    if (running.current) return false
+    running.current = true
     setBusy(true)
     setError(null)
     try {
@@ -122,298 +116,171 @@ export default function IncomeSection({ month, householdId, items, onChanged }: 
       onChanged()
       return true
     } catch {
-      setError(text.errors.save)
+      setError(text.saveError)
       return false
     } finally {
+      running.current = false
       setBusy(false)
     }
   }
 
+  async function saveAmount(item: MonthItem, scope: EditScope, cents: number) {
+    const itemId = item.recurringItemId
+    const ok = await run(async () => {
+      if (itemId === null) {
+        if (item.entryId === null) throw new Error('One-off without entry')
+        await updateOneOffAmount(item.entryId, cents)
+      } else if (scope === 'month') {
+        await overrideAmount(itemId, item.month, cents)
+      } else if (scope === 'from_month') {
+        await changeAmountFrom(itemId, item.month, cents)
+        // A single-month override would hide the new amount in this month.
+        if (item.amountSource === 'entry') await clearOverride(itemId, item.month)
+      } else {
+        await endRecurringItem(itemId, item.month)
+      }
+    })
+    if (ok) setEditing(null)
+  }
+
+  async function addItem(kind: IncomeKind, values: ItemFormValues) {
+    const ok = await run(() =>
+      values.recurring
+        ? createRecurringItem(householdId, {
+            kind,
+            name: values.name,
+            defaultAmountCents: values.amount,
+            startMonth: values.startMonth,
+            endMonth: values.endMonth,
+            isOwnerSalary: kind === 'business_cost' && values.isOwnerSalary,
+          })
+        : createOneOff(householdId, { month: values.startMonth, kind, name: values.name, amountCents: values.amount }),
+    )
+    if (ok) setAdding(null)
+  }
+
   const toReceive = revenueToReceive(income)
-  const totals: [string, number][] = [
-    [text.totals.revenue, businessRevenue(income)],
-    ...(toReceive > 0 ? [[text.totals.toReceive, toReceive] as [string, number]] : []),
-    [text.totals.costs, businessCosts(income)],
-    [text.totals.ownerSalary, ownerSalary(income)],
-    [text.totals.netProfit, netProfit(income)],
-    [text.totals.otherIncome, otherIncome(income)],
-    [text.totals.personalIncome, personalIncome(income)],
-  ]
+  const salary = ownerSalary(income)
+  const totals: Record<IncomeKind, number> = {
+    business_revenue: businessRevenue(income),
+    business_cost: businessCosts(income),
+    personal_income: otherIncome(income),
+  }
+  const notes: Partial<Record<IncomeKind, { text: string; tone: string }>> = {
+    ...(toReceive > 0 && {
+      business_revenue: { text: text.toReceiveNote(formatAmount(toReceive)), tone: 'tone-estimated' },
+    }),
+    ...(salary > 0 && {
+      business_cost: { text: text.ownerSalaryNote(formatAmount(salary)), tone: 'tone-neutral' },
+    }),
+  }
+  const sheetOpen = editing !== null || adding !== null
 
   return (
-    <section aria-labelledby="income-title">
-      <h2 id="income-title">{text.title}</h2>
-      {error && <p role="alert">{error}</p>}
+    <section aria-label={text.title} className="month-screen">
+      <div className="summary-card" role="group" aria-label={text.summary}>
+        <SummaryValue label={text.netProfit} help={text.netProfitHelp} cents={netProfit(income)} />
+        <SummaryValue label={text.personalIncome} help={text.personalIncomeHelp} cents={personalIncome(income)} />
+      </div>
 
-      {GROUPS.map((group) => {
-        const groupItems = income.filter((item) => item.kind === group.kind)
-        return (
-          <section key={group.kind} aria-label={group.title} style={{ marginBottom: 24 }}>
-            <h3>{group.title}</h3>
-            {groupItems.length === 0 && <p>{text.empty}</p>}
-            <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
-              {groupItems.map((item) => (
-                <IncomeRow
-                  key={itemKey(item)}
-                  item={item}
-                  doneLabel={group.doneLabel}
-                  editing={editing === itemKey(item)}
-                  busy={busy}
-                  onEdit={() => setEditing(itemKey(item))}
-                  onCloseEditor={() => setEditing(null)}
-                  run={run}
-                />
-              ))}
-            </ul>
-            {adding === group.kind ? (
-              <AddItemForm
-                kind={group.kind}
+      {error && !sheetOpen && (
+        <p className="field__error" role="alert">
+          {error}
+        </p>
+      )}
+
+      {BLOCKS.map((block) => (
+        <section key={block.title} className="block" aria-label={block.title}>
+          <h2 className="block__title">{block.title}</h2>
+          {block.kinds.map((kind) => {
+            const group = GROUPS[kind]
+            const groupItems = income.filter((item) => item.kind === kind)
+            const note = notes[kind]
+            return (
+              <Card
+                key={kind}
                 title={group.title}
-                month={month}
-                householdId={householdId}
-                busy={busy}
-                run={run}
-                onClose={() => setAdding(null)}
-              />
-            ) : (
-              <button
-                type="button"
-                style={touch}
-                aria-label={`${text.add} em ${group.title}`}
-                onClick={() => setAdding(group.kind)}
+                help={<InfoTip title={group.title} text={group.help} />}
+                aside={<span className="num">{formatAmount(totals[kind])}</span>}
               >
-                {text.add}
-              </button>
-            )}
-          </section>
-        )
-      })}
+                {groupItems.length === 0 ? (
+                  <p className="card__empty">{text.empty}</p>
+                ) : (
+                  <ul className="item-list">
+                    {groupItems.map((item) => (
+                      <ItemRow
+                        key={itemKey(item)}
+                        name={item.name}
+                        amount={item.amountCents}
+                        status={item.status === 'done' ? 'paid' : 'pending'}
+                        toggleLabel={`${group.doneLabel}: ${item.name}`}
+                        meta={metaFor(item)}
+                        badge={<Badge>{item.recurringItemId === null ? text.oneOff : text.recurring}</Badge>}
+                        onToggle={() => void run(() => (item.status === 'done' ? markPending(item) : markDone(item)))}
+                        onEditAmount={() => {
+                          setError(null)
+                          setEditing(item)
+                        }}
+                      />
+                    ))}
+                  </ul>
+                )}
+                {note && <p className={`card__note ${note.tone}`}>{note.text}</p>}
+                <Button
+                  variant="ghost"
+                  aria-label={text.addIn(group.title)}
+                  disabled={busy}
+                  onClick={() => {
+                    setError(null)
+                    setAdding(kind)
+                  }}
+                >
+                  <PlusIcon size={20} />
+                  {text.add}
+                </Button>
+              </Card>
+            )
+          })}
+        </section>
+      ))}
 
-      <dl aria-label="Totais" style={{ margin: 0 }}>
-        {totals.map(([label, cents]) => (
-          <div key={label} style={{ ...row, justifyContent: 'space-between', padding: '4px 0' }}>
-            <dt style={{ fontWeight: label === text.totals.personalIncome ? 'bold' : undefined }}>{label}</dt>
-            <dd style={{ margin: 0, fontWeight: label === text.totals.personalIncome ? 'bold' : undefined }}>
-              {formatBRL(cents)}
-            </dd>
-          </div>
-        ))}
-      </dl>
+      <EditAmountSheet
+        item={editing && { name: editing.name, amount: editing.amountCents, recurring: editing.recurringItemId !== null }}
+        onSave={(scope, cents) => editing && void saveAmount(editing, scope, cents)}
+        onClose={() => setEditing(null)}
+        error={editing ? error : null}
+      />
+
+      <ItemFormSheet
+        open={adding !== null}
+        kind={adding ?? 'business_revenue'}
+        title={adding ? GROUPS[adding].newTitle : ''}
+        month={month}
+        busy={busy}
+        error={adding ? error : null}
+        onSave={(values) => adding && void addItem(adding, values)}
+        onClose={() => setAdding(null)}
+      />
     </section>
   )
 }
 
-type IncomeRowProps = {
-  item: MonthItem
-  doneLabel: string
-  editing: boolean
-  busy: boolean
-  onEdit: () => void
-  onCloseEditor: () => void
-  run: Run
+function metaFor(item: MonthItem) {
+  if (item.isOwnerSalary) return text.ownerSalary
+  if (item.kind === 'business_revenue' && item.status !== 'done') return text.toReceive
+  return undefined
 }
 
-function IncomeRow({ item, doneLabel, editing, busy, onEdit, onCloseEditor, run }: IncomeRowProps) {
-  const done = item.status === 'done'
+function SummaryValue({ label, help, cents }: { label: string; help: string; cents: number }) {
   return (
-    <li style={{ padding: '8px 0', borderBottom: '1px solid var(--line)' }}>
-      <div style={row}>
-        <span style={{ flex: '1 1 8rem', overflowWrap: 'anywhere' }}>
-          {item.name}
-          {item.isOwnerSalary && <small> · {text.ownerSalaryTag}</small>}
-          {item.kind === 'business_revenue' && !done && <small> · {text.toReceive}</small>}
-        </span>
-        <button type="button" style={touch} aria-label={text.editAmount(item.name)} disabled={busy} onClick={onEdit}>
-          {formatBRL(item.amountCents)}
-        </button>
-        <label style={{ ...row, ...touch, gap: 4 }}>
-          <input
-            type="checkbox"
-            checked={done}
-            disabled={busy}
-            aria-label={`${doneLabel}: ${item.name}`}
-            style={{ width: 24, height: 24 }}
-            onChange={() => void run(() => (done ? markPending(item) : markDone(item)))}
-          />
-          {doneLabel}
-        </label>
-      </div>
-      {editing && <AmountEditor item={item} busy={busy} run={run} onClose={onCloseEditor} />}
-    </li>
-  )
-}
-
-type AmountEditorProps = { item: MonthItem; busy: boolean; run: Run; onClose: () => void }
-
-function AmountEditor({ item, busy, run, onClose }: AmountEditorProps) {
-  const [value, setValue] = useState(plainAmount(item.amountCents))
-  const [invalid, setInvalid] = useState(false)
-  const recurringItemId = item.recurringItemId
-
-  async function save(scope: 'month' | 'from') {
-    const cents = parseAmount(value)
-    if (cents === null) {
-      setInvalid(true)
-      return
-    }
-    setInvalid(false)
-    const ok = await run(async () => {
-      if (recurringItemId === null) {
-        if (item.entryId === null) throw new Error('One-off without entry')
-        await updateOneOffAmount(item.entryId, cents)
-      } else if (scope === 'month') {
-        await overrideAmount(recurringItemId, item.month, cents)
-      } else {
-        await changeAmountFrom(recurringItemId, item.month, cents)
-        // A single-month override would hide the new amount in this month.
-        if (item.amountSource === 'entry') await clearOverride(recurringItemId, item.month)
-      }
-    })
-    if (ok) onClose()
-  }
-
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    // Enter / the first button: this month only (or the one-off itself).
-    void save('month')
-  }
-
-  return (
-    <form onSubmit={handleSubmit} style={{ marginTop: 8 }}>
-      <label>
-        {text.newAmount}
-        <input
-          inputMode="decimal"
-          autoFocus
-          value={value}
-          onChange={(event) => setValue(event.target.value)}
-          aria-invalid={invalid}
-          style={field}
-        />
-      </label>
-      {invalid && <p role="alert">{text.errors.amount}</p>}
-      <div style={{ ...row, marginTop: 8 }}>
-        {recurringItemId === null ? (
-          <button type="submit" style={touch} disabled={busy}>
-            {text.save}
-          </button>
-        ) : (
-          <>
-            <button type="submit" style={touch} disabled={busy}>
-              {text.thisMonthOnly}
-            </button>
-            <button type="button" style={touch} disabled={busy} onClick={() => void save('from')}>
-              {text.fromThisMonth}
-            </button>
-          </>
-        )}
-        <button type="button" style={touch} onClick={onClose}>
-          {text.cancel}
-        </button>
-      </div>
-    </form>
-  )
-}
-
-type AddItemFormProps = {
-  kind: IncomeKind
-  title: string
-  month: Month
-  householdId: string
-  busy: boolean
-  run: Run
-  onClose: () => void
-}
-
-function AddItemForm({ kind, title, month, householdId, busy, run, onClose }: AddItemFormProps) {
-  const [name, setName] = useState('')
-  const [amount, setAmount] = useState('')
-  const [recurring, setRecurring] = useState(true)
-  const [start, setStart] = useState(month.slice(0, 7))
-  const [end, setEnd] = useState('')
-  const [isOwnerSalary, setIsOwnerSalary] = useState(false)
-  const [invalid, setInvalid] = useState<string | null>(null)
-
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const cents = parseAmount(amount)
-    const startMonth = fromMonthInput(start)
-    const endMonth = recurring && end ? fromMonthInput(end) : null
-    let problem: string | null = null
-    if (!name.trim()) problem = text.errors.name
-    else if (cents === null) problem = text.errors.amount
-    else if (startMonth === null || (recurring && end && endMonth === null)) problem = text.errors.month
-    else if (endMonth !== null && compareMonths(endMonth, startMonth) < 0) problem = text.errors.endBeforeStart
-    setInvalid(problem)
-    if (problem || cents === null || startMonth === null) return
-
-    const ok = await run(() =>
-      recurring
-        ? createRecurringItem(householdId, {
-            kind,
-            name,
-            defaultAmountCents: cents,
-            startMonth,
-            endMonth,
-            isOwnerSalary: kind === 'business_cost' && isOwnerSalary,
-          })
-        : createOneOff(householdId, { month: startMonth, kind, name, amountCents: cents }),
-    )
-    if (ok) onClose()
-  }
-
-  return (
-    <form onSubmit={handleSubmit} aria-label={`${text.add} em ${title}`} style={{ display: 'grid', gap: 12, marginTop: 8 }}>
-      <label>
-        {text.name}
-        <input value={name} onChange={(event) => setName(event.target.value)} style={field} />
-      </label>
-      <label>
-        {text.amount}
-        <input
-          inputMode="decimal"
-          placeholder="0,00"
-          value={amount}
-          onChange={(event) => setAmount(event.target.value)}
-          style={field}
-        />
-      </label>
-      <fieldset style={{ ...row, border: 0, padding: 0, margin: 0 }}>
-        <legend>{text.frequency}</legend>
-        <label style={{ ...row, ...touch, gap: 4 }}>
-          <input type="radio" name={`frequency-${kind}`} checked={recurring} onChange={() => setRecurring(true)} />
-          {text.recurring}
-        </label>
-        <label style={{ ...row, ...touch, gap: 4 }}>
-          <input type="radio" name={`frequency-${kind}`} checked={!recurring} onChange={() => setRecurring(false)} />
-          {text.oneOff}
-        </label>
-      </fieldset>
-      <label>
-        {recurring ? text.startMonth : text.oneOffMonth}
-        <input type="month" value={start} onChange={(event) => setStart(event.target.value)} style={field} />
-      </label>
-      {recurring && (
-        <label>
-          {text.endMonth}
-          <input type="month" value={end} onChange={(event) => setEnd(event.target.value)} style={field} />
-        </label>
-      )}
-      {recurring && kind === 'business_cost' && (
-        <label style={{ ...row, ...touch, gap: 4 }}>
-          <input type="checkbox" checked={isOwnerSalary} onChange={(event) => setIsOwnerSalary(event.target.checked)} />
-          {text.ownerSalary}
-        </label>
-      )}
-      {invalid && <p role="alert">{invalid}</p>}
-      <div style={row}>
-        <button type="submit" style={touch} disabled={busy}>
-          {text.save}
-        </button>
-        <button type="button" style={touch} onClick={onClose}>
-          {text.cancel}
-        </button>
-      </div>
-    </form>
+    <div>
+      <p className="summary-card__label">
+        {label}
+        <InfoTip title={label} text={help} />
+      </p>
+      <p className="summary-card__amount" aria-label={`${label}: ${formatAmount(cents)}`}>
+        {formatAmount(cents)}
+      </p>
+    </div>
   )
 }

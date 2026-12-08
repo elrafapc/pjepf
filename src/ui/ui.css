@@ -537,3 +537,180 @@ a {
 .btn--danger {
   color: var(--clay);
 }
+
+/* ---------- Card heading with help ---------- */
+.card__heading {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.card__header:has(.card__heading) {
+  align-items: center;
+}
+
+.info-tip {
+  margin: calc(-1 * var(--space-3)) 0;
+}
+
+/* ---------- Field / inputs ---------- */
+.input {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--ink-muted);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+  font: var(--text-body);
+}
+
+.input:focus-visible,
+.amount-input:focus-visible {
+  outline: 2px solid var(--pine);
+  outline-offset: 0;
+  border-color: var(--pine);
+}
+
+.input[aria-invalid='true'] {
+  border-color: var(--clay);
+}
+
+.field__help,
+.field__error {
+  margin-top: var(--space-1);
+  font: var(--text-caption);
+}
+
+.field__help {
+  color: var(--ink-muted);
+}
+
+.field__error {
+  color: var(--clay);
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 44px;
+  font: var(--text-body);
+  cursor: pointer;
+}
+
+.check input {
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--pine);
+}
+
+/* ---------- Segmented control / Tabs ---------- */
+.segmented {
+  display: flex;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.segmented__option {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--ink-muted);
+  font: var(--text-label);
+  cursor: pointer;
+}
+
+.segmented__option[aria-selected='true'],
+.segmented__option[aria-checked='true'] {
+  background: var(--surface-raised);
+  color: var(--pine);
+  box-shadow: inset 0 0 0 1px var(--pine);
+}
+
+.tabs__panel {
+  margin-top: var(--space-6);
+}
+
+/* ---------- ItemFormSheet ---------- */
+.item-form {
+  display: grid;
+  gap: var(--space-4);
+}
+
+/* ---------- Month screen ---------- */
+.month-screen {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.summary-card {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--pine);
+  color: var(--on-pine);
+}
+
+.summary-card__label {
+  display: flex;
+  align-items: center;
+  font: var(--text-label);
+}
+
+.summary-card .info-tip {
+  color: var(--on-pine);
+}
+
+.summary-card__amount {
+  margin-top: var(--space-1);
+  font: var(--text-title);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.block {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.block + .block {
+  margin-top: var(--space-6);
+}
+
+.block__title {
+  color: var(--ink-muted);
+  font: var(--text-label);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.block .card + .card {
+  margin-top: 0;
+}
+
+.item-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card__note {
+  margin-top: var(--space-2);
+  font: var(--text-caption);
+}
+
+.card__empty {
+  color: var(--ink-muted);
+  font: var(--text-body);
+  padding: var(--space-2) 0;
+}

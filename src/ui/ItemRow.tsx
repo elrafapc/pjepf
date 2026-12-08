@@ -12,6 +12,8 @@ type ItemRowProps = {
   /** Small caption under the name, e.g. "Fixa · dia 10". */
   meta?: ReactNode
   status: ItemStatus
+  /** Accessible name of the toggle; default "Pago: <name>" (income uses "Recebido: <name>"). */
+  toggleLabel?: string
   onToggle: () => void
   onEditAmount: () => void
 }
@@ -23,7 +25,7 @@ const text = {
 }
 
 /** Paid = ✓ and muted amount; pending = brass dot. Never color alone. */
-export function ItemRow({ name, amount, badge, meta, status, onToggle, onEditAmount }: ItemRowProps) {
+export function ItemRow({ name, amount, badge, meta, status, toggleLabel, onToggle, onEditAmount }: ItemRowProps) {
   const paid = status === 'paid'
   return (
     <li className={paid ? 'item-row item-row--paid' : 'item-row'}>
@@ -31,7 +33,7 @@ export function ItemRow({ name, amount, badge, meta, status, onToggle, onEditAmo
         type="button"
         role="checkbox"
         aria-checked={paid}
-        aria-label={text.toggle(name)}
+        aria-label={toggleLabel ?? text.toggle(name)}
         className="item-row__toggle"
         onClick={onToggle}
       >

@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { MonthItem } from '../domain/recurrence.ts'
+import { addMonths } from '../domain/month.ts'
+import { buildMonth, type MonthItem } from '../domain/recurrence.ts'
 
 const entries = vi.hoisted(() => ({
   clearOverride: vi.fn(),
@@ -10,7 +11,11 @@ const entries = vi.hoisted(() => ({
   overrideAmount: vi.fn(),
   updateOneOffAmount: vi.fn(),
 }))
-const recurring = vi.hoisted(() => ({ changeAmountFrom: vi.fn(), createRecurringItem: vi.fn() }))
+const recurring = vi.hoisted(() => ({
+  changeAmountFrom: vi.fn(),
+  createRecurringItem: vi.fn(),
+  endRecurringItem: vi.fn(),
+}))
 vi.mock('../data/monthEntries.ts', () => entries)
 vi.mock('../data/recurring.ts', () => recurring)
 
@@ -40,22 +45,27 @@ function item(overrides: Partial<MonthItem>): MonthItem {
 const revenue = item({})
 const salary = item({ recurringItemId: 'item-2', kind: 'business_cost', name: 'Pró-labore', amountCents: 100_000, isOwnerSalary: true })
 const tax = item({ recurringItemId: 'item-3', kind: 'business_cost', name: 'Imposto', amountCents: 200_000 })
-const sale = item({ recurringItemId: null, entryId: 'entry-9', kind: 'personal_income', name: 'Venda', amountCents: 50_000, amountSource: 'one_off' })
+const refund = item({ recurringItemId: null, entryId: 'entry-9', kind: 'personal_income', name: 'Reembolso', amountCents: 50_000, amountSource: 'one_off' })
 const rent = item({ recurringItemId: 'item-4', kind: 'fixed', name: 'Aluguel', amountCents: 999_900 })
 
 const onChanged = vi.fn()
 
-function renderSection(items: MonthItem[] = [revenue, salary, tax, sale, rent]) {
+function renderSection(items: MonthItem[] = [revenue, salary, tax, refund, rent]) {
   return render(<IncomeSection month={MONTH} householdId={HOUSEHOLD} items={items} onChanged={onChanged} />)
 }
 
-function total(label: string): string {
-  const term = within(screen.getByLabelText('Totais')).getByText(label)
-  return term.nextElementSibling?.textContent ?? ''
+function summary(label: string): string {
+  const group = within(screen.getByRole('group', { name: 'Resumo do mês' }))
+  return group.getByLabelText(new RegExp(`^${label}:`)).textContent ?? ''
 }
 
-function group(title: string) {
+function card(title: string) {
   return within(screen.getByRole('region', { name: title }))
+}
+
+function openAdd(title: string) {
+  fireEvent.click(screen.getByRole('button', { name: `Adicionar em ${title}` }))
+  return within(screen.getByRole('dialog'))
 }
 
 beforeEach(() => {
@@ -64,38 +74,67 @@ beforeEach(() => {
 })
 
 describe('IncomeSection', () => {
-  it('lists income items in their groups and ignores outflows', () => {
+  it('splits income into the CNPJ and Pessoa física blocks and ignores outflows', () => {
     renderSection()
-    expect(group('Receitas do CNPJ').getByText('Cliente A')).toBeInTheDocument()
-    expect(group('Custos do CNPJ').getByText('Pró-labore')).toBeInTheDocument()
-    expect(group('Custos do CNPJ').getByText('Imposto')).toBeInTheDocument()
-    expect(group('Outras entradas').getByText('Venda')).toBeInTheDocument()
+    const cnpj = within(screen.getByRole('region', { name: 'CNPJ' }))
+    expect(within(cnpj.getByRole('region', { name: 'Receitas do CNPJ' })).getByText('Cliente A')).toBeInTheDocument()
+    expect(within(cnpj.getByRole('region', { name: 'Custos do CNPJ' })).getByText('Imposto')).toBeInTheDocument()
+    const personal = within(screen.getByRole('region', { name: 'Pessoa física' }))
+    expect(within(personal.getByRole('region', { name: 'Entradas pessoais' })).getByText('Reembolso')).toBeInTheDocument()
+    expect(screen.queryByText('Outras entradas')).not.toBeInTheDocument()
     expect(screen.queryByText('Aluguel')).not.toBeInTheDocument()
   })
 
-  it('shows net profit (saldo final) and personal income', () => {
+  it('shows group totals, saldo final and renda pessoal', () => {
     renderSection([revenue, salary, tax])
-    expect(total('Receitas do CNPJ')).toBe('R$ 10.000,00')
-    expect(total('Custos do CNPJ')).toBe('R$ 3.000,00')
-    expect(total('Saldo final')).toBe('R$ 7.000,00')
-    expect(total('Renda pessoal')).toBe('R$ 8.000,00')
+    expect(card('Receitas do CNPJ').getByText('R$ 10.000,00', { selector: '.num' })).toBeInTheDocument()
+    expect(card('Custos do CNPJ').getByText('R$ 3.000,00', { selector: '.num' })).toBeInTheDocument()
+    expect(card('Custos do CNPJ').getByText('Pró-labore R$ 1.000,00 incluso nos custos')).toBeInTheDocument()
+    expect(summary('Saldo final')).toBe('R$ 7.000,00')
+    expect(summary('Renda pessoal')).toBe('R$ 8.000,00')
   })
 
-  it('adds other income to personal income', () => {
-    renderSection([revenue, salary, tax, sale])
-    expect(total('Outras entradas')).toBe('R$ 500,00')
-    expect(total('Renda pessoal')).toBe('R$ 8.500,00')
+  it('personal income items change neither saldo final nor renda pessoal (ADR-016)', () => {
+    renderSection([revenue, salary, tax, refund])
+    expect(card('Entradas pessoais').getByText('R$ 500,00', { selector: '.num' })).toBeInTheDocument()
+    expect(summary('Saldo final')).toBe('R$ 7.000,00')
+    expect(summary('Renda pessoal')).toBe('R$ 8.000,00')
+  })
+
+  it('has the help texts from SCREENS.md', () => {
+    renderSection([])
+    const help: [string, string][] = [
+      ['Receitas do CNPJ', 'O que a empresa fatura no mês.'],
+      ['Custos do CNPJ', 'Tudo que a empresa paga, incluindo o pró-labore.'],
+      [
+        'Entradas pessoais',
+        'Dinheiro que cai direto na sua conta, fora da empresa (ex.: reembolsos). Não entra no dízimo nem no planejamento.',
+      ],
+      ['Saldo final', 'Receitas − custos do CNPJ. É o lucro que vai para a sua conta.'],
+      ['Renda pessoal', 'Pró-labore + saldo final. Base do dízimo e do planejamento.'],
+    ]
+    for (const [title, body] of help) {
+      fireEvent.click(screen.getByRole('button', { name: `Ajuda: ${title}` }))
+      expect(screen.getByRole('dialog', { name: title })).toHaveTextContent(body)
+      fireEvent.click(screen.getByRole('button', { name: 'Fechar' }))
+    }
   })
 
   it('shows unreceived revenue as "a receber"', () => {
     renderSection([revenue, item({ recurringItemId: 'x', name: 'Cliente B', amountCents: 30_000, status: 'done' })])
-    expect(group('Receitas do CNPJ').getAllByText(/a receber/)).toHaveLength(1)
-    expect(total('A receber')).toBe('R$ 10.000,00')
+    expect(card('Receitas do CNPJ').getAllByText('A receber')).toHaveLength(1)
+    expect(card('Receitas do CNPJ').getByText('R$ 10.000,00 a receber')).toBeInTheDocument()
   })
 
-  it('hides the "a receber" total when everything was received', () => {
+  it('hides "a receber" when everything was received', () => {
     renderSection([item({ status: 'done' })])
     expect(screen.queryByText(/a receber/i)).not.toBeInTheDocument()
+  })
+
+  it('badges recurring and one-off items', () => {
+    renderSection([revenue, refund])
+    expect(card('Receitas do CNPJ').getByText('Recorrente')).toBeInTheDocument()
+    expect(card('Entradas pessoais').getByText('Avulso')).toBeInTheDocument()
   })
 
   it('marks an item received in one tap, and undoes it', async () => {
@@ -118,20 +157,22 @@ describe('IncomeSection', () => {
   it('edits an amount for this month only in two taps', async () => {
     renderSection([revenue])
     fireEvent.click(screen.getByRole('button', { name: 'Editar valor de Cliente A' }))
-    const input = screen.getByLabelText('Novo valor (R$)')
-    expect(input).toHaveValue('10.000,00')
-    fireEvent.change(input, { target: { value: '12.345,67' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Só este mês' }))
+    const sheet = within(screen.getByRole('dialog', { name: 'Cliente A' }))
+    const input = sheet.getByLabelText('Valor')
+    expect(input).toHaveValue('R$ 10.000,00')
+    fireEvent.change(input, { target: { value: '1234567' } })
+    fireEvent.click(sheet.getByRole('button', { name: 'Salvar' }))
     await waitFor(() => expect(entries.overrideAmount).toHaveBeenCalledWith('item-1', MONTH, 1_234_567))
     expect(recurring.changeAmountFrom).not.toHaveBeenCalled()
-    await waitFor(() => expect(screen.queryByLabelText('Novo valor (R$)')).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 
   it('changes an amount from this month on', async () => {
     renderSection([revenue])
     fireEvent.click(screen.getByRole('button', { name: 'Editar valor de Cliente A' }))
-    fireEvent.change(screen.getByLabelText('Novo valor (R$)'), { target: { value: '9.000' } })
+    fireEvent.change(screen.getByLabelText('Valor'), { target: { value: '900000' } })
     fireEvent.click(screen.getByRole('button', { name: 'A partir deste mês' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }))
     await waitFor(() => expect(recurring.changeAmountFrom).toHaveBeenCalledWith('item-1', MONTH, 900_000))
     expect(entries.clearOverride).not.toHaveBeenCalled()
   })
@@ -140,28 +181,36 @@ describe('IncomeSection', () => {
     renderSection([item({ amountSource: 'entry', entryId: 'entry-1' })])
     fireEvent.click(screen.getByRole('button', { name: 'Editar valor de Cliente A' }))
     fireEvent.click(screen.getByRole('button', { name: 'A partir deste mês' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }))
     await waitFor(() => expect(entries.clearOverride).toHaveBeenCalledWith('item-1', MONTH))
   })
 
+  it('ends a recurring item from this month on', async () => {
+    renderSection([revenue])
+    fireEvent.click(screen.getByRole('button', { name: 'Editar valor de Cliente A' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Encerrar a partir deste mês' }))
+    await waitFor(() => expect(recurring.endRecurringItem).toHaveBeenCalledWith('item-1', MONTH))
+  })
+
   it('edits a one-off with a single save option', async () => {
-    renderSection([sale])
-    fireEvent.click(screen.getByRole('button', { name: 'Editar valor de Venda' }))
+    renderSection([refund])
+    fireEvent.click(screen.getByRole('button', { name: 'Editar valor de Reembolso' }))
     expect(screen.queryByRole('button', { name: 'A partir deste mês' })).not.toBeInTheDocument()
-    fireEvent.change(screen.getByLabelText('Novo valor (R$)'), { target: { value: '600' } })
+    fireEvent.change(screen.getByLabelText('Valor'), { target: { value: '60000' } })
     fireEvent.click(screen.getByRole('button', { name: 'Salvar' }))
     await waitFor(() => expect(entries.updateOneOffAmount).toHaveBeenCalledWith('entry-9', 60_000))
   })
 
-  it('rejects an invalid amount without saving', () => {
+  it('keeps the edit sheet open with an error when saving fails', async () => {
+    entries.overrideAmount.mockRejectedValue(new Error('boom'))
     renderSection([revenue])
     fireEvent.click(screen.getByRole('button', { name: 'Editar valor de Cliente A' }))
-    fireEvent.change(screen.getByLabelText('Novo valor (R$)'), { target: { value: 'abc' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Só este mês' }))
-    expect(screen.getByRole('alert')).toHaveTextContent('Valor inválido')
-    expect(entries.overrideAmount).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }))
+    expect(await within(screen.getByRole('dialog')).findByRole('alert')).toHaveTextContent('Não foi possível salvar')
+    expect(onChanged).not.toHaveBeenCalled()
   })
 
-  it('shows an error when saving fails', async () => {
+  it('shows an error when marking fails', async () => {
     entries.markDone.mockRejectedValue(new Error('boom'))
     renderSection([revenue])
     fireEvent.click(screen.getByRole('checkbox', { name: 'Recebido: Cliente A' }))
@@ -169,16 +218,60 @@ describe('IncomeSection', () => {
     expect(onChanged).not.toHaveBeenCalled()
   })
 
-  it('adds a recurring owner salary to the costs', async () => {
+  it('"+ Adicionar" opens the form sheet, never an inline form', () => {
     renderSection([])
-    fireEvent.click(screen.getByRole('button', { name: 'Adicionar em Custos do CNPJ' }))
-    const form = within(screen.getByRole('form', { name: 'Adicionar em Custos do CNPJ' }))
-    fireEvent.change(form.getByLabelText('Nome'), { target: { value: 'Pró-labore' } })
-    fireEvent.change(form.getByLabelText('Valor (R$)'), { target: { value: '1.000,00' } })
-    expect(form.getByLabelText('Mês inicial')).toHaveValue('2026-03')
-    fireEvent.change(form.getByLabelText('Mês final (opcional)'), { target: { value: '2026-12' } })
-    fireEvent.click(form.getByLabelText('É o pró-labore'))
-    fireEvent.click(form.getByRole('button', { name: 'Salvar' }))
+    expect(screen.queryByRole('form')).not.toBeInTheDocument()
+    const sheet = openAdd('Receitas do CNPJ')
+    expect(screen.getByRole('dialog', { name: 'Nova receita do CNPJ' })).toBeInTheDocument()
+    expect(sheet.getByRole('form', { name: 'Nova receita do CNPJ' })).toBeInTheDocument()
+  })
+
+  it('saves an item with "Sem data de fim" as null end month, so it appears 5 years ahead', async () => {
+    renderSection([])
+    const sheet = openAdd('Receitas do CNPJ')
+    fireEvent.change(sheet.getByLabelText('Nome'), { target: { value: 'Cliente A' } })
+    fireEvent.change(sheet.getByLabelText('Valor'), { target: { value: '1000000' } })
+    expect(sheet.getByLabelText('Sem data de fim')).toBeChecked()
+    fireEvent.click(sheet.getByRole('button', { name: 'Salvar' }))
+    await waitFor(() => expect(recurring.createRecurringItem).toHaveBeenCalled())
+    const [household, saved] = recurring.createRecurringItem.mock.calls[0] ?? []
+    expect(household).toBe(HOUSEHOLD)
+    expect(saved).toEqual({
+      kind: 'business_revenue',
+      name: 'Cliente A',
+      defaultAmountCents: 1_000_000,
+      startMonth: MONTH,
+      endMonth: null,
+      isOwnerSalary: false,
+    })
+
+    const template = {
+      id: 'new-item',
+      kind: saved.kind,
+      name: saved.name,
+      default_amount_cents: saved.defaultAmountCents,
+      start_month: saved.startMonth,
+      end_month: saved.endMonth,
+      is_owner_salary: saved.isOwnerSalary,
+      category_id: null,
+    }
+    const fiveYearsAhead = addMonths(MONTH, 60)
+    expect(buildMonth(fiveYearsAhead, [template], [], [])).toEqual([
+      expect.objectContaining({ name: 'Cliente A', amountCents: 1_000_000, month: fiveYearsAhead }),
+    ])
+    expect(onChanged).toHaveBeenCalled()
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
+  it('adds a recurring owner salary with an end month to the costs', async () => {
+    renderSection([])
+    const sheet = openAdd('Custos do CNPJ')
+    fireEvent.change(sheet.getByLabelText('Nome'), { target: { value: 'Pró-labore' } })
+    fireEvent.change(sheet.getByLabelText('Valor'), { target: { value: '100000' } })
+    fireEvent.click(sheet.getByLabelText('Sem data de fim'))
+    fireEvent.change(sheet.getByLabelText('Mês final'), { target: { value: '2026-12-01' } })
+    fireEvent.click(sheet.getByLabelText('É o pró-labore'))
+    fireEvent.click(sheet.getByRole('button', { name: 'Salvar' }))
     await waitFor(() =>
       expect(recurring.createRecurringItem).toHaveBeenCalledWith(HOUSEHOLD, {
         kind: 'business_cost',
@@ -189,53 +282,34 @@ describe('IncomeSection', () => {
         isOwnerSalary: true,
       }),
     )
-    expect(onChanged).toHaveBeenCalled()
-    await waitFor(() => expect(screen.queryByRole('form')).not.toBeInTheDocument())
   })
 
-  it('offers the owner-salary checkbox only in costs', () => {
+  it('adds a one-off personal income in the chosen month', async () => {
     renderSection([])
-    fireEvent.click(screen.getByRole('button', { name: 'Adicionar em Receitas do CNPJ' }))
-    expect(screen.queryByLabelText('É o pró-labore')).not.toBeInTheDocument()
-  })
-
-  it('adds a one-off income in the chosen month', async () => {
-    renderSection([])
-    fireEvent.click(screen.getByRole('button', { name: 'Adicionar em Outras entradas' }))
-    const form = within(screen.getByRole('form', { name: 'Adicionar em Outras entradas' }))
-    fireEvent.change(form.getByLabelText('Nome'), { target: { value: 'Venda' } })
-    fireEvent.change(form.getByLabelText('Valor (R$)'), { target: { value: '500' } })
-    fireEvent.click(form.getByLabelText('Só uma vez'))
-    expect(form.queryByLabelText('Mês final (opcional)')).not.toBeInTheDocument()
-    fireEvent.change(form.getByLabelText('Mês'), { target: { value: '2026-04' } })
-    fireEvent.click(form.getByRole('button', { name: 'Salvar' }))
+    const sheet = openAdd('Entradas pessoais')
+    fireEvent.change(sheet.getByLabelText('Nome'), { target: { value: 'Reembolso' } })
+    fireEvent.change(sheet.getByLabelText('Valor'), { target: { value: '50000' } })
+    fireEvent.click(sheet.getByRole('radio', { name: 'Só uma vez' }))
+    fireEvent.change(sheet.getByLabelText('Mês'), { target: { value: '2026-04-01' } })
+    fireEvent.click(sheet.getByRole('button', { name: 'Salvar' }))
     await waitFor(() =>
       expect(entries.createOneOff).toHaveBeenCalledWith(HOUSEHOLD, {
         month: '2026-04-01',
         kind: 'personal_income',
-        name: 'Venda',
+        name: 'Reembolso',
         amountCents: 50_000,
       }),
     )
     expect(recurring.createRecurringItem).not.toHaveBeenCalled()
   })
 
-  it('validates the add form', () => {
+  it('keeps the form open with an error when adding fails', async () => {
+    recurring.createRecurringItem.mockRejectedValue(new Error('boom'))
     renderSection([])
-    fireEvent.click(screen.getByRole('button', { name: 'Adicionar em Receitas do CNPJ' }))
-    const form = within(screen.getByRole('form', { name: 'Adicionar em Receitas do CNPJ' }))
-    fireEvent.click(form.getByRole('button', { name: 'Salvar' }))
-    expect(form.getByRole('alert')).toHaveTextContent('Informe o nome.')
-
-    fireEvent.change(form.getByLabelText('Nome'), { target: { value: 'Cliente' } })
-    fireEvent.change(form.getByLabelText('Valor (R$)'), { target: { value: '-5' } })
-    fireEvent.click(form.getByRole('button', { name: 'Salvar' }))
-    expect(form.getByRole('alert')).toHaveTextContent('Valor inválido')
-
-    fireEvent.change(form.getByLabelText('Valor (R$)'), { target: { value: '5' } })
-    fireEvent.change(form.getByLabelText('Mês final (opcional)'), { target: { value: '2026-02' } })
-    fireEvent.click(form.getByRole('button', { name: 'Salvar' }))
-    expect(form.getByRole('alert')).toHaveTextContent('O mês final não pode ser antes do mês inicial.')
-    expect(recurring.createRecurringItem).not.toHaveBeenCalled()
+    const sheet = openAdd('Receitas do CNPJ')
+    fireEvent.change(sheet.getByLabelText('Nome'), { target: { value: 'Cliente' } })
+    fireEvent.click(sheet.getByRole('button', { name: 'Salvar' }))
+    expect(await sheet.findByRole('alert')).toHaveTextContent('Não foi possível salvar')
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 })

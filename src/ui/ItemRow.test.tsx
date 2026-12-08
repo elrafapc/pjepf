@@ -52,4 +52,13 @@ describe('ItemRow', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Editar valor de Aluguel' }))
     expect(onEditAmount).toHaveBeenCalledOnce()
   })
+
+  it('accepts a custom toggle label (e.g. income)', () => {
+    render(
+      <ul>
+        <ItemRow name="Cliente" amount={100} status="pending" toggleLabel="Recebido: Cliente" onToggle={vi.fn()} onEditAmount={vi.fn()} />
+      </ul>,
+    )
+    expect(screen.getByRole('checkbox', { name: 'Recebido: Cliente' })).toBeInTheDocument()
+  })
 })

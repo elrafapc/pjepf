@@ -20,4 +20,14 @@ describe('Card', () => {
     expect(container.querySelector('header')).toBeNull()
     expect(screen.getByText('só conteúdo')).toBeInTheDocument()
   })
+
+  it('shows help next to the title without changing the region name', () => {
+    render(
+      <Card title="Fixas" help={<button type="button" aria-label="Ajuda: Fixas" />}>
+        x
+      </Card>,
+    )
+    expect(screen.getByRole('region', { name: 'Fixas' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Ajuda: Fixas' })).toBeInTheDocument()
+  })
 })
