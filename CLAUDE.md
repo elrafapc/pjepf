@@ -1,0 +1,50 @@
+# Finanças
+
+## What it is
+Household finance manager (2 users, same view): business income, checking account, savings boxes, credit cards with installments, recurring expenses, tithe, percentage budget, debts and goals. Scope: @SCOPE.md
+
+## Stack
+- Vite + React + TypeScript + React Router
+- Vitest + Testing Library, ESLint
+- Supabase (email/password Auth, Postgres, RLS)
+
+## Commands
+- Install: `npm install`
+- Run: `npm run dev` → http://127.0.0.1:5173
+- Validate (lint + types + tests + check-private): `npm run validate`  ← run before finishing any task
+- Migrations: `supabase/migrations/*.sql`, apply with `npx supabase db push`
+- Import (local only): `npm run import:parse -- <file.xlsx>` and `npm run import:load -- <file.csv>`
+
+## Structure
+- `src/data/` — ALL Supabase access. The UI never imports the Supabase client.
+- `src/domain/` — pure, 100% tested rules: money, month, recurrence, business, tithe, installments, balances, budget, goals
+- `src/pages/`, `src/components/` — UI
+- `scripts/import/` — spreadsheet parser and loader
+- `data/` — spreadsheet, CSVs and import reports (NEVER in Git)
+- Tests: `*.test.ts(x)` next to the tested file
+
+## Language
+- Code, comments, commits, tests and docs in English.
+- UI text in pt-BR. Domain terms follow the glossary in README.md (e.g. savings box = "caixinha", tithe = "dízimo").
+
+## Personal data stays out of Git
+- Mandatory `.gitignore`: `data/`, `*.xlsx`, `*.xls`, `*.csv`, `*.ods`, `*.ofx`, `.env*` (except `.env.example`), `supabase/.temp/`
+- Tests use fake values. Parser fixture in `scripts/import/fixtures/` (made-up spreadsheet, same structure); only that folder is whitelisted.
+- `scripts/check-private.mjs` (runs in `validate`): fails if `git ls-files` lists a spreadsheet, CSV, OFX or `.env` outside the exceptions.
+- Never paste real values (income, balances, creditor names) into code, tests, commits or issues. Checks against real data only in the local report under `data/`.
+
+## Conventions
+- Money in integer cents in the database and domain; format only in the UI (Intl pt-BR, BRL).
+- Month = date of day 1 (`2026-12-01`); use helpers from `src/domain/month.ts`.
+- Nothing computed is stored (balances, statements, tithe, budget, goal progress).
+- Account/savings balances change only through transactions; never an editable field.
+- Editing a month never changes another; amount changes are always "from month X on".
+- Every table has `household_id` + RLS via `is_member()`; a table without RLS does not pass.
+- `.env.local`: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`. `SUPABASE_SECRET_KEY` only in scripts/import, never with the VITE_ prefix, never committed.
+- Supabase mocked in UI tests.
+- Mobile-first: touch targets ≥ 44px, no horizontal scroll at 375px.
+- Do not add dependencies without asking. Do not refactor outside the task. Targeted edits.
+
+## Workflow
+- Backlog: @TASKS.md · Decisions: @DECISIONS.md (record new ones there)
+- When done: `npm run validate` and check the task in TASKS.md.

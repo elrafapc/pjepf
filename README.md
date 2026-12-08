@@ -1,0 +1,108 @@
+# Finanças
+
+Mobile-first household finance manager: business income, checking account, savings boxes, credit cards with installments, recurring expenses, tithe, percentage budget and debts.
+
+> Status: in development (MVP). Scope in [SCOPE.md](SCOPE.md).
+
+## Stack
+
+| Layer | Technology | Purpose |
+|---|---|---|
+| UI | React + TypeScript | Screens and components |
+| Build | Vite | Dev server and build |
+| Routing | React Router | Navigation between screens |
+| Tests | Vitest + Testing Library | Rule and screen tests |
+| Quality | ESLint + `tsc` | Lint and type checking |
+| Backend | Supabase | Auth, Postgres database, row-level security (RLS) |
+| Import | Node + SheetJS (`xlsx`) | Bring in spreadsheet history |
+| Hosting | Vercel | Deploy on every push to `main` |
+
+## Prerequisites
+
+- Node.js 20+
+- Supabase account (project created, public sign-up disabled)
+- Supabase CLI via `npx supabase`
+
+## Getting started
+
+```bash
+npm install
+cp .env.example .env.local   # fill in the keys
+npm run dev                  # http://127.0.0.1:5173
+```
+
+## Environment variables
+
+| Variable | Where | Notes |
+|---|---|---|
+| `VITE_SUPABASE_URL` | `.env.local` and Vercel | Project URL |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | `.env.local` and Vercel | Public key |
+| `SUPABASE_SECRET_KEY` | `.env.local` only | Used only by import scripts. Never on Vercel, never with the `VITE_` prefix |
+
+## Scripts
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Start the app locally |
+| `npm run validate` | Lint + types + tests + private-data check (required before commit) |
+| `npm run build` | Production build |
+| `npx supabase db push` | Apply database migrations |
+| `npm run import:parse -- data/NEW_FINANCE_SHEET.xlsx` | Generate `data/import.csv` for review |
+| `npm run import:load -- data/import.csv` | Load history (`--dry-run` to simulate) |
+
+## Project structure
+
+```
+src/
+  domain/      pure, tested rules (money, month, recurrence, tithe, installments, balances, budget, goals)
+  data/        single access point to Supabase
+  pages/       screens
+  components/  UI components
+supabase/
+  migrations/  database schema (SQL)
+scripts/
+  import/      spreadsheet parser and loader
+data/          spreadsheet and CSVs (not in Git)
+```
+
+## Core concepts
+
+- **Household:** data belongs to a household with members; everyone sees the same thing.
+- **Plan vs. actuals:** monthly items (plan) create transactions (actuals) when marked as paid.
+- **Balances:** always computed from transactions; never typed in.
+- **Recurrence:** default amount, single-month override, change "from month X on"; editing one month never changes another.
+- **Money:** integer cents in the database and code.
+- **Goals:** success metrics computed from history (baseline vs. current month).
+
+## Glossary (code → UI in pt-BR)
+
+| Code / docs | UI |
+|---|---|
+| checking account | conta corrente |
+| savings box | caixinha |
+| business (CNPJ) | CNPJ |
+| owner's salary | pró-labore |
+| net profit | saldo final |
+| personal income | renda pessoal |
+| daily spending / envelope | dia a dia / envelope |
+| other outflows | outras saídas |
+| tithe / offering | dízimo / oferta |
+| statement | fatura |
+| unidentified | não identificado |
+| budget | planejamento |
+| goal | meta |
+
+## Privacy
+
+Personal financial data never goes into the repository. `.gitignore` blocks spreadsheets, CSVs and env files, and `npm run validate` fails if any of them is tracked.
+
+## Documentation
+
+- [SCOPE.md](SCOPE.md) — MVP scope and success metric
+- [DECISIONS.md](DECISIONS.md) — technical decisions (ADRs)
+- [TASKS.md](TASKS.md) — backlog
+- [CLAUDE.md](CLAUDE.md) — instructions for Claude Code
+
+## Deployment
+
+Vercel, automatic deploy on every push to `main`. Details in T24.

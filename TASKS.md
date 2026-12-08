@@ -1,0 +1,140 @@
+# Tasks — Finanças
+
+Legend: [ ] todo · [~] in progress · [x] done · ∥ can run in parallel
+
+## Phase 0 — Setup (manual, you)
+- [ ] P1 — Create `financas` folder, `git init`, private GitHub repository
+- [ ] P2 — Copy to the root: README.md, CLAUDE.md, SCOPE.md, TASKS.md, DECISIONS.md; NEW_FINANCE_SHEET.xlsx into `data/`. No commit before T01 creates .gitignore
+- [ ] P3 — Create a project on supabase.com (São Paulo region) → copy Project URL and Publishable key
+- [ ] P4 — Supabase → Authentication: turn off "Allow new users to sign up"; create the 2 users (email + password); Site URL and Redirect URLs `http://127.0.0.1:5173`
+- [ ] P5 — Create `.env.local` with `VITE_SUPABASE_URL=` and `VITE_SUPABASE_PUBLISHABLE_KEY=`
+- [ ] P6 — `npx supabase login` and `npx supabase link --project-ref <ref>` (after T01)
+
+## Phase 1 — Foundation
+- [ ] T01 — Base project (Vite + React + TS + Vitest + ESLint) with `validate` script and personal-data protection
+  - Files: `package.json`, `vite.config.ts`, `src/main.tsx`, `src/App.tsx`, `.gitignore`, `.env.example`, `scripts/check-private.mjs`
+  - Depends on: P1, P2
+  - Acceptance: `npm run validate` (lint + types + tests + check-private) passes; `npm run dev` opens at http://127.0.0.1:5173; .gitignore has the list from @CLAUDE.md (data/, *.xlsx, *.xls, *.csv, *.ods, *.ofx, .env* except .env.example, supabase/.temp/; exception scripts/import/fixtures/); `git status` shows neither the spreadsheet nor `.env.local`; check-private fails if a .xlsx/.csv/.env is added to Git (test with a fake file and revert)
+- [ ] T02 ∥ — Base domain: money and month
+  - Files: `src/domain/money.ts`, `src/domain/month.ts` + tests
+  - Depends on: T01
+  - Acceptance: `parseBRL("1.234,56") = 123456`; `formatBRL(123456) = "R$ 1.234,56"`; negatives; round half up; `addMonths`, `monthLabel("2026-12-01") = "dez/2026"`, `isBetween(month, start, end?)`
+- [ ] T03 — Supabase client + email/password login
+  - Files: `src/data/client.ts`, `src/data/auth.ts`, `src/pages/Login.tsx`, `src/App.tsx` + tests
+  - Depends on: T01, P3–P5 · allowed dependencies: @supabase/supabase-js, react-router-dom
+  - Acceptance: email/password login; session persists on reload; Sign out button; protected route redirects to Login; no sign-up link; UI does not import the client
+- [ ] T04 — Household schema + RLS
+  - Files: `supabase/migrations/0001_household.sql`, `scripts/setup-household.sql`, `scripts/rls-check.ts`, `src/data/household.ts`
+  - Depends on: T03, P6
+  - Acceptance: households (name, tithe_base default 'personal_income', envelope_cents default 600000), household_members (household_id, user_id); `is_member()` function; setup-household.sql creates the household and links the 2 emails (emails as parameters, not hardcoded); rls-check proves a user outside the household can neither read nor change anything
+
+## Phase 2 — Core
+- [ ] T05 — Finance schema + RLS + types
+  - Files: `supabase/migrations/0002_finance.sql`, `src/data/types.ts`, `scripts/rls-check.ts`
+  - Depends on: T04
+  - Acceptance: tables with household_id and RLS: accounts (type checking/savings/card, name, bank, opening balance, opening date, goal, closing day, due day, archived), categories (name, icon, archived), recurring_items (kind: business_revenue/business_cost/personal_income/fixed/other_outflow, name, default amount, start month, nullable end month, is_owner_salary, category_id), recurring_amounts (item, from month, amount), month_entries (month, null item = one-off, kind, name, amount, status, transaction_id), transactions (account_id, date, competence_month, signed amount, type, category_id, description, transfer_group, invoice_month, installment i/N, purchase_group, month_entry_id, debt_id, import_batch, created_by), debts, debt_balances (month, balance), budget_percentages (null month = global, group, %), month_settings (month, no_tithe, offering, envelope, closed_at); money as bigint cents; rls-check covers all
+- [ ] T06 — Recurrence rule (pure)
+  - Files: `src/domain/recurrence.ts` + test
+  - Depends on: T02
+  - Acceptance: `buildMonth(month, items, amounts, entries)` → month items; precedence: monthly entry > current amount change > default; item outside start/end is hidden; one-off only in its month; tests: override in Mar does not change Feb/Apr; change from Jun applies Jun+ and not May; ended in Sep is gone in Oct
+- [ ] T07 — Recurrence and monthly entries data layer
+  - Files: `src/data/recurring.ts`, `src/data/monthEntries.ts` + tests
+  - Depends on: T05, T06
+  - Acceptance: create/edit recurring item; override amount for one month; change amount from a month on; end from a month on; create one-off; mark paid/received and undo
+- [ ] T08 — Month: income (business and personal)
+  - Files: `src/domain/business.ts` + test, `src/pages/Month.tsx`, `src/components/IncomeSection.tsx`
+  - Depends on: T07
+  - Acceptance: net profit = revenue − costs (owner's salary included); personal income = owner's salary + net profit; fake-data test: revenue 10,000.00, costs 3,000.00 (owner's salary 1,000.00) → net profit 7,000.00 and personal income 8,000.00; unreceived revenue shown as "a receber"; previous/next month navigation; edit amount and mark received in ≤ 2 taps
+- [ ] T09 — Accounts: checking and savings boxes
+  - Files: `src/domain/balances.ts` + test, `src/data/accounts.ts`, `src/data/transactions.ts` + tests, `src/pages/Accounts.tsx`
+  - Depends on: T05
+  - Acceptance: balance = opening + transactions (test); savings box with bank, goal and % reached; movements: deposit (transfer checking → savings), yield, withdrawal only with mandatory reason (highlighted); weekly reconciliation: entering the real checking balance creates an "unidentified" adjustment; marking owner's salary/profit distribution as received (T08) creates income in checking
+- [ ] T10 — Month: fixed expenses and other outflows
+  - Files: `src/components/ExpenseSection.tsx` + test
+  - Depends on: T08, T09
+  - Acceptance: month list with planned and paid totals; marking paid creates an expense in checking (undo removes it); one-off in the month; edit this month only or "from this month on"
+- [ ] T11 — Daily spending: quick entry + categories
+  - Files: `src/components/QuickExpense.tsx`, `src/pages/Categories.tsx`, `src/data/categories.ts` + tests, `supabase/migrations/0003_default_categories.sql`
+  - Depends on: T09
+  - Acceptance: fixed "+ Gasto" button → amount, category, optional description, date = today → save (≤ 3 taps); comes out of checking; default categories (pt-BR labels): Supermercado, Restaurante/iFood/Padaria, Farmácia, Transporte, Compras online, Assinaturas, Cuidado pessoal, Casa, Lazer, Outros; create/rename/archive; envelope remaining = envelope − month spending
+- [ ] T12 — Credit cards and installments
+  - Files: `src/domain/installments.ts` + test, `src/data/cards.ts` + test, `src/pages/Cards.tsx`
+  - Depends on: T09, T11
+  - Acceptance: card with closing and due day; one-time or N-installment purchase, with category; test (closes on 5th, due on 12th): purchase on 12/03 → Dec statement; purchase on 12/06 in 3× of R$ 100.00 → Jan 33.34, Feb 33.33, Mar 33.33; pre-loaded statement per month; entering the real statement amount creates an "unidentified on card" adjustment; paying a statement = transfer checking → card; multiple cards
+- [ ] T13 — Tithe and offering
+  - Files: `src/domain/tithe.ts` + test, `src/components/TitheSection.tsx`
+  - Depends on: T08
+  - Acceptance: tithe = 10% of (owner's salary + net profit) by default, base configurable per household; fake-data test: personal income 8,000.00 → 800.00; base 1,234.55 → 123.46 (round half up); "no tithe" month sets it to zero; not manually editable; one-off offering; marking paid creates an expense in checking
+- [ ] T14 — Budget
+  - Files: `src/domain/budget.ts` + test, `src/data/budget.ts`, `src/components/BudgetSection.tsx`
+  - Depends on: T10, T11, T12, T13
+  - Acceptance: base = planned personal income; groups and default %: Fixed 28, Cards 25, Daily 22, Tithe/Offering 10, Savings 15, Other 0 (global + monthly override, editable, sum = 100); per group: allocated, planned, paid, leftover (allocated − planned); alert when planned > allocated; economic balance = personal income − total planned; fake-data test: base 8,000.00, Fixed 28% → allocated 2,240.00
+- [ ] T15 — Month close
+  - Files: `src/components/MonthClose.tsx` + test
+  - Depends on: T14
+  - Acceptance: shows economic balance and what is still unpaid; "Mover R$ X para caixinha?" → pick a savings box → creates the transfer; closed month is flagged (can be reopened)
+- [ ] T16 ∥ — Debts
+  - Files: `src/data/debts.ts` + test, `src/pages/Debts.tsx`
+  - Depends on: T10
+  - Acceptance: create debt (name, creditor, total); update monthly outstanding balance; payment = other outflow linked to the debt; payment history; balance evolution chart; apartment financing entered as a debt (through the UI, not a seed)
+
+## Phase 3 — Views
+- [ ] T17 — Monthly dashboard (home screen)
+  - Files: `src/pages/Dashboard.tsx` + test
+  - Depends on: T14, T16
+  - Acceptance: personal income; planned × paid per group; checking balance and envelope remaining; savings boxes with goal; unpaid items; month's "unidentified"; economic balance; month navigation
+- [ ] T18 ∥ — Yearly view
+  - Files: `src/pages/Year.tsx` + test
+  - Depends on: T17
+  - Acceptance: months × groups table (income, each group, savings, economic balance), rows expandable per item; year total and average; tapping a month opens it; readable on the phone (only the table scrolls)
+- [ ] T19 ∥ — Spending by category
+  - Files: `src/domain/reports.ts` + test, `src/pages/Reports.tsx`
+  - Depends on: T17
+  - Acceptance: spending per category for the month and year (daily + card purchases, statement payments excluded); comparison with previous month and average; top 5 categories
+
+## Phase 4 — History and goals
+- [ ] T20 ∥ — Spreadsheet parser → CSV
+  - Files: `scripts/import/parse.ts` + test, `scripts/import/fixtures/sample.xlsx` (fake), `scripts/import/README.md`
+  - Depends on: T05 · allowed dependency: xlsx (SheetJS)
+  - Acceptance: reads sheets 2024, 2025, 2026 (and future statements from 2027); finds each month and block by label (ENTRADAS, FIXAS, VARIÁVEIS, OUTRAS, RETIRADA, POUPANÇA, RIPC); writes `data/import.csv` (year, month, block, name, amount_cents, paid); reconciliation report in `data/import-report.txt` (CSV totals × spreadsheet totals per month); RETIRADA items become other outflows; VARIÁVEIS items become card statements; savings balance becomes a monthly adjustment; tests use only the fake fixture (3 layouts); nothing outside `data/` contains real values
+- [ ] T21 — History load
+  - Files: `scripts/import/load.ts` + test
+  - Depends on: T20 · uses local `SUPABASE_SECRET_KEY`
+  - Acceptance: writes one-off entries per month into the household; card statements as pre-loaded statements per card; history "uncategorized"; idempotent (running twice does not duplicate, by import_batch); `--dry-run` shows what it would do; manual check: Dec/2026 in the app matches the spreadsheet
+- [ ] T22 — Success-metric panel
+  - Files: `src/domain/goals.ts` + test, `src/components/GoalPanel.tsx` + test, `supabase/migrations/0004_goals.sql`
+  - Depends on: T17, T21
+  - Acceptance: goals table (name, metric, baseline start/end month, target %, deadline month); defaults from @SCOPE.md: card statements −80%, cards + daily −50% (baseline Jul–Dec/2026 average, deadline Jun/2027), savings ≥ 15% of personal income for 3 consecutive months, unidentified ≤ 5% of envelope; baseline computed from history, never typed; each goal shows baseline, current month, % change and on-track/off-track status; fake-data test: baseline 10,000.00, current 3,000.00 → −70%, target −80% → off-track; panel on the dashboard
+
+## Phase 5 — Release
+- [ ] T23 — Mobile layout + navigation
+  - Files: `src/components/AppShell.tsx`, `NavBar.tsx` + test, CSS
+  - Depends on: T19, T22
+  - Acceptance: below 768px, bottom navigation (Início, Mês, Contas, Relatórios, Mais); "+ Gasto" always visible; touch ≥ 44px; no horizontal scroll at 375px; AA contrast
+- [ ] T24 — Deploy to Vercel
+  - Files: `vercel.json`, `README.md`
+  - Depends on: T23
+  - Acceptance: rewrite to index.html; `npm run build` without errors; env vars on Vercel (no secret key); *.vercel.app URL in Supabase Redirect URLs; login works on the phone
+
+## Post-MVP (suggested order)
+- [ ] T25 — PWA (home-screen icon, opens directly)
+- [ ] T26 — Insights: category trends, overspend alert before month end
+- [ ] T27 — Card statement import (CSV/OFX)
+- [ ] T28 — Read-only Open Finance (ADR first: aggregator, cost, LGPD)
+- [ ] T29 — Public sign-up and multiple households
+- [ ] T30 — Investments (BTC, fixed income)
+
+---
+
+## Standard prompt (one task per session, /clear between tasks)
+
+TASK: TXX — <one-line goal>
+CONTEXT: @CLAUDE.md @SCOPE.md @TASKS.md @DECISIONS.md @<relevant files>
+DO:
+- Implement TXX as described in TASKS.md
+DON'T:
+- Refactor outside the scope
+- Add dependencies beyond those allowed in the task
+ACCEPTANCE:
+- TXX criteria in TASKS.md
+When done: run `npm run validate` and check TXX in TASKS.md.
