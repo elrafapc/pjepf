@@ -19,7 +19,7 @@ Legend: [ ] todo · [~] in progress · [x] done · ∥ can run in parallel
   - Files: `src/domain/money.ts`, `src/domain/month.ts` + tests
   - Depends on: T01
   - Acceptance: `parseBRL("1.234,56") = 123456`; `formatBRL(123456) = "R$ 1.234,56"`; negatives; round half up; `addMonths`, `monthLabel("2026-12-01") = "dez/2026"`, `isBetween(month, start, end?)`
-- [ ] T03 — Supabase client + email/password login
+- [x] T03 — Supabase client + email/password login
   - Files: `src/data/client.ts`, `src/data/auth.ts`, `src/pages/Login.tsx`, `src/App.tsx` + tests
   - Depends on: T01, P3–P5 · allowed dependencies: @supabase/supabase-js, react-router-dom
   - Acceptance: email/password login; session persists on reload; Sign out button; protected route redirects to Login; no sign-up link; UI does not import the client

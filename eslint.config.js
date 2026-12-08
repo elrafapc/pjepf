@@ -17,6 +17,20 @@ export default tseslint.config(
     },
   },
   {
+    // ADR-004: the UI talks to src/data/ only, never to the Supabase client.
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/data/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [{ name: '@supabase/supabase-js', message: 'Use functions from src/data/ instead.' }],
+          patterns: [{ regex: 'data/client(\\.ts)?$', message: 'Use functions from src/data/ instead.' }],
+        },
+      ],
+    },
+  },
+  {
     files: ['scripts/**/*.{js,mjs}'],
     extends: [js.configs.recommended],
     languageOptions: { ecmaVersion: 2022, globals: globals.node },
