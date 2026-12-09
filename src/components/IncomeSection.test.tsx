@@ -58,6 +58,7 @@ function item(overrides: Partial<MonthItem>): MonthItem {
     percent: null,
     base: null,
     budgetGroupId: null,
+    debtId: null,
     ...overrides,
   }
 }

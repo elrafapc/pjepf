@@ -6,7 +6,12 @@ import { ItemFormSheet } from './ItemFormSheet.tsx'
 // Fake values only.
 const MONTH = '2026-03-01'
 
-type Extra = { error?: string; groups?: { id: string; name: string }[]; defaultGroupId?: string }
+type Extra = {
+  error?: string
+  groups?: { id: string; name: string }[]
+  defaultGroupId?: string
+  debts?: { id: string; name: string }[]
+}
 
 function renderForm(kind: ItemKind = 'business_revenue', extra: Extra = {}) {
   const onSave = vi.fn()
@@ -46,6 +51,7 @@ describe('ItemFormSheet', () => {
       endMonth: null,
       isOwnerSalary: false,
       budgetGroupId: null,
+      debtId: null,
     })
   })
 
@@ -92,6 +98,7 @@ describe('ItemFormSheet', () => {
       endMonth: null,
       isOwnerSalary: false,
       budgetGroupId: null,
+      debtId: null,
     })
   })
 
@@ -202,6 +209,35 @@ describe('ItemFormSheet', () => {
       fill(form, 'Luz', '100')
       fireEvent.click(form.getByRole('button', { name: 'Salvar' }))
       expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ budgetGroupId: null }))
+    })
+  })
+
+  describe('"Dívida vinculada" (T16)', () => {
+    const debts = [{ id: 'd-1', name: 'Financiamento' }]
+
+    it('offers the debts for outflows and saves the choice', () => {
+      const { form, onSave } = renderForm('fixed', { debts })
+      const select = form.getByLabelText('Dívida vinculada')
+      expect(select).toHaveValue('')
+      fireEvent.change(select, { target: { value: 'd-1' } })
+      fill(form, 'Parcela', '5000')
+      fireEvent.click(form.getByRole('button', { name: 'Salvar' }))
+      expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ name: 'Parcela', debtId: 'd-1' }))
+    })
+
+    it('saves no debt when "Nenhuma" stays selected', () => {
+      const { form, onSave } = renderForm('other_outflow', { debts })
+      fill(form, 'Presente', '5000')
+      fireEvent.click(form.getByRole('button', { name: 'Salvar' }))
+      expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ debtId: null }))
+    })
+
+    it('is not offered for income', () => {
+      expect(renderForm('personal_income', { debts }).form.queryByLabelText('Dívida vinculada')).not.toBeInTheDocument()
+    })
+
+    it('is not offered without debts', () => {
+      expect(renderForm('fixed').form.queryByLabelText('Dívida vinculada')).not.toBeInTheDocument()
     })
   })
 })

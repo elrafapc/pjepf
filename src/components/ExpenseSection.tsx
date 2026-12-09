@@ -5,6 +5,7 @@ import { isOutflow, outflowTotals, type OutflowKind } from '../domain/outflows.t
 import type { MonthItem } from '../domain/recurrence.ts'
 import { NoCheckingAccountError } from '../data/accounts.ts'
 import { listItemGroups } from '../data/budget.ts'
+import { listDebts, type Debt } from '../data/debts.ts'
 import { deleteOneOff, markDone, markPending } from '../data/monthEntries.ts'
 import { createPlanItem, editableItem, itemCaption, saveItemEdit } from './planItemActions.ts'
 import { Badge } from '../ui/Badge.tsx'
@@ -78,6 +79,8 @@ export default function ExpenseSection({ month, householdId, items, onChanged }:
   // Budget groups for "Grupo do plano"; empty until loaded (or if loading fails: items then
   // take their kind's default group).
   const [groups, setGroups] = useState<BudgetGroup[]>([])
+  // Open debts for "Dívida vinculada"; empty until loaded (or if loading fails: no select).
+  const [debts, setDebts] = useState<Debt[]>([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const running = useRef(false)
@@ -86,6 +89,10 @@ export default function ExpenseSection({ month, householdId, items, onChanged }:
     let active = true
     listItemGroups().then(
       (value) => active && setGroups(value),
+      () => undefined,
+    )
+    listDebts().then(
+      (value) => active && setDebts(value),
       () => undefined,
     )
     return () => {
@@ -232,6 +239,7 @@ export default function ExpenseSection({ month, householdId, items, onChanged }:
         onSave={(values) => addingGroup && void addItem(addingGroup, values)}
         onClose={() => setAdding(null)}
         groups={groups}
+        debts={debts}
         defaultGroupId={addingGroup ? defaultItemGroupId(addingGroup.kind, groups) : null}
       />
     </section>

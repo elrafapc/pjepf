@@ -25,6 +25,7 @@ import { useMoneyText } from '../ui/useMoneyText.ts'
 import { InfoTip } from '../ui/InfoTip.tsx'
 import { formatValue } from './budgetFormat.ts'
 import { BudgetValuesForm } from './BudgetValuesForm.tsx'
+import MonthClose from './MonthClose.tsx'
 import { ProjectionCard } from './ProjectionCard.tsx'
 
 const text = {
@@ -65,9 +66,23 @@ export type BudgetSectionProps = {
   items: readonly MonthItem[]
   /** Distributed from the Conta PJ to checking in the month (ADR-031). */
   profitDistributedCents: number
+  /** The month is closed (T15). */
+  closed?: boolean
+  /** The closed flag or a close transfer changed: the month reloads. */
+  onChanged?: () => void
+  /** "Ver os itens" in the close sheet: go to the unpaid items. */
+  onShowItems?: () => void
 }
 
-export default function BudgetSection({ month, householdId, items, profitDistributedCents }: BudgetSectionProps) {
+export default function BudgetSection({
+  month,
+  householdId,
+  items,
+  profitDistributedCents,
+  closed = false,
+  onChanged = () => undefined,
+  onShowItems = () => undefined,
+}: BudgetSectionProps) {
   const money = useMoneyText()
   // undefined = loading; null = failed
   const [loaded, setLoaded] = useState<{ month: Month; data: BudgetMonth | null } | undefined>(undefined)
@@ -217,6 +232,21 @@ export default function BudgetSection({ month, householdId, items, profitDistrib
       >
         {null}
       </Card>
+
+      <MonthClose
+        month={month}
+        householdId={householdId}
+        items={items}
+        figures={{
+          savingsPlannedCents: savings?.plannedCents ?? 0,
+          savingsTransferredCents: data.savingsTransferredCents,
+          economicBalanceCents: budget.economicBalanceCents,
+        }}
+        checkingBalanceCents={data.checkingBalanceCents}
+        closed={closed}
+        onChanged={onChanged}
+        onShowItems={onShowItems}
+      />
 
       <BottomSheet open={adjusting} title={text.adjust} onClose={() => setAdjusting(false)}>
         <BudgetValuesForm

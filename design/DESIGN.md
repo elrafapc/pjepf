@@ -1,6 +1,6 @@
-# Design — Finanças
+# Design — PJ&PF
 
-Source of truth: the "Finanças" design system (tokens in `design/tokens.json`). Screens: `design/SCREENS.md`.
+Source of truth: the "PJ&PF" design system (tokens in `design/tokens.json`). Screens: `design/SCREENS.md`.
 Look: a calm ledger. Warm paper, dark ink, one brand green; color only when something needs attention.
 
 ## Principles
@@ -47,7 +47,7 @@ Font: Manrope (Google Fonts link in `index.html`, weights 400/500/600/700).
 | `BottomSheet` | `open`, `title`, `onClose`, `children` | below 600px: from the bottom, top radius `radius-lg`, grab handle; from 600px: centered dialog, max-width 480px, max-height 90vh with internal scroll, `radius-lg` on all corners, no handle. Both: `surface-raised`, dim backdrop, focus trapped, Esc and backdrop close |
 | `AmountInput` | `value` (cents), `onChange` | BRL mask from digits; numeric keypad on mobile |
 | `InfoTip` | `text` | small ⓘ icon button (44px hit area) that opens a short popover/sheet with the help text; `aria-label="Ajuda: <title>"` |
-| `ItemFormSheet` | `kind`, `onSave`, `groups?` | BottomSheet form: Nome, "Tipo de valor" segmented Fixo / % de… (only for a recurring item whose kind allows a base, ADR-026), Valor (AmountInput) or Percentual + base select ("Sobre": Receita do CNPJ for business costs; Lucro do CNPJ / Renda pessoal for outflows), Frequência (Todo mês / Só uma vez as a segmented control), Mês inicial (month select in pt-BR, never the browser's English date picker), "Sem data de fim" checkbox (default on) revealing Mês final, "É o pró-labore" only for business costs; "Grupo do plano" select of the household's item groups for fixed and other outflows (ADR-030); one primary "Salvar" |
+| `ItemFormSheet` | `kind`, `onSave`, `groups?`, `debts?` | BottomSheet form: Nome, "Tipo de valor" segmented Fixo / % de… (only for a recurring item whose kind allows a base, ADR-026), Valor (AmountInput) or Percentual + base select ("Sobre": Receita do CNPJ for business costs; Lucro do CNPJ / Renda pessoal for outflows), Frequência (Todo mês / Só uma vez as a segmented control), Mês inicial (month select in pt-BR, never the browser's English date picker), "Sem data de fim" checkbox (default on) revealing Mês final, "É o pró-labore" only for business costs; "Grupo do plano" select of the household's item groups for fixed and other outflows (ADR-030); "Dívida vinculada" select (Nenhuma + the open debts, ADR-033) for the same outflows when `debts` is given; one primary "Salvar" |
 | `Field` | `label`, `help?`, `error?`, `children` | label `.t-label` above input; inputs 48px, `radius-sm`, 1px `ink-muted` border, focus ring `pine`; help/error `.t-caption` below |
 | `EditAmountSheet` | `item`, `onSave(scope)` | value + "Só este mês" / "A partir deste mês" + "Encerrar a partir deste mês"; a percent item shows its computed value and caption, "Alterar % a partir deste mês" (percent field) + "Pular este mês" (or "Voltar a calcular este mês" when skipped) instead of an amount |
 

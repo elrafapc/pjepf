@@ -1,4 +1,4 @@
-import { addMonths, compareMonths, currentMonth, isBetween, isMonth, monthLabel, monthOf } from './month.ts'
+import { addMonths, compareMonths, currentMonth, isBetween, isMonth, monthLabel, monthOf, monthsBetween } from './month.ts'
 
 describe('isMonth', () => {
   it.each(['2026-12-01', '2024-01-01'])('accepts %j', (value) => {
@@ -89,5 +89,13 @@ describe('isBetween', () => {
     expect(isBetween('2099-01-01', '2026-03-01')).toBe(true)
     expect(isBetween('2099-01-01', '2026-03-01', null)).toBe(true)
     expect(isBetween('2026-02-01', '2026-03-01')).toBe(false)
+  })
+})
+
+describe('monthsBetween', () => {
+  it('counts whole months, across years, positive when b is later', () => {
+    expect(monthsBetween('2026-11-01', '2027-02-01')).toBe(3)
+    expect(monthsBetween('2026-05-01', '2026-05-01')).toBe(0)
+    expect(monthsBetween('2027-02-01', '2026-11-01')).toBe(-3)
   })
 })

@@ -15,6 +15,7 @@ coverage/
 .env*
 !.env.example
 supabase/.temp/
+/backups/
 
 # Exception: fake parser fixtures only
 !scripts/import/fixtures/

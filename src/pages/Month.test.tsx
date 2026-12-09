@@ -5,11 +5,14 @@ import { currentMonth, monthLabel } from '../domain/month.ts'
 import type { MonthItem } from '../domain/recurrence.ts'
 
 const getMonth = vi.fn()
+const edited = vi.fn()
 const getCurrentHousehold = vi.fn()
 vi.mock('../data/monthEntries.ts', () => ({ getMonth: (month: string) => getMonth(month) }))
 vi.mock('../data/household.ts', () => ({ getCurrentHousehold: () => getCurrentHousehold() }))
 const getBusinessMonth = vi.fn()
 vi.mock('../data/profitDistribution.ts', () => ({ getBusinessMonth: (month: string) => getBusinessMonth(month) }))
+const isMonthClosed = vi.fn()
+vi.mock('../data/monthClose.ts', () => ({ isMonthClosed: (month: string) => isMonthClosed(month) }))
 vi.mock('../components/IncomeSection.tsx', () => ({
   default: ({ items, month, business }: { items: MonthItem[]; month: string; business?: { distributedCents: number } }) => (
     <p>
@@ -21,9 +24,12 @@ vi.mock('../components/IncomeSection.tsx', () => ({
 
 vi.mock('../components/ExpenseSection.tsx', () => ({
   default: ({ items, month }: { items: MonthItem[]; month: string }) => (
-    <p>
-      expenses {month}: {items.map((item) => item.name).join(',')}
-    </p>
+    <div>
+      <p>
+        expenses {month}: {items.map((item) => item.name).join(',')}
+      </p>
+      <button onClick={() => edited()}>edit</button>
+    </div>
   ),
 }))
 
@@ -58,6 +64,8 @@ function renderAt(path: string) {
 beforeEach(() => {
   getMonth.mockReset().mockImplementation(async (month: string) => [{ name: `item-${month}` }])
   getCurrentHousehold.mockReset().mockResolvedValue(household)
+  isMonthClosed.mockReset().mockResolvedValue(false)
+  edited.mockReset()
   getBusinessMonth.mockReset().mockResolvedValue({ account: null, balanceCents: null, distributions: [], distributedCents: 0 })
 })
 
@@ -172,5 +180,28 @@ describe('Month', () => {
   it('opens the Cartões tab from "?aba=cartoes"', async () => {
     renderAt('/mes/2027-01?aba=cartoes')
     expect(await screen.findByText('cards 2027-01-01')).toBeInTheDocument()
+  })
+
+  it('flags a closed month and asks before the first edit', async () => {
+    isMonthClosed.mockResolvedValue(true)
+    renderAt('/mes/2026-03?aba=saidas')
+    await screen.findByText('expenses 2026-03-01: item-2026-03-01')
+    expect(screen.getByText('Fechado')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'edit' }))
+    expect(edited).not.toHaveBeenCalled()
+    expect(screen.getByText('Este mês está fechado')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Editar mesmo assim' }))
+    fireEvent.click(screen.getByRole('button', { name: 'edit' }))
+    expect(edited).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not ask or flag anything on an open month', async () => {
+    renderAt('/mes/2026-03?aba=saidas')
+    await screen.findByText('expenses 2026-03-01: item-2026-03-01')
+    expect(screen.queryByText('Fechado')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'edit' }))
+    expect(edited).toHaveBeenCalledTimes(1)
   })
 })

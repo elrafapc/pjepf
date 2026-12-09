@@ -7,6 +7,8 @@ import BudgetDefaults from './pages/BudgetDefaults.tsx'
 import Cards from './pages/Cards.tsx'
 import Categories from './pages/Categories.tsx'
 import Dashboard from './pages/Dashboard.tsx'
+import DebtDetail from './pages/DebtDetail.tsx'
+import Debts from './pages/Debts.tsx'
 import Login from './pages/Login.tsx'
 import Month from './pages/Month.tsx'
 import More from './pages/More.tsx'
@@ -115,6 +117,8 @@ export default function App() {
         <Route path="/contas/cartoes/:id" element={<Cards />} />
         <Route path="/relatorios" element={<Reports />} />
         <Route path="/mais" element={<More />} />
+        <Route path="/mais/dividas" element={<Debts />} />
+        <Route path="/mais/dividas/:id" element={<DebtDetail />} />
         <Route path="/mais/categorias" element={<Categories />} />
         <Route path="/mais/planejamento" element={<BudgetDefaults />} />
       </Route>

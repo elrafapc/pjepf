@@ -13,6 +13,7 @@ describe('check-private', () => {
     '.env.local',
     'nested/.env.production',
     'supabase/.temp/project-ref',
+    'backups/backup-2026-12-09-1030.json',
   ])('flags %s', (path) => {
     expect(isForbidden(path)).toBe(true)
   })

@@ -19,6 +19,7 @@ import {
   assertActive,
   assertBudgetGroup,
   assertCents,
+  assertDebt,
   assertMonth,
   getRecurringItem,
   ITEM_COLUMNS,
@@ -50,6 +51,8 @@ export type MonthEntry = {
   transactionId: string | null
   /** One-off outflows only; null = the kind's default group (ADR-030). */
   budgetGroupId: string | null
+  /** One-off outflows only: paying it records a payment on this debt (T16). */
+  debtId: string | null
 }
 
 export type NewOneOff = {
@@ -59,13 +62,15 @@ export type NewOneOff = {
   amountCents: number
   /** Outflows only; omitted = the kind's default group (ADR-030). */
   budgetGroupId?: string | null
+  /** Outflows only; omitted = not a debt payment (T16). */
+  debtId?: string | null
 }
 
 /** Identifies an item of a month, as getMonth returns it. */
 export type MonthItemRef = Pick<MonthItem, 'month' | 'recurringItemId' | 'entryId'>
 
 const ENTRY_COLUMNS =
-  'id, household_id, month, recurring_item_id, kind, name, amount_cents, status, transaction_id, budget_group_id, created_at'
+  'id, household_id, month, recurring_item_id, kind, name, amount_cents, status, transaction_id, budget_group_id, debt_id, created_at'
 
 function toMonthEntry(row: MonthEntryRow): MonthEntry {
   return {
@@ -79,6 +84,7 @@ function toMonthEntry(row: MonthEntryRow): MonthEntry {
     status: row.status,
     transactionId: row.transaction_id,
     budgetGroupId: row.budget_group_id ?? null,
+    debtId: row.debt_id ?? null,
   }
 }
 
@@ -108,6 +114,7 @@ export async function getMonth(month: Month): Promise<MonthItem[]> {
       ...row,
       amount_cents: row.amount_cents === null ? null : Number(row.amount_cents),
       budget_group_id: row.budget_group_id ?? null,
+      debt_id: row.debt_id ?? null,
     })),
   )
 }
@@ -163,6 +170,7 @@ export async function createOneOff(householdId: string, input: NewOneOff): Promi
   const name = input.name.trim()
   if (!name) throw new Error('Name is required')
   assertBudgetGroup(input.kind, input.budgetGroupId)
+  assertDebt(input.kind, input.debtId)
   const { data, error } = await getClient()
     .from('month_entries')
     .insert({
@@ -174,6 +182,7 @@ export async function createOneOff(householdId: string, input: NewOneOff): Promi
       amount_cents: input.amountCents,
       status: 'pending',
       budget_group_id: input.budgetGroupId ?? null,
+      debt_id: input.debtId ?? null,
     })
     .select(ENTRY_COLUMNS)
     .single<MonthEntryRow>()
@@ -231,6 +240,7 @@ async function createSettlement(
   accounts: { business: Account | null; checking: Account | null },
 ): Promise<Transaction> {
   const common = { month: item.month, description: item.name, monthEntryId: entryId }
+  const debtId = item.debtId
   if (accounts.business && accounts.checking && movement.business !== 0 && movement.checking !== 0) {
     const [, into] = await createBusinessTransfer({
       ...common,
@@ -243,8 +253,8 @@ async function createSettlement(
   const signed = movement.business !== 0 ? movement.business : movement.checking
   const account = movement.business !== 0 ? accounts.business : accounts.checking
   if (!account) throw new Error('No account to settle the item')
-  const create = signed > 0 ? createPlanIncome : createPlanExpense
-  return create({ ...common, account, amountCents: Math.abs(signed) })
+  // Only an expense out of checking pays a debt; the plan items that move the business never carry one.
+  return signed > 0 ? createPlanIncome({ ...common, account, amountCents: signed }) : createPlanExpense({ ...common, account, amountCents: -signed, debtId })
 }
 
 /**

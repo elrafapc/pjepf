@@ -32,6 +32,8 @@ export type RecurringItem = {
   base: PercentBase | null
   /** Outflows only; null = the kind's default group (ADR-030). */
   budgetGroupId: string | null
+  /** Outflows only: paying the item is a payment on this debt (T16). */
+  debtId: string | null
 }
 
 /** A change from a month on: an amount (fixed items) or a percent (percent items). */
@@ -57,6 +59,8 @@ export type NewRecurringItem = {
   base?: PercentBase | null
   /** Outflows only; omitted = the kind's default group (ADR-030). */
   budgetGroupId?: string | null
+  /** Outflows only; paying the item records a payment on this debt (T16). */
+  debtId?: string | null
 }
 
 /**
@@ -70,7 +74,7 @@ export type RecurringItemEdit = {
 }
 
 export const ITEM_COLUMNS =
-  'id, household_id, kind, name, default_amount_cents, start_month, end_month, is_owner_salary, category_id, amount_type, percent, base, budget_group_id, created_at'
+  'id, household_id, kind, name, default_amount_cents, start_month, end_month, is_owner_salary, category_id, amount_type, percent, base, budget_group_id, debt_id, created_at'
 export const AMOUNT_COLUMNS = 'id, household_id, recurring_item_id, from_month, amount_cents, percent, created_at'
 
 /** Database row → buildMonth input: bigint columns as numbers. */
@@ -82,6 +86,7 @@ export function itemInput(row: RecurringItemRow) {
     percent: row.percent ?? null,
     base: row.base ?? null,
     budget_group_id: row.budget_group_id ?? null,
+    debt_id: row.debt_id ?? null,
   }
 }
 
@@ -108,6 +113,7 @@ export function toRecurringItem(row: RecurringItemRow): RecurringItem {
     percent: row.percent ?? null,
     base: row.base ?? null,
     budgetGroupId: row.budget_group_id ?? null,
+    debtId: row.debt_id ?? null,
   }
 }
 
@@ -137,6 +143,12 @@ export function assertBase(kind: ItemKind, base: PercentBase | null | undefined)
 export function assertBudgetGroup(kind: ItemKind, group: string | null | undefined): void {
   if (group != null && kind !== 'fixed' && kind !== 'other_outflow') {
     throw new Error('Only outflows have a budget group')
+  }
+}
+
+export function assertDebt(kind: ItemKind, debt: string | null | undefined): void {
+  if (debt != null && kind !== 'fixed' && kind !== 'other_outflow') {
+    throw new Error('Only outflows can be linked to a debt')
   }
 }
 
@@ -185,6 +197,7 @@ export async function createRecurringItem(householdId: string, input: NewRecurri
     assertCents(input.defaultAmountCents)
   }
   assertBudgetGroup(input.kind, input.budgetGroupId)
+  assertDebt(input.kind, input.debtId)
   const { data, error } = await getClient()
     .from('recurring_items')
     .insert({
@@ -200,6 +213,7 @@ export async function createRecurringItem(householdId: string, input: NewRecurri
       percent,
       base,
       budget_group_id: input.budgetGroupId ?? null,
+      debt_id: input.debtId ?? null,
     })
     .select(ITEM_COLUMNS)
     .single<RecurringItemRow>()

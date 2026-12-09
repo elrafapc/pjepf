@@ -36,6 +36,8 @@ export type Transaction = {
   installmentCount: number | null
   /** Card only: shared by the installments of one purchase. */
   purchaseGroup: string | null
+  /** Set on a payment of a debt (T16). */
+  debtId: string | null
   createdAt: string
 }
 
@@ -55,7 +57,7 @@ export type Movement = {
 }
 
 export const TRANSACTION_COLUMNS =
-  'id, household_id, account_id, date, competence_month, amount_cents, type, category_id, description, transfer_group, invoice_month, installment_number, installment_count, purchase_group, month_entry_id, created_at'
+  'id, household_id, account_id, date, competence_month, amount_cents, type, category_id, description, transfer_group, invoice_month, installment_number, installment_count, purchase_group, month_entry_id, debt_id, created_at'
 
 export function toTransaction(row: TransactionRow): Transaction {
   return {
@@ -74,6 +76,7 @@ export function toTransaction(row: TransactionRow): Transaction {
     installmentNumber: row.installment_number ?? null,
     installmentCount: row.installment_count ?? null,
     purchaseGroup: row.purchase_group ?? null,
+    debtId: row.debt_id ?? null,
     createdAt: row.created_at,
   }
 }
@@ -257,17 +260,26 @@ function requirePlanAccount(account: Account): void {
   }
 }
 
-/** Deposit into a savings box: a transfer out of checking into the box. */
+/**
+ * Deposit into a savings box: a transfer out of checking into the box. The competence month is the
+ * date's, unless `month` says otherwise (closing a month moves its savings into that month, T15).
+ */
 export async function deposit(
   checking: Account,
   savings: Account,
-  { amountCents, date = localDate() }: Movement,
+  { amountCents, date = localDate(), month }: Movement & { month?: Month },
 ): Promise<Transaction[]> {
   requireType(checking, 'checking', 'Source')
   requireType(savings, 'savings', 'Destination')
   assertPositiveCents(amountCents)
   assertDate(date)
-  const common = { household_id: savings.householdId, date, competence_month: monthOf(date), type: 'transfer' as const }
+  if (month !== undefined) assertMonth(month)
+  const common = {
+    household_id: savings.householdId,
+    date,
+    competence_month: month ?? monthOf(date),
+    type: 'transfer' as const,
+  }
   const group = crypto.randomUUID()
   return insertRows([
     { ...common, account_id: checking.id, amount_cents: -amountCents, transfer_group: group },
@@ -341,6 +353,8 @@ export type PlanIncome = {
   month: Month
   description: string
   monthEntryId?: string | null
+  /** Expenses only: the debt this payment reduces (T16). */
+  debtId?: string | null
   date?: string
 }
 
@@ -385,6 +399,7 @@ export async function createPlanExpense({
   month,
   description,
   monthEntryId = null,
+  debtId = null,
   date = localDate(),
 }: PlanExpense): Promise<Transaction> {
   requirePlanAccount(account)
@@ -400,6 +415,7 @@ export async function createPlanExpense({
     type: 'expense',
     description,
     month_entry_id: monthEntryId,
+    debt_id: debtId,
   })
 }
 

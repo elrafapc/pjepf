@@ -3,10 +3,10 @@ import { signOut } from '../data/auth.ts'
 import { Button } from '../ui/Button.tsx'
 import { ChevronRightIcon } from '../ui/icons.tsx'
 
-// Dívidas arrives with its task (T16).
 const text = {
   title: 'Mais',
   sections: 'Opções',
+  debts: 'Dívidas',
   categories: 'Categorias',
   budget: 'Planejamento padrão',
   signOut: 'Sair',
@@ -18,6 +18,12 @@ export default function More() {
       <h1 className="t-title">{text.title}</h1>
       <nav aria-label={text.sections} className="card">
         <ul className="item-list">
+          <li>
+            <Link to="/mais/dividas" className="category-row">
+              <span className="category-row__name">{text.debts}</span>
+              <ChevronRightIcon size={20} />
+            </Link>
+          </li>
           <li>
             <Link to="/mais/categorias" className="category-row">
               <span className="category-row__name">{text.categories}</span>

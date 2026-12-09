@@ -1,4 +1,4 @@
-# Finanças
+# PJ&PF
 
 ## What it is
 Household finance manager (2 users, same view): business income, checking account, savings boxes, credit cards with installments, recurring expenses (fixed or % of a base, e.g. a tithe), percentage budget, debts and goals. Scope: @SCOPE.md

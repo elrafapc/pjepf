@@ -63,6 +63,7 @@ describe('buildMonth — defaults', () => {
         percent: null,
         base: null,
         budgetGroupId: null,
+        debtId: null,
       },
     ])
   })
@@ -219,6 +220,7 @@ describe('buildMonth — one-offs', () => {
       percent: null,
       base: null,
       budgetGroupId: null,
+      debtId: null,
     })
   })
 
@@ -283,6 +285,7 @@ describe('row compatibility', () => {
       percent: null,
       base: null,
       budget_group_id: null,
+      debt_id: null,
       household_id: 'h',
       created_at: '2026-01-01T00:00:00Z',
     }
@@ -293,7 +296,7 @@ describe('row compatibility', () => {
       household_id: 'h',
       created_at: '2026-01-01T00:00:00Z',
     }
-    const rowEntry: MonthEntryRow = { ...entry(), budget_group_id: null, household_id: 'h', created_at: '2026-01-01T00:00:00Z' }
+    const rowEntry: MonthEntryRow = { ...entry(), budget_group_id: null, debt_id: null, household_id: 'h', created_at: '2026-01-01T00:00:00Z' }
     expect(amountIn('2026-03-01', [rowItem], [rowAmount], [rowEntry])).toEqual([110000])
   })
 })

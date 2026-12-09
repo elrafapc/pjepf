@@ -1,4 +1,4 @@
-# Screens — Finanças
+# Screens — PJ&PF
 
 Mobile-first (390px reference). Desktop: same structure, side nav instead of bottom nav, cards in a 2-column grid. All screens use `AppShell` and the UI kit in @design/DESIGN.md. UI copy in pt-BR.
 
@@ -71,11 +71,12 @@ Tabs: Ano (months × groups table, expandable rows, total, average; table scroll
 - Onde economizar: `StatCard` "Supérfluos no mês" with hint vs previous month and average ("▲ R$ X acima da média" in `clay` / "R$ X abaixo da média"); top superfluous categories (bars, amount right); per category a simulation line "Cortando 30% de <categoria>: R$ X/mês, R$ Y/ano" (from the category's monthly average). Empty: "Nenhum gasto supérfluo neste mês".
 
 ## 6. Mais (`/mais`)
-Dívidas (list + detail with balance chart, "Atualizar saldo do mês", payments) · Categorias (each row: name + switch "Essencial" / "Supérfluo", label always written, not color alone) · Planejamento padrão · Sair.
+Dívidas (`/mais/dividas`, ADR-033; see below) · Categorias (each row: name + switch "Essencial" / "Supérfluo", label always written, not color alone) · Planejamento padrão · Sair.
+- Dívidas (`/mais/dividas`, ADR-033): title with `InfoTip` "Dívidas pagas fora do cartão. Atualize o saldo devedor todo mês pelo extrato do banco."; card "Em aberto": one row per debt (name, what is owed, `ProgressBar` "Pago", caption "Credor: X · 37,5% pago · Atualizado em mar/2026" or "Sem saldo informado") + "Nova dívida" (sheet: Nome, Credor, Valor original, Mês de início, Valor da parcela and Número de parcelas, both optional); card "Quitadas" for archived debts. Detail (`/mais/dividas/:id`): "Saldo devedor" card (amount, % paid, original amount, last update, "Atualizar saldo do mês", "Editar dívida", "Arquivar dívida quitada" only at zero / "Reativar dívida"); "Ritmo" card: "No ritmo atual, quitada em ~N meses (mmm/aaaa)" and the average monthly reduction of the last 6 balances; "Evolução do saldo" (inline SVG line, amounts in the text alternative); "Saldos informados" (one per month, tap to edit or delete); "Pagamentos" (paid Saídas items linked through "Dívida vinculada", with their total).
 - Planejamento padrão (`/mais/planejamento`, ADR-030): `MonthPicker` for the month whose base is used for the conversion ("Base de dez/2026: R$ X"); one row per group: name, segmented "%" | "R$", the value input, and next to it the other unit computed with that base ("= R$ 8.511,11" / "= 21,6%"); "Total 99,9% de R$ X" (informative: an R$ default makes the total depend on the base); one primary "Salvar". Each row's "Editar" opens a sheet to rename and, for groups of items only, "Arquivar" (Cartões, Dia a dia and Poupança can't be archived); "+ Adicionar grupo" (name + default). The envelope lives here as Dia a dia's default; there is no Configurações do lar.
 
 ## 7. Fechamento do mês (sheet)
-Economic balance, still unpaid, "Mover R$ X para caixinha?" → pick a savings box → confirm / "Depois".
+"Fechar mês" at the end of Mês → Plano (ADR-032). Sheet: Falta pagar (count + total, "Ver os itens" → Saídas), Poupança destinado · já transferido · falta transferir, Sobra além do plano (economic balance when positive); "Valor a mover para a caixinha" prefilled with falta transferir + sobra, editable; "Caixinha" select (first below its goal, else "Excedente", else the first); `brass` "▲ Mais do que a conta corrente tem agora" when the amount is above checking. "Transferir e fechar" (primary) · "Fechar sem transferir". A closed month shows a "Fechado" `Badge` next to the `MonthPicker`, and "Reabrir mês" in Plano; the first change in it asks "Editar mesmo assim?".
 
 ## States
 Empty ("Nenhuma caixinha ainda" + create button), loading (skeleton rows), alerts (overspend, high unidentified, withdrawal), paid vs pending never by color alone.

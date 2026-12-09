@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Fails if Git tracks personal data: spreadsheets, CSV, OFX, .env files or anything under data/.
+// Fails if Git tracks personal data: spreadsheets, CSV, OFX, .env files or anything under data/ or backups/.
 // Only scripts/import/fixtures/ (fake data) and .env.example are allowed.
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
@@ -17,6 +17,7 @@ export function isForbidden(path) {
   if (ALLOWED_FILES.has(name)) return false
   if (ALLOWED_PREFIXES.some((prefix) => path.startsWith(prefix))) return false
   if (path.startsWith('data/')) return true
+  if (path.startsWith('backups/')) return true
   if (path.startsWith('supabase/.temp/')) return true
   if (name.startsWith('.env')) return true
   return FORBIDDEN_EXTENSIONS.test(name)

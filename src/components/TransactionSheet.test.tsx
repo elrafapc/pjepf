@@ -27,6 +27,7 @@ function transaction(overrides: Partial<Transaction>): Transaction {
     installmentNumber: null,
     installmentCount: null,
     purchaseGroup: null,
+    debtId: null,
     createdAt: '2026-12-05T10:00:00Z',
     ...overrides,
   }

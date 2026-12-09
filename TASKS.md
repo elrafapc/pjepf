@@ -1,4 +1,4 @@
-# Tasks — Finanças
+# Tasks — PJ&PF
 
 Legend: [ ] todo · [~] in progress · [x] done · ∥ can run in parallel
 
@@ -106,14 +106,16 @@ Legend: [ ] todo · [~] in progress · [x] done · ∥ can run in parallel
   - Files: `src/domain/weekly.ts` + test, `src/components/WeekCard.tsx` + test, `src/components/QuickExpense.tsx`
   - Depends on: T11, T14b (envelope = Dia a dia group), T14a (Money)
   - Acceptance: source = the month's daily envelope, i.e. the Dia a dia group's amount for that month (ADR-030); daily rate = envelope ÷ days in the month; weekly limit = daily rate × days of that week inside the month (weeks Mon–Sun; partial first/last weeks get fewer days; a month touching 5 or 6 weeks works without special cases); week spending = daily expenses from checking (debit/Pix, ADR-020) only, card purchases excluded; no rollover between weeks (ADR-029); "Esta semana" card with `ProgressBar` (spent / limit) and one message: < 80% "Você está R$ X abaixo do limite da semana", 80–100% "Atenção: restam R$ X até domingo", > 100% "▲ Passou R$ X do limite da semana" (`clay`); InfoTip "Conta só débito e Pix. Compras no cartão aparecem em Cartões."; month pace line: spent so far vs daily rate × days elapsed; shown in the "+ Gasto" sheet now and on Início after the projection card (wired in T17); `src/domain/weekly.ts` pure and tested with fake data: 31-day month, a month spanning 5 weeks, partial first and last week, rounding half up to the cent
-- [ ] T15 — Month close
+- [x] T15 — Month close
   - Files: `src/components/MonthClose.tsx` + test
   - Depends on: T14
   - Acceptance: shows economic balance and what is still unpaid; "Mover R$ X para caixinha?" → pick a savings box → creates the transfer; closed month is flagged (can be reopened)
-- [ ] T16 ∥ — Debts
+  - Done: also `src/domain/monthClose.ts` + test (unpaid, suggestion, default box, checking warning), `src/data/monthClose.ts` + test (`month_settings.closed_at`, `closeMonthWithTransfer` with compensation), `deposit` takes an optional competence `month`, "Fechar mês" card at the end of Plano, "Fechado" badge beside the month picker, edits to a closed month ask first (`Month.tsx`, capture handler) (ADR-032); no migration
+- [x] T16 ∥ — Debts
   - Files: `src/data/debts.ts` + test, `src/pages/Debts.tsx`
   - Depends on: T10
   - Acceptance: create debt (name, creditor, total); update monthly outstanding balance; payment = other outflow linked to the debt; payment history; balance evolution chart; apartment financing entered as a debt (through the UI, not a seed)
+  - Done: also `supabase/migrations/0008_debts.sql` (debts get start month and optional installment amount/count; `recurring_items.debt_id` and `month_entries.debt_id` for "Dívida vinculada"), `src/domain/debts.ts` + test (outstanding, % paid, pace), `monthsBetween` in `src/domain/month.ts`, `src/components/BalanceChart.tsx` (inline SVG), `src/components/DebtSheets.tsx`, `src/pages/Debts.tsx` + `src/pages/DebtDetail.tsx` + tests (routes `/mais/dividas`, `/mais/dividas/:id`, link in Mais), "Dívida vinculada" in `ItemFormSheet`, `debtId` on month items and transactions, rls-check extended (ADR-033)
 
 ## Phase 3 — Views
 - [ ] T17 — Monthly dashboard (home screen)
@@ -154,6 +156,11 @@ Legend: [ ] todo · [~] in progress · [x] done · ∥ can run in parallel
   - Files: `src/ui/AppShell.tsx`, `src/ui/SideNav.tsx` + test, CSS
   - Depends on: T19, T22
   - Acceptance: ≥ 1024px: side nav replaces bottom nav, cards in a 2-column grid; < 768px unchanged from T07a; no horizontal scroll at 375px; every screen checked against @design/SCREENS.md; empty and loading states present
+- [x] T24a — Backup: local export and restore of all household data
+  - Files: `scripts/backup/shared.ts`, `scripts/backup/export.ts`, `scripts/backup/restore.ts`, `scripts/backup/backup.test.ts`, `package.json`, `.gitignore`, `scripts/check-private.mjs` + test, `README.md`
+  - Depends on: T16 (all current tables) · no new dependencies, no Docker
+  - Acceptance: `npm run backup` reads every app table with `SUPABASE_SECRET_KEY` and writes `backups/backup-YYYY-MM-DD-HHmm.json` with `{ exportedAt, schemaVersion (latest migration file name), tables: { name: rows[] }, counts }` and prints counts per table; `npm run restore -- <file> [--dry-run]` validates the file (schema version matches, every table present, counts agree), prints counts, and without `--dry-run` inserts into an EMPTY project in foreign-key order, refusing if any app table has rows; `backups/` ignored by Git and check-private fails if a file under it is tracked; README "Backup" section; tests: export shape and counts, restore order, non-empty refusal, dry run changes nothing, table list equals the migrations' tables; secrets are never exported or printed
+  - Done: also the file carries `users` (id → email of the members) so restore can remap member and `created_by` ids to the recreated auth users; restore clears the categories and budget groups that the household triggers seed, and links transactions to month entries in a second pass (ADR-034); a dry run never connects; no migration
 - [ ] T24 — Deploy to Vercel
   - Files: `vercel.json`, `README.md`
   - Depends on: T23

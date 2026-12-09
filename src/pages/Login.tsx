@@ -2,7 +2,8 @@ import { useState, type FormEvent } from 'react'
 import { signIn, type SignInError } from '../data/auth.ts'
 
 const text = {
-  title: 'Finanças',
+  title: 'PJ&PF',
+  tagline: 'Da empresa para o seu bolso.',
   subtitle: 'Entre com seu e-mail e senha',
   email: 'E-mail',
   password: 'Senha',
@@ -38,6 +39,7 @@ export default function Login({ notice }: { notice?: string }) {
   return (
     <main style={{ maxWidth: 360, margin: '0 auto', padding: 16 }}>
       <h1>{text.title}</h1>
+      <p>{text.tagline}</p>
       <p>{text.subtitle}</p>
       {notice && <p role="status">{notice}</p>}
       <form onSubmit={handleSubmit}>

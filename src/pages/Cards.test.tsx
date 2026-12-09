@@ -70,6 +70,7 @@ function tx(overrides: Partial<Transaction>): Transaction {
     installmentNumber: 1,
     installmentCount: 1,
     purchaseGroup: 'purchase-1',
+    debtId: null,
     createdAt: '2026-12-03T10:00:00Z',
     ...overrides,
   }

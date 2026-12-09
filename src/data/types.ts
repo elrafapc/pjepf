@@ -98,6 +98,8 @@ export type RecurringItemRow = {
   base: PercentBase | null
   /** Outflows only; null = the kind's default group (0006). */
   budget_group_id: string | null
+  /** Outflows only: paying the item records a payment on this debt (0008). */
+  debt_id: string | null
   created_at: Timestamp
 }
 
@@ -127,6 +129,8 @@ export type MonthEntryRow = {
   transaction_id: string | null
   /** One-off outflows only; null = the kind's default group (0006). */
   budget_group_id: string | null
+  /** One-off outflows only: paying it records a payment on this debt (0008). */
+  debt_id: string | null
   created_at: Timestamp
 }
 
@@ -159,7 +163,11 @@ export type DebtRow = {
   household_id: string
   name: string
   creditor: string | null
+  /** Original amount. */
   total_cents: Cents
+  start_month: MonthStart
+  installment_cents: Cents | null
+  installment_count: number | null
   archived: boolean
   created_at: Timestamp
 }

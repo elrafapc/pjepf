@@ -1,5 +1,5 @@
 {
-  "name": "financas",
+  "name": "pjepf",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -14,6 +14,8 @@
     "check-private": "node scripts/check-private.mjs",
     "tokens": "node scripts/build-tokens.mjs",
     "rls-check": "node --env-file=.env.local scripts/rls-check.ts",
+    "backup": "node --env-file=.env.local scripts/backup/export.ts",
+    "restore": "node --env-file=.env.local scripts/backup/restore.ts",
     "validate": "npm run lint && npm run typecheck && npm run test && npm run check-private"
   },
   "dependencies": {

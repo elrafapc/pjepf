@@ -76,6 +76,7 @@ export async function saveItemEdit(item: MonthItem, scope: EditScope, value: num
 /** Creates the item ItemFormSheet describes: recurring (fixed or percent) or a one-off. */
 export function createPlanItem(householdId: string, kind: ItemKind, values: ItemFormValues): Promise<unknown> {
   const budgetGroupId = values.budgetGroupId
+  const debtId = values.debtId
   if (!values.recurring) {
     return createOneOff(householdId, {
       month: values.startMonth,
@@ -83,6 +84,7 @@ export function createPlanItem(householdId: string, kind: ItemKind, values: Item
       name: values.name,
       amountCents: values.amount,
       ...(budgetGroupId && { budgetGroupId }),
+      ...(debtId && { debtId }),
     })
   }
   return createRecurringItem(householdId, {
@@ -94,5 +96,6 @@ export function createPlanItem(householdId: string, kind: ItemKind, values: Item
     ...(kind === 'business_cost' && { isOwnerSalary: values.isOwnerSalary }),
     ...(values.amountType === 'percent' && { amountType: 'percent', percent: values.percent, base: values.base }),
     ...(budgetGroupId && { budgetGroupId }),
+    ...(debtId && { debtId }),
   })
 }

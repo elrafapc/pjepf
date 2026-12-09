@@ -25,9 +25,11 @@ export type ItemFormValues = {
   isOwnerSalary: boolean
   /** Budget group chosen in "Grupo do plano" (ADR-030); null when the form offers no groups. */
   budgetGroupId: string | null
+  /** Debt chosen in "Dívida vinculada" (T16); null = none or no debts offered. */
+  debtId: string | null
 }
 
-/** A choice of "Grupo do plano". */
+/** A choice of "Grupo do plano" or "Dívida vinculada". */
 export type ItemFormGroup = { id: string; name: string }
 
 type ItemFormSheetProps = {
@@ -46,6 +48,8 @@ type ItemFormSheetProps = {
   groups?: readonly ItemFormGroup[]
   /** Group selected when the form opens; defaults to the first one. */
   defaultGroupId?: string | null
+  /** Open debts for "Dívida vinculada" (fixed and other outflows); omitted or empty = no select. */
+  debts?: readonly ItemFormGroup[]
 }
 
 const text = {
@@ -68,6 +72,9 @@ const text = {
   base: 'Sobre',
   group: 'Grupo do plano',
   groupHelp: 'Em qual grupo do planejamento este item conta.',
+  debt: 'Dívida vinculada',
+  debtHelp: 'Ao pagar o item, o pagamento aparece na dívida.',
+  noDebt: 'Nenhuma',
   save: 'Salvar',
   cancel: 'Cancelar',
   errors: {
@@ -122,6 +129,7 @@ function ItemForm({
   onClose,
   groups = [],
   defaultGroupId,
+  debts = [],
 }: Omit<ItemFormSheetProps, 'open'>) {
   const [name, setName] = useState('')
   const [amount, setAmount] = useState(0)
@@ -137,6 +145,7 @@ function ItemForm({
     groups.find((group) => group.id === defaultGroupId)?.id ??
     groups[0]?.id ??
     null
+  const [debtId, setDebtId] = useState('')
   const bases = allowedBases(kind)
   const [amountType, setAmountType] = useState<AmountType>('fixed')
   const [percentText, setPercentText] = useState('')
@@ -153,6 +162,7 @@ function ItemForm({
   const canBePercent = recurring && bases.length > 0
   const isPercent = canBePercent && amountType === 'percent'
   const showGroups = (kind === 'fixed' || kind === 'other_outflow') && groups.length > 0
+  const showDebts = (kind === 'fixed' || kind === 'other_outflow') && debts.length > 0
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -175,6 +185,7 @@ function ItemForm({
       endMonth: hasEnd ? endMonth : null,
       isOwnerSalary: showOwnerSalary && isOwnerSalary,
       budgetGroupId: showGroups ? groupId : null,
+      debtId: showDebts && debts.some((debt) => debt.id === debtId) ? debtId : null,
     })
   }
 
@@ -328,6 +339,21 @@ function ItemForm({
           </Field>
         )}
 
+        {showDebts && (
+          <Field label={text.debt} help={text.debtHelp}>
+            {(control) => (
+              <select {...control} className="input" value={debtId} onChange={(event) => setDebtId(event.target.value)}>
+                <option value="">{text.noDebt}</option>
+                {debts.map((debt) => (
+                  <option key={debt.id} value={debt.id}>
+                    {debt.name}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
+        )}
+
         {showOwnerSalary && (
           <label className="check">
             <input type="checkbox" checked={isOwnerSalary} onChange={(event) => setIsOwnerSalary(event.target.checked)} />
@@ -352,7 +378,7 @@ function ItemForm({
  * New item form in a sheet: Nome, Tipo de valor (Fixo / % de… for recurring items whose kind
  * allows a base, ADR-026), Valor or Percentual + Sobre, Frequência, Mês inicial, "Sem data de fim"
  * (on by default → end month null) revealing Mês final, "Grupo do plano" for fixed and other outflows
- * when groups are given (ADR-030), and "É o pró-labore" for business costs only.
+ * when groups are given (ADR-030), "Dívida vinculada" for the same outflows when debts are given (T16), and "É o pró-labore" for business costs only.
  */
 export function ItemFormSheet({ open, ...props }: ItemFormSheetProps) {
   if (!open) return null

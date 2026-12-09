@@ -48,6 +48,7 @@ describe('createRecurringItem', () => {
       percent: null,
       base: null,
       budgetGroupId: null,
+      debtId: null,
     })
     expect(db.fake.tables.recurring_items).toHaveLength(1)
   })

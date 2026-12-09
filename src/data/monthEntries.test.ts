@@ -133,6 +133,7 @@ describe('overrideAmount', () => {
       status: 'pending',
       transactionId: null,
       budgetGroupId: null,
+      debtId: null,
     })
     const second = await overrideAmount(rent.id, '2026-03-01', 125000)
     expect(second.id).toBe(first.id)
@@ -671,6 +672,59 @@ describe('percent items (ADR-026)', () => {
     expect((await getMonth(MAR))[0]).toMatchObject({ name: 'Oferta', budgetGroupId: 'group-fixos' })
     await expect(
       createOneOff(HOUSEHOLD, { month: MAR, kind: 'personal_income', name: 'X', amountCents: 1, budgetGroupId: 'group-outros' }),
+    ).rejects.toThrow('Only outflows')
+  })
+})
+
+describe('linking an outflow to a debt (T16)', () => {
+  const DEBT = 'debt-1'
+
+  it('paying a linked recurring item creates a payment on the debt; undo removes it', async () => {
+    seedChecking()
+    const loan = await createRecurringItem(HOUSEHOLD, {
+      kind: 'fixed',
+      name: 'Financiamento',
+      defaultAmountCents: 250000,
+      startMonth: '2026-01-01',
+      debtId: DEBT,
+    })
+    expect((await getMonth('2026-03-01'))[0]).toMatchObject({ debtId: DEBT })
+
+    await markDone({ month: '2026-03-01', recurringItemId: loan.id, entryId: null })
+    expect(transactions()).toEqual([
+      expect.objectContaining({ amount_cents: -250000, type: 'expense', debt_id: DEBT, account_id: CHECKING.id }),
+    ])
+
+    await markPending({ month: '2026-03-01', recurringItemId: loan.id, entryId: null })
+    expect(transactions()).toHaveLength(0)
+  })
+
+  it('an item without a debt creates a payment without one', async () => {
+    seedChecking()
+    const rent = await createRent()
+    await markDone({ month: '2026-03-01', recurringItemId: rent.id, entryId: null })
+    expect(transactions()[0]).toMatchObject({ debt_id: null })
+  })
+
+  it('a linked one-off outflow pays the debt too', async () => {
+    seedChecking()
+    const extra = await createOneOff(HOUSEHOLD, {
+      month: '2026-03-01',
+      kind: 'other_outflow',
+      name: 'Amortização extra',
+      amountCents: 500000,
+      debtId: DEBT,
+    })
+    await markDone({ month: '2026-03-01', recurringItemId: null, entryId: extra.id })
+    expect(transactions()[0]).toMatchObject({ amount_cents: -500000, debt_id: DEBT })
+  })
+
+  it('only outflows can be linked', async () => {
+    await expect(
+      createRecurringItem(HOUSEHOLD, { kind: 'personal_income', name: 'X', defaultAmountCents: 1, startMonth: '2026-01-01', debtId: DEBT }),
+    ).rejects.toThrow('Only outflows')
+    await expect(
+      createOneOff(HOUSEHOLD, { month: '2026-03-01', kind: 'business_cost', name: 'X', amountCents: 1, debtId: DEBT }),
     ).rejects.toThrow('Only outflows')
   })
 })

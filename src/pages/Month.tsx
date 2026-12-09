@@ -1,14 +1,17 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type SyntheticEvent } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import BudgetSection from '../components/BudgetSection.tsx'
 import CardSection from '../components/CardSection.tsx'
 import ExpenseSection from '../components/ExpenseSection.tsx'
 import IncomeSection from '../components/IncomeSection.tsx'
 import { getCurrentHousehold, type Household } from '../data/household.ts'
+import { isMonthClosed } from '../data/monthClose.ts'
 import { getMonth } from '../data/monthEntries.ts'
 import { getBusinessMonth, type BusinessMonth } from '../data/profitDistribution.ts'
 import { currentMonth, isMonth, monthLabel, type Month as MonthValue } from '../domain/month.ts'
 import type { MonthItem } from '../domain/recurrence.ts'
+import { Badge } from '../ui/Badge.tsx'
+import { BottomSheet } from '../ui/BottomSheet.tsx'
 import { Button } from '../ui/Button.tsx'
 import { MonthPicker } from '../ui/MonthPicker.tsx'
 import { Tabs } from '../ui/Tabs.tsx'
@@ -29,7 +32,15 @@ const text = {
   noHousehold: 'Sua conta ainda não faz parte de um domicílio.',
   loadError: 'Não foi possível carregar o mês.',
   retry: 'Tentar de novo',
+  closed: 'Fechado',
+  confirmTitle: 'Este mês está fechado',
+  confirmBody: 'Editar agora muda um mês que você já fechou. Quer continuar?',
+  confirmYes: 'Editar mesmo assim',
+  confirmNo: 'Cancelar',
 }
+
+/** Anything the user taps to change something; plain text and links pass through. */
+const EDIT_CONTROLS = 'button, input, select, textarea, [role="checkbox"], [role="button"], [role="switch"]'
 
 /** URL segment "2026-12" ↔ month "2026-12-01". */
 function monthPath(month: MonthValue): string {
@@ -46,7 +57,7 @@ function monthFromParam(param: string | undefined): MonthValue {
   return isMonth(month) ? month : currentMonth()
 }
 
-type Loaded = { month: MonthValue; items: MonthItem[] | null; business: BusinessMonth | null }
+type Loaded = { month: MonthValue; items: MonthItem[] | null; business: BusinessMonth | null; closed: boolean }
 
 export default function Month() {
   const month = monthFromParam(useParams().month)
@@ -59,6 +70,9 @@ export default function Month() {
   const [loaded, setLoaded] = useState<Loaded | null>(null)
   const [version, setVersion] = useState(0)
   const [householdAttempt, setHouseholdAttempt] = useState(0)
+  // The month the user agreed to edit although it is closed; a new month asks again.
+  const [confirmedMonth, setConfirmedMonth] = useState<MonthValue | null>(null)
+  const [confirming, setConfirming] = useState(false)
 
   useEffect(() => {
     let active = true
@@ -73,9 +87,9 @@ export default function Month() {
 
   useEffect(() => {
     let active = true
-    Promise.all([getMonth(month), getBusinessMonth(month)]).then(
-      ([items, business]) => active && setLoaded({ month, items, business }),
-      () => active && setLoaded({ month, items: null, business: null }),
+    Promise.all([getMonth(month), getBusinessMonth(month), isMonthClosed(month)]).then(
+      ([items, business, closed]) => active && setLoaded({ month, items, business, closed }),
+      () => active && setLoaded({ month, items: null, business: null, closed: false }),
     )
     return () => {
       active = false
@@ -91,6 +105,18 @@ export default function Month() {
     reload()
   }
   const ready = loaded?.month === month ? loaded : null
+  const closed = ready?.closed ?? false
+  const guarded = closed && confirmedMonth !== month
+
+  /** A closed month asks before the first change (T15); the tap is not replayed after "Editar mesmo assim". */
+  function guardEdits(event: SyntheticEvent) {
+    if (!guarded || !(event.target instanceof Element)) return
+    const control = event.target.closest(EDIT_CONTROLS)
+    if (!control || control.closest('[data-closed-exempt]')) return
+    event.preventDefault()
+    event.stopPropagation()
+    setConfirming(true)
+  }
 
   let content
   if (householdFailed || ready?.items === null) {
@@ -127,6 +153,9 @@ export default function Month() {
         householdId={household.id}
         items={ready.items}
         profitDistributedCents={ready.business?.distributedCents ?? 0}
+        closed={ready.closed}
+        onChanged={reload}
+        onShowItems={() => setTab('saidas')}
       />
     )
   }
@@ -134,10 +163,31 @@ export default function Month() {
   return (
     <div className="month-screen">
       <h1 className="visually-hidden">{text.title(monthLabel(month))}</h1>
-      <MonthPicker month={month} onChange={(value) => navigate(monthPath(value))} />
+      <div className="month-heading">
+        <MonthPicker month={month} onChange={(value) => navigate(monthPath(value))} />
+        {closed && <Badge tone="neutral">{text.closed}</Badge>}
+      </div>
       <Tabs label={text.tabs} tabs={TABS} value={tab} onChange={setTab}>
-        {content}
+        <div onClickCapture={guardEdits} onChangeCapture={guardEdits}>
+          {content}
+        </div>
       </Tabs>
+      <BottomSheet open={confirming} title={text.confirmTitle} onClose={() => setConfirming(false)}>
+        <div className="item-form">
+          <p className="t-body">{text.confirmBody}</p>
+          <Button
+            onClick={() => {
+              setConfirmedMonth(month)
+              setConfirming(false)
+            }}
+          >
+            {text.confirmYes}
+          </Button>
+          <Button variant="secondary" onClick={() => setConfirming(false)}>
+            {text.confirmNo}
+          </Button>
+        </div>
+      </BottomSheet>
     </div>
   )
 }

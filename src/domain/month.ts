@@ -47,6 +47,11 @@ export function compareMonths(a: Month, b: Month): number {
   return pa.year * 12 + pa.index - (pb.year * 12 + pb.index)
 }
 
+/** Whole months from a to b: positive when b is later. */
+export function monthsBetween(a: Month, b: Month): number {
+  return compareMonths(b, a)
+}
+
 /** "2026-12-01" → "dez/2026". */
 export function monthLabel(month: Month): string {
   const { year, index } = parts(month)

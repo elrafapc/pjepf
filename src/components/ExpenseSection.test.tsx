@@ -21,9 +21,11 @@ const recurring = vi.hoisted(() => ({
   endRecurringItem: vi.fn(),
 }))
 const budgetApi = vi.hoisted(() => ({ listItemGroups: vi.fn() }))
+const debtsApi = vi.hoisted(() => ({ listDebts: vi.fn() }))
 vi.mock('../data/monthEntries.ts', () => entries)
 vi.mock('../data/recurring.ts', () => recurring)
 vi.mock('../data/budget.ts', () => budgetApi)
+vi.mock('../data/debts.ts', () => debtsApi)
 
 const { default: ExpenseSection } = await import('./ExpenseSection.tsx')
 
@@ -48,6 +50,7 @@ function item(overrides: Partial<MonthItem>): MonthItem {
     percent: null,
     base: null,
     budgetGroupId: null,
+    debtId: null,
     ...overrides,
   }
 }
@@ -98,6 +101,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   for (const fn of [...Object.values(entries), ...Object.values(recurring)]) fn.mockResolvedValue({})
   budgetApi.listItemGroups.mockResolvedValue(GROUPS)
+  debtsApi.listDebts.mockResolvedValue([])
 })
 
 describe('ExpenseSection', () => {
@@ -393,6 +397,37 @@ describe('ExpenseSection', () => {
           budgetGroupId: 'g-fixos',
         }),
       )
+    })
+
+    it('links a new item to a debt chosen in "Dívida vinculada" (T16)', async () => {
+      debtsApi.listDebts.mockResolvedValue([{ id: 'debt-1', name: 'Financiamento' }])
+      renderSection([])
+      const sheet = openAdd('Fixas')
+      const select = await sheet.findByLabelText('Dívida vinculada')
+      expect(select).toHaveValue('')
+      expect(within(select).getAllByRole('option').map((option) => option.textContent)).toEqual(['Nenhuma', 'Financiamento'])
+      fireEvent.change(select, { target: { value: 'debt-1' } })
+      fireEvent.change(sheet.getByLabelText('Nome'), { target: { value: 'Parcela do financiamento' } })
+      fireEvent.change(sheet.getByLabelText('Valor'), { target: { value: '250000' } })
+      fireEvent.click(sheet.getByRole('button', { name: 'Salvar' }))
+      await waitFor(() =>
+        expect(recurring.createRecurringItem).toHaveBeenCalledWith(
+          HOUSEHOLD,
+          expect.objectContaining({ kind: 'fixed', name: 'Parcela do financiamento', debtId: 'debt-1' }),
+        ),
+      )
+    })
+
+    it('without a debt chosen, or without debts, nothing is linked', async () => {
+      renderSection([])
+      const sheet = openAdd('Fixas')
+      await waitFor(() => expect(debtsApi.listDebts).toHaveBeenCalled())
+      expect(sheet.queryByLabelText('Dívida vinculada')).not.toBeInTheDocument()
+      fireEvent.change(sheet.getByLabelText('Nome'), { target: { value: 'Luz' } })
+      fireEvent.change(sheet.getByLabelText('Valor'), { target: { value: '10000' } })
+      fireEvent.click(sheet.getByRole('button', { name: 'Salvar' }))
+      await waitFor(() => expect(recurring.createRecurringItem).toHaveBeenCalled())
+      expect(recurring.createRecurringItem.mock.calls[0]?.[1]).not.toHaveProperty('debtId')
     })
 
     it('without groups the form has no "Grupo do plano"', async () => {

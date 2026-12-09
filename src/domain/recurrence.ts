@@ -35,6 +35,8 @@ export type RecurringItemInput = {
   base?: PercentBase | null
   /** Outflows only; null = the kind's default group (ADR-030). */
   budget_group_id?: string | null
+  /** Outflows only: paying the item is a payment on this debt (T16). */
+  debt_id?: string | null
 }
 
 /** A change carries an amount (fixed items) or a percent (percent items). */
@@ -56,6 +58,8 @@ export type MonthEntryInput = {
   transaction_id: string | null
   /** Outflows only; null = the kind's default group (ADR-030). */
   budget_group_id?: string | null
+  /** One-off outflows only: paying it is a payment on this debt (T16). */
+  debt_id?: string | null
 }
 
 /** Where a month item's amount came from. */
@@ -81,6 +85,8 @@ export type MonthItem = {
   base: PercentBase | null
   /** Budget group of an outflow (ADR-030); null = the kind's default group (itemGroupId in budget.ts). */
   budgetGroupId: string | null
+  /** The debt a payment of this outflow reduces (T16); null = none. */
+  debtId: string | null
 }
 
 /** A percent item set to 0 for its month ("Pular este mês"). */
@@ -166,6 +172,7 @@ export function buildMonth(
       percent: percent?.percent ?? null,
       base: amountType === 'percent' ? (item.base ?? null) : null,
       budgetGroupId: item.budget_group_id ?? null,
+      debtId: item.debt_id ?? null,
     })
   }
 
@@ -190,6 +197,7 @@ export function buildMonth(
       percent: null,
       base: null,
       budgetGroupId: entry.budget_group_id ?? null,
+      debtId: entry.debt_id ?? null,
     })
   }
 

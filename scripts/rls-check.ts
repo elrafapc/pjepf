@@ -115,7 +115,7 @@ async function checkFinanceTables(
     },
     {
       table: 'debts',
-      row: (v) => ({ ...own(v, 'debt'), household_id: hid, name: `RLS check ${v}`, total_cents: 100000 }),
+      row: (v) => ({ ...own(v, 'debt'), household_id: hid, name: `RLS check ${v}`, total_cents: 100000, start_month: month(1) }),
       update: { creditor: 'Test creditor' },
     },
     {
@@ -134,6 +134,7 @@ async function checkFinanceTables(
         start_month: month(1),
         category_id: id.category,
         budget_group_id: id.group,
+        debt_id: id.debt,
       }),
       update: { end_month: month(12) },
     },
@@ -303,6 +304,30 @@ async function checkFinanceTables(
           default_amount_cents: 1000,
           start_month: NEIGHBOR_MONTH,
           budget_group_id: id.group,
+        },
+      },
+      {
+        label: 'debt from a recurring item (0008)',
+        table: 'recurring_items',
+        row: {
+          household_id: neighborHid,
+          kind: 'fixed',
+          name: 'RLS check neighbor',
+          default_amount_cents: 1000,
+          start_month: NEIGHBOR_MONTH,
+          debt_id: id.debt,
+        },
+      },
+      {
+        label: 'debt from a one-off (0008)',
+        table: 'month_entries',
+        row: {
+          household_id: neighborHid,
+          month: NEIGHBOR_MONTH,
+          kind: 'other_outflow',
+          name: 'RLS check neighbor',
+          amount_cents: 1000,
+          debt_id: id.debt,
         },
       },
       {

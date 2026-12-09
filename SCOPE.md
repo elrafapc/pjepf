@@ -1,4 +1,4 @@
-# Scope — Finanças (working name)
+# Scope — PJ&PF
 
 ## Problem
 Replace a household's monthly finance spreadsheet with a mobile-first web app that records, plans and shows where the money goes.

@@ -1,6 +1,8 @@
-# Finanças
+# PJ&PF
 
-Mobile-first household finance manager: business income, checking account, savings boxes, credit cards with installments, recurring expenses, tithe, percentage budget and debts.
+> Da empresa para o seu bolso.
+
+Personal finance for people who earn through a CNPJ (read "PJ e PF"; pjepf.com.br). Mobile-first household finance manager: business income, checking account, savings boxes, credit cards with installments, recurring expenses, tithe, percentage budget and debts.
 
 > Status: in development (MVP). Scope in [SCOPE.md](SCOPE.md).
 
@@ -26,6 +28,8 @@ Mobile-first household finance manager: business income, checking account, savin
 ## Getting started
 
 ```bash
+git clone https://github.com/elrafapc/pjepf.git
+cd pjepf
 npm install
 cp .env.example .env.local   # fill in the keys
 npm run dev                  # http://127.0.0.1:5173
@@ -49,6 +53,8 @@ npm run dev                  # http://127.0.0.1:5173
 | `npm run tokens` | Generate `src/ui/tokens.css` from `design/tokens.json` |
 | `npx supabase db push --remote` | Apply database migrations to the linked project |
 | `npm run rls-check` | Prove users outside a household can't read or write its data |
+| `npm run backup` | Export every table to `backups/backup-YYYY-MM-DD-HHmm.json` (local, needs the secret key) |
+| `npm run restore -- backups/<file>.json [--dry-run]` | Validate a backup and, without `--dry-run`, load it into an empty project |
 | `npm run import:parse -- data/NEW_FINANCE_SHEET.xlsx` | Generate `data/import.csv` for review |
 | `npm run import:load -- data/import.csv` | Load history (`--dry-run` to simulate) |
 
@@ -99,6 +105,15 @@ data/          spreadsheet and CSVs (not in Git)
 ## Privacy
 
 Personal financial data never goes into the repository. `.gitignore` blocks spreadsheets, CSVs and env files, and `npm run validate` fails if any of them is tracked.
+
+## Backup
+
+The Supabase free tier has no backups, so export the data yourself (ADR-034).
+
+- Run `npm run backup` once a week. It writes `backups/backup-YYYY-MM-DD-HHmm.json` and prints the row count of each table.
+- Keep a copy outside the computer, e.g. in a private cloud folder. The file holds real financial data: `backups/` is ignored by Git and `npm run validate` fails if anything under it is tracked.
+- Auth users are not exported (no passwords). To restore, create a new, empty Supabase project, apply the migrations (`npx supabase db push --remote`), and create the users again in the dashboard with the same emails. Restore matches them by email.
+- `npm run restore -- backups/<file>.json --dry-run` checks the file and prints the counts without touching anything. Without `--dry-run` it inserts everything in foreign-key order, and refuses if any app table already has rows. The file's schema version must match the latest migration.
 
 ## Documentation
 
