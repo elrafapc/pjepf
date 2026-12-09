@@ -714,3 +714,96 @@ a {
   font: var(--text-body);
   padding: var(--space-2) 0;
 }
+
+.item-row__amount--static {
+  display: inline-flex;
+  align-items: center;
+  cursor: default;
+}
+
+/* ---------- Contas ---------- */
+.account-card__actions {
+  margin-top: var(--space-3);
+}
+
+.account-card__subtitle {
+  margin: var(--space-6) 0 var(--space-2);
+}
+
+.account-actions {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-2);
+}
+
+.account-actions .btn {
+  padding: 0 var(--space-2);
+}
+
+.movement-note {
+  color: var(--ink-muted);
+  font: var(--text-body);
+}
+
+.movement-note--alert {
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--clay-soft);
+  color: var(--clay);
+}
+
+.tx-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tx-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 56px;
+  padding: var(--space-1) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.tx-row:last-child {
+  border-bottom: 0;
+}
+
+.tx-row__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.tx-row__name {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tx-row__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--ink-muted);
+  font: var(--text-caption);
+}
+
+.tx-row__note {
+  overflow-wrap: anywhere;
+}
+
+.tx-row__amount {
+  flex: none;
+  font: var(--text-heading);
+  font-variant-numeric: tabular-nums;
+}
+
+.tx-row--alert .tx-row__name,
+.tx-row--alert .tx-row__amount,
+.tx-row--alert .tx-row__note {
+  color: var(--clay);
+}

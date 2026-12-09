@@ -103,3 +103,11 @@
 - Decision: renamed "Entradas pessoais", shown in a separate "Pessoa física" block; kind personal_income enters the checking account when received; it is NOT part of net profit, tithe base or budget base.
 - Alternatives: count it in personal income — a reimbursement would be tithed and inflate the budget.
 - Consequence: it raises the checking balance and, at month close, the leftover suggested for savings.
+
+## ADR-017 — Received income enters checking from the month plan
+- Date: 2026-12-08
+- Context: T09 links the plan (month entries) to actuals (transactions). The owner's salary and personal income are items with a status, but the profit distribution is net profit, which is computed and has no item.
+- Decision: marking received the owner's salary (business cost flagged as such) or a personal-income item creates an `income` transaction in the checking account, competence = the item's month, linked through `month_entries.transaction_id`; undo deletes it. Other business revenue and costs never touch an account. The profit distribution is marked received on its own row ("Distribuição de lucro") with the net profit at that moment; its transaction is linked from `month_settings.profit_transaction_id` (migration 0003). The transaction is created before the status is set, and removed again if that fails. Without a checking account, marking received is refused with a message pointing to Contas.
+- Alternatives: a recurring "profit distribution" item — it would duplicate net profit and drift from it; an RPC for atomicity — more SQL for a 2-user app, kept client-side with compensation.
+- Consequence: the checking balance follows what was actually received. Changing an amount after it was received does not change its transaction; undo and mark again to fix it.
+

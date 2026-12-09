@@ -47,4 +47,13 @@ describe('ProgressBar', () => {
     expect(bar()).toHaveAttribute('data-tone', 'ok')
     expect(screen.getByText('0%')).toBeInTheDocument()
   })
+
+  it('as a goal stays pine, never shows 100% early, and marks a reached goal with ✓', () => {
+    const { rerender } = render(<ProgressBar value={999} max={1000} goal />)
+    expect(bar()).toHaveAttribute('data-tone', 'ok')
+    expect(screen.getByText('99%')).toBeInTheDocument()
+    rerender(<ProgressBar value={1200} max={1000} goal />)
+    expect(bar()).toHaveAttribute('data-tone', 'ok')
+    expect(screen.getByText('✓ 120%')).toBeInTheDocument()
+  })
 })

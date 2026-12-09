@@ -18,13 +18,15 @@ import {
   overrideAmount,
   updateOneOffAmount,
 } from '../data/monthEntries.ts'
+import { NoCheckingAccountError } from '../data/accounts.ts'
+import { receiveProfit, undoProfit, type ProfitDistribution } from '../data/profitDistribution.ts'
 import { changeAmountFrom, createRecurringItem, endRecurringItem } from '../data/recurring.ts'
 import { Badge } from '../ui/Badge.tsx'
 import { Button } from '../ui/Button.tsx'
 import { Card } from '../ui/Card.tsx'
 import { EditAmountSheet, type EditScope } from '../ui/EditAmountSheet.tsx'
 import { formatAmount } from '../ui/format.ts'
-import { PlusIcon } from '../ui/icons.tsx'
+import { CheckIcon, PlusIcon } from '../ui/icons.tsx'
 import { InfoTip } from '../ui/InfoTip.tsx'
 import { ItemFormSheet, type ItemFormValues } from '../ui/ItemFormSheet.tsx'
 import { ItemRow } from '../ui/ItemRow.tsx'
@@ -79,6 +81,14 @@ const text = {
   toReceiveNote: (amount: string) => `${amount} a receber`,
   ownerSalaryNote: (amount: string) => `Pró-labore ${amount} incluso nos custos`,
   saveError: 'Não foi possível salvar. Tente novamente.',
+  noChecking: 'Cadastre a conta corrente em Contas para registrar o recebimento.',
+  received: 'Recebido',
+  profit: 'Distribuição de lucro',
+  profitHelp: 'O saldo final que sai do CNPJ para a conta corrente. Ao marcar como recebido, entra na conta corrente.',
+  profitRow: 'Saldo final para a conta corrente',
+  profitToggle: 'Recebido: Distribuição de lucro',
+  profitReceivedNote: (received: string, current: string) => `Recebido ${received}; saldo final atual ${current}`,
+  pending: 'Pendente',
 }
 
 const INCOME_KINDS = new Set<ItemKind>(Object.keys(GROUPS) as IncomeKind[])
@@ -91,12 +101,14 @@ export type IncomeSectionProps = {
   month: Month
   householdId: string
   items: readonly MonthItem[]
+  /** The month's received profit distribution; null or omitted = not received. */
+  profit?: ProfitDistribution | null
   /** Called after any change, so the month is loaded again. */
   onChanged: () => void
 }
 
 /** "Entradas" tab: summary, then the CNPJ and Pessoa física blocks (SCREENS.md §2). */
-export default function IncomeSection({ month, householdId, items, onChanged }: IncomeSectionProps) {
+export default function IncomeSection({ month, householdId, items, profit = null, onChanged }: IncomeSectionProps) {
   const [editing, setEditing] = useState<MonthItem | null>(null)
   const [adding, setAdding] = useState<IncomeKind | null>(null)
   const [busy, setBusy] = useState(false)
@@ -115,8 +127,8 @@ export default function IncomeSection({ month, householdId, items, onChanged }: 
       await action()
       onChanged()
       return true
-    } catch {
-      setError(text.saveError)
+    } catch (failure) {
+      setError(failure instanceof NoCheckingAccountError ? text.noChecking : text.saveError)
       return false
     } finally {
       running.current = false
@@ -175,11 +187,12 @@ export default function IncomeSection({ month, householdId, items, onChanged }: 
     }),
   }
   const sheetOpen = editing !== null || adding !== null
+  const profitCents = netProfit(income)
 
   return (
     <section aria-label={text.title} className="month-screen">
       <div className="summary-card" role="group" aria-label={text.summary}>
-        <SummaryValue label={text.netProfit} help={text.netProfitHelp} cents={netProfit(income)} />
+        <SummaryValue label={text.netProfit} help={text.netProfitHelp} cents={profitCents} />
         <SummaryValue label={text.personalIncome} help={text.personalIncomeHelp} cents={personalIncome(income)} />
       </div>
 
@@ -213,7 +226,7 @@ export default function IncomeSection({ month, householdId, items, onChanged }: 
                         name={item.name}
                         amount={item.amountCents}
                         status={item.status === 'done' ? 'paid' : 'pending'}
-                        toggleLabel={`${group.doneLabel}: ${item.name}`}
+                        toggleLabel={`${item.isOwnerSalary ? text.received : group.doneLabel}: ${item.name}`}
                         meta={metaFor(item)}
                         badge={<Badge>{item.recurringItemId === null ? text.oneOff : text.recurring}</Badge>}
                         onToggle={() => void run(() => (item.status === 'done' ? markPending(item) : markDone(item)))}
@@ -241,6 +254,16 @@ export default function IncomeSection({ month, householdId, items, onChanged }: 
               </Card>
             )
           })}
+          {block.kinds.includes('business_revenue') && (profit || profitCents > 0) && (
+            <ProfitCard
+              current={profitCents}
+              profit={profit}
+              busy={busy}
+              onToggle={() =>
+                void run(() => (profit ? undoProfit(month) : receiveProfit(householdId, month, profitCents)))
+              }
+            />
+          )}
         </section>
       ))}
 
@@ -282,5 +305,45 @@ function SummaryValue({ label, help, cents }: { label: string; help: string; cen
         {formatAmount(cents)}
       </p>
     </div>
+  )
+}
+
+type ProfitCardProps = { current: number; profit: ProfitDistribution | null; busy: boolean; onToggle: () => void }
+
+/** Profit distribution received into checking (ADR-017). Its amount is the net profit, so it is not editable. */
+function ProfitCard({ current, profit, busy, onToggle }: ProfitCardProps) {
+  const received = profit !== null
+  const amount = profit?.amountCents ?? current
+  return (
+    <Card title={text.profit} help={<InfoTip title={text.profit} text={text.profitHelp} />}>
+      <ul className="item-list">
+        <li className={received ? 'item-row item-row--paid' : 'item-row'}>
+          <button
+            type="button"
+            role="checkbox"
+            aria-checked={received}
+            aria-label={text.profitToggle}
+            className="item-row__toggle"
+            disabled={busy}
+            onClick={onToggle}
+          >
+            <span className="item-row__check">{received && <CheckIcon size={16} />}</span>
+          </button>
+          <div className="item-row__body">
+            <span className="item-row__name">{text.profitRow}</span>
+            {!received && (
+              <span className="item-row__meta">
+                <span className="item-row__dot" aria-hidden="true" />
+                <span className="visually-hidden">{text.pending}</span>
+              </span>
+            )}
+          </div>
+          <span className="item-row__amount item-row__amount--static num">{formatAmount(amount)}</span>
+        </li>
+      </ul>
+      {received && amount !== current && (
+        <p className="card__note tone-estimated">{text.profitReceivedNote(formatAmount(amount), formatAmount(current))}</p>
+      )}
+    </Card>
   )
 }

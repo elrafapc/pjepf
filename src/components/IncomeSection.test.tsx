@@ -16,8 +16,10 @@ const recurring = vi.hoisted(() => ({
   createRecurringItem: vi.fn(),
   endRecurringItem: vi.fn(),
 }))
+const profitApi = vi.hoisted(() => ({ receiveProfit: vi.fn(), undoProfit: vi.fn() }))
 vi.mock('../data/monthEntries.ts', () => entries)
 vi.mock('../data/recurring.ts', () => recurring)
+vi.mock('../data/profitDistribution.ts', () => profitApi)
 
 const { default: IncomeSection } = await import('./IncomeSection.tsx')
 
@@ -70,7 +72,7 @@ function openAdd(title: string) {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  for (const fn of [...Object.values(entries), ...Object.values(recurring)]) fn.mockResolvedValue({})
+  for (const fn of [...Object.values(entries), ...Object.values(recurring), ...Object.values(profitApi)]) fn.mockResolvedValue({})
 })
 
 describe('IncomeSection', () => {
@@ -216,6 +218,49 @@ describe('IncomeSection', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Recebido: Cliente A' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível salvar')
     expect(onChanged).not.toHaveBeenCalled()
+  })
+
+  it('tells to create the checking account when there is none', async () => {
+    const { NoCheckingAccountError } = await import('../data/accounts.ts')
+    entries.markDone.mockRejectedValue(new NoCheckingAccountError())
+    renderSection([salary])
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Recebido: Pró-labore' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Cadastre a conta corrente em Contas')
+  })
+
+  describe('profit distribution', () => {
+    it('marks the net profit received into checking', async () => {
+      renderSection()
+      const profit = card('Distribuição de lucro')
+      expect(profit.getByText('R$ 7.000,00')).toBeInTheDocument()
+      const toggle = profit.getByRole('checkbox', { name: 'Recebido: Distribuição de lucro' })
+      expect(toggle).toHaveAttribute('aria-checked', 'false')
+      fireEvent.click(toggle)
+      await waitFor(() => expect(profitApi.receiveProfit).toHaveBeenCalledWith(HOUSEHOLD, MONTH, 700_000))
+      expect(onChanged).toHaveBeenCalled()
+    })
+
+    it('undoes a received distribution and shows when the net profit changed since', async () => {
+      render(
+        <IncomeSection
+          month={MONTH}
+          householdId={HOUSEHOLD}
+          items={[revenue, salary, tax]}
+          profit={{ transactionId: 'tx-1', amountCents: 650_000 }}
+          onChanged={onChanged}
+        />,
+      )
+      const profit = card('Distribuição de lucro')
+      expect(profit.getByText('R$ 6.500,00')).toBeInTheDocument()
+      expect(profit.getByText('Recebido R$ 6.500,00; saldo final atual R$ 7.000,00')).toBeInTheDocument()
+      fireEvent.click(profit.getByRole('checkbox', { name: 'Recebido: Distribuição de lucro' }))
+      await waitFor(() => expect(profitApi.undoProfit).toHaveBeenCalledWith(MONTH))
+    })
+
+    it('is hidden when there is no profit to distribute', () => {
+      renderSection([tax])
+      expect(screen.queryByRole('region', { name: 'Distribuição de lucro' })).not.toBeInTheDocument()
+    })
   })
 
   it('"+ Adicionar" opens the form sheet, never an inline form', () => {

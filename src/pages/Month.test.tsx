@@ -8,10 +8,13 @@ const getMonth = vi.fn()
 const getCurrentHousehold = vi.fn()
 vi.mock('../data/monthEntries.ts', () => ({ getMonth: (month: string) => getMonth(month) }))
 vi.mock('../data/household.ts', () => ({ getCurrentHousehold: () => getCurrentHousehold() }))
+const getProfitDistribution = vi.fn()
+vi.mock('../data/profitDistribution.ts', () => ({ getProfitDistribution: (month: string) => getProfitDistribution(month) }))
 vi.mock('../components/IncomeSection.tsx', () => ({
-  default: ({ items, month }: { items: MonthItem[]; month: string }) => (
+  default: ({ items, month, profit }: { items: MonthItem[]; month: string; profit: { amountCents: number } | null }) => (
     <p>
       income {month}: {items.map((item) => item.name).join(',')}
+      {profit && ` profit ${profit.amountCents}`}
     </p>
   ),
 }))
@@ -34,6 +37,7 @@ function renderAt(path: string) {
 beforeEach(() => {
   getMonth.mockReset().mockImplementation(async (month: string) => [{ name: `item-${month}` }])
   getCurrentHousehold.mockReset().mockResolvedValue(household)
+  getProfitDistribution.mockReset().mockResolvedValue(null)
 })
 
 describe('Month', () => {
@@ -42,6 +46,14 @@ describe('Month', () => {
     const month = currentMonth()
     expect(screen.getByRole('heading', { name: `Mês de ${monthLabel(month)}` })).toBeInTheDocument()
     expect(await screen.findByText(`income ${month}: item-${month}`)).toBeInTheDocument()
+  })
+
+  it('passes the received profit distribution of the month', async () => {
+    getProfitDistribution.mockImplementation(async (month: string) =>
+      month === '2026-03-01' ? { transactionId: 'tx-1', amountCents: 700000 } : null,
+    )
+    renderAt('/mes/2026-03')
+    expect(await screen.findByText('income 2026-03-01: item-2026-03-01 profit 700000')).toBeInTheDocument()
   })
 
   it('opens the month from the URL', async () => {

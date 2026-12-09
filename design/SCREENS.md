@@ -18,7 +18,7 @@ Approved mockup: canvas "Finanças — Telas", artboard Início.
 ## 2. Mês (`/mes`)
 `MonthPicker`, then a 4-tab segmented control: Entradas · Saídas · Cartões · Plano.
 - Entradas: pine summary card (Saldo final | Renda pessoal), then two labeled blocks:
-  - **CNPJ** — Receitas do CNPJ, Custos do CNPJ (pró-labore flagged)
+  - **CNPJ** — Receitas do CNPJ, Custos do CNPJ (pró-labore flagged), Distribuição de lucro (net profit, round "Recebido" checkbox, amount not editable; shown when net profit > 0 or already received)
   - **Pessoa física** — Entradas pessoais (e.g. reimbursements); they go into the checking account and do NOT count in net profit, tithe base or budget base
   Each group is a `Card` with an `InfoTip` next to its title, total, `ItemRow`s (badge Recorrente/Avulso/Estimado, caption "até mmm/aaaa" when it ends, round paid checkbox) and "+ Adicionar", which opens `ItemFormSheet` (never an inline form)
   Help texts (InfoTip): Receitas do CNPJ "O que a empresa fatura no mês."; Custos do CNPJ "Tudo que a empresa paga, incluindo o pró-labore."; Entradas pessoais "Dinheiro que cai direto na sua conta, fora da empresa (ex.: reembolsos). Não entra no dízimo nem no planejamento."; Saldo final "Receitas − custos do CNPJ. É o lucro que vai para a sua conta."; Renda pessoal "Pró-labore + saldo final. Base do dízimo e do planejamento."

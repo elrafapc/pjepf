@@ -192,8 +192,8 @@ describe('markDone / markPending', () => {
 
   it('marks received without an existing entry via the recurring item (upsert)', async () => {
     const salary = await createRecurringItem(HOUSEHOLD, {
-      kind: 'personal_income',
-      name: 'Salário',
+      kind: 'business_revenue',
+      name: 'Cliente',
       defaultAmountCents: 500000,
       startMonth: '2026-01-01',
     })
@@ -224,10 +224,98 @@ describe('markDone / markPending', () => {
 
   it('throws on a database error', async () => {
     const oneOff = await createOneOff(HOUSEHOLD, { month: '2026-03-01', kind: 'other_outflow', name: 'X', amountCents: 1 })
-    db.fake.failNext('boom')
+    db.fake.failNext('boom', { table: 'month_entries', op: 'update' })
     await expect(markDone({ month: '2026-03-01', recurringItemId: null, entryId: oneOff.id })).rejects.toThrow(
       'Failed to update status: boom',
     )
+  })
+})
+
+describe('markDone / markPending: income into checking (ADR-017)', () => {
+  const CHECKING = { id: 'checking-1', household_id: HOUSEHOLD, type: 'checking', name: 'Conta', archived: false }
+
+  function seedChecking() {
+    db.fake.seed('accounts', [{ ...CHECKING, opening_balance_cents: 0, opening_date: '2026-01-01', goal_cents: null, bank: null }])
+  }
+
+  async function createSalary() {
+    return createRecurringItem(HOUSEHOLD, {
+      kind: 'business_cost',
+      name: 'Pró-labore',
+      defaultAmountCents: 100000,
+      startMonth: '2026-01-01',
+      isOwnerSalary: true,
+    })
+  }
+
+  const transactions = () => db.fake.tables.transactions ?? []
+
+  it("creates income in checking when the owner's salary is received, and removes it on undo", async () => {
+    seedChecking()
+    const salary = await createSalary()
+    await changeAmountFrom(salary.id, '2026-03-01', 120000)
+
+    const done = await markDone({ month: '2026-03-01', recurringItemId: salary.id, entryId: null })
+    expect(transactions()).toEqual([
+      expect.objectContaining({
+        household_id: HOUSEHOLD,
+        account_id: CHECKING.id,
+        amount_cents: 120000,
+        type: 'income',
+        competence_month: '2026-03-01',
+        description: 'Pró-labore',
+        month_entry_id: done.id,
+      }),
+    ])
+    expect(done).toMatchObject({ status: 'done', transactionId: transactions()[0]?.id })
+    expect(db.fake.tables.month_entries).toHaveLength(1)
+
+    const undone = await markPending({ month: '2026-03-01', recurringItemId: salary.id, entryId: null })
+    expect(undone).toMatchObject({ status: 'pending', transactionId: null })
+    expect(transactions()).toHaveLength(0)
+  })
+
+  it('creates income for a one-off personal income, with its own amount', async () => {
+    seedChecking()
+    const refund = await createOneOff(HOUSEHOLD, { month: '2026-03-01', kind: 'personal_income', name: 'Reembolso', amountCents: 5000 })
+    await markDone({ month: '2026-03-01', recurringItemId: null, entryId: refund.id })
+    expect(transactions()).toEqual([expect.objectContaining({ amount_cents: 5000, month_entry_id: refund.id })])
+  })
+
+  it('never creates the income twice', async () => {
+    seedChecking()
+    const salary = await createSalary()
+    const ref = { month: '2026-03-01', recurringItemId: salary.id, entryId: null }
+    await markDone(ref)
+    await markDone(ref)
+    expect(transactions()).toHaveLength(1)
+  })
+
+  it('creates no transaction for business revenue, other costs or a zero amount', async () => {
+    seedChecking()
+    const revenue = await createRecurringItem(HOUSEHOLD, { kind: 'business_revenue', name: 'Cliente', defaultAmountCents: 1000, startMonth: '2026-01-01' })
+    const tax = await createRecurringItem(HOUSEHOLD, { kind: 'business_cost', name: 'Imposto', defaultAmountCents: 1000, startMonth: '2026-01-01' })
+    const zero = await createOneOff(HOUSEHOLD, { month: '2026-03-01', kind: 'personal_income', name: 'Zero', amountCents: 0 })
+    await markDone({ month: '2026-03-01', recurringItemId: revenue.id, entryId: null })
+    await markDone({ month: '2026-03-01', recurringItemId: tax.id, entryId: null })
+    await markDone({ month: '2026-03-01', recurringItemId: null, entryId: zero.id })
+    expect(transactions()).toHaveLength(0)
+  })
+
+  it('refuses without a checking account and leaves the item pending', async () => {
+    const salary = await createSalary()
+    await expect(markDone({ month: '2026-03-01', recurringItemId: salary.id, entryId: null })).rejects.toThrow(
+      'no checking account',
+    )
+    expect((await getMonth('2026-03-01'))[0]?.status).toBe('pending')
+  })
+
+  it('deletes the income again when the entry cannot be marked done', async () => {
+    seedChecking()
+    const refund = await createOneOff(HOUSEHOLD, { month: '2026-03-01', kind: 'personal_income', name: 'Reembolso', amountCents: 5000 })
+    db.fake.failNext('boom', { table: 'month_entries', op: 'update' })
+    await expect(markDone({ month: '2026-03-01', recurringItemId: null, entryId: refund.id })).rejects.toThrow('boom')
+    expect(transactions()).toHaveLength(0)
   })
 })
 

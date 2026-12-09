@@ -5,14 +5,12 @@ const signOut = vi.fn()
 vi.mock('../data/auth.ts', () => ({ signOut: () => signOut() }))
 
 const { default: Dashboard } = await import('./Dashboard.tsx')
-const { default: Accounts } = await import('./Accounts.tsx')
 const { default: Reports } = await import('./Reports.tsx')
 const { default: More } = await import('./More.tsx')
 
 describe('placeholder pages', () => {
   it.each([
     [Dashboard, 'Início'],
-    [Accounts, 'Contas'],
     [Reports, 'Relatórios'],
     [More, 'Mais'],
   ])('renders the %# title', (Page, title) => {

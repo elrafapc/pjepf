@@ -1,11 +1,11 @@
 // Test-only, in-memory stand-in for the Supabase query builder. It supports the subset that
-// src/data/ uses (select/insert/update/upsert, eq/is/lte/or filters, order, single/maybeSingle),
+// src/data/ uses (select/insert/update/upsert/delete, eq/is/in/gte/lt/lte/or filters, order, limit, single/maybeSingle),
 // so data-layer tests can write and then read back, as against a real database.
 // Not a full PostgREST emulation: no RLS, column lists are ignored, only upsert checks conflicts.
 
 type Row = Record<string, unknown>
 type Filter = (row: Row) => boolean
-type Op = 'select' | 'insert' | 'update' | 'upsert'
+type Op = 'select' | 'insert' | 'update' | 'upsert' | 'delete'
 type Result = { data: unknown; error: { message: string } | null }
 
 export type FakeCall = { table: string; op: Op; payload?: unknown; filters: string[] }
@@ -49,8 +49,9 @@ export function createFakeSupabase(defaults: Record<string, Row> = {}) {
     private conflict: string[] = []
     private filters: Filter[] = []
     private filterLog: string[] = []
-    private orderBy: string[] = []
+    private orderBy: { column: string; ascending: boolean }[] = []
     private mode: 'many' | 'single' | 'maybe' = 'many'
+    private max: number | undefined
     private returning = false
 
     constructor(private readonly name: string) {}
@@ -70,6 +71,10 @@ export function createFakeSupabase(defaults: Record<string, Row> = {}) {
       this.payload = values
       return this
     }
+    delete() {
+      this.op = 'delete'
+      return this
+    }
     upsert(values: Row, options: { onConflict: string }) {
       this.op = 'upsert'
       this.payload = values
@@ -86,6 +91,21 @@ export function createFakeSupabase(defaults: Record<string, Row> = {}) {
       this.filterLog.push(`${column} is ${String(value)}`)
       return this
     }
+    in(column: string, values: readonly unknown[]) {
+      this.filters.push((row) => values.includes(row[column]))
+      this.filterLog.push(`${column} in (${values.map(String).join(',')})`)
+      return this
+    }
+    gte(column: string, value: unknown) {
+      this.filters.push((row) => row[column] != null && compareValues(row[column], value) >= 0)
+      this.filterLog.push(`${column}>=${String(value)}`)
+      return this
+    }
+    lt(column: string, value: unknown) {
+      this.filters.push((row) => row[column] != null && compareValues(row[column], value) < 0)
+      this.filterLog.push(`${column}<${String(value)}`)
+      return this
+    }
     lte(column: string, value: unknown) {
       this.filters.push((row) => row[column] != null && compareValues(row[column], value) <= 0)
       this.filterLog.push(`${column}<=${String(value)}`)
@@ -96,8 +116,12 @@ export function createFakeSupabase(defaults: Record<string, Row> = {}) {
       this.filterLog.push(`or(${expression})`)
       return this
     }
-    order(column: string) {
-      this.orderBy.push(column)
+    order(column: string, options: { ascending?: boolean } = {}) {
+      this.orderBy.push({ column, ascending: options.ascending ?? true })
+      return this
+    }
+    limit(count: number) {
+      this.max = count
       return this
     }
     single() {
@@ -137,8 +161,10 @@ export function createFakeSupabase(defaults: Record<string, Row> = {}) {
       switch (this.op) {
         case 'select': {
           const rows = matches()
-          for (const column of [...this.orderBy].reverse()) rows.sort((a, b) => compareValues(a[column], b[column]))
-          return rows
+          for (const { column, ascending } of [...this.orderBy].reverse()) {
+            rows.sort((a, b) => compareValues(a[column], b[column]) * (ascending ? 1 : -1))
+          }
+          return this.max === undefined ? rows : rows.slice(0, this.max)
         }
         case 'insert': {
           const values = Array.isArray(this.payload) ? (this.payload as Row[]) : [this.payload as Row]
@@ -149,6 +175,11 @@ export function createFakeSupabase(defaults: Record<string, Row> = {}) {
         case 'update': {
           const rows = matches()
           for (const row of rows) Object.assign(row, this.payload)
+          return rows
+        }
+        case 'delete': {
+          const rows = matches()
+          tables[this.name] = all.filter((row) => !rows.includes(row))
           return rows
         }
         case 'upsert': {

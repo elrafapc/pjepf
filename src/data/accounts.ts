@@ -1,0 +1,127 @@
+// Checking account and savings boxes ("caixinhas"). Cards come in T12.
+// The balance is never a column: the opening balance is set once, at creation, and every
+// later change is a transaction (ADR-007). So there is no way to edit it here.
+
+import { getClient } from './client.ts'
+import { assertCents } from './recurring.ts'
+import type { AccountRow, AccountType } from './types.ts'
+
+export type Account = {
+  id: string
+  householdId: string
+  type: AccountType
+  name: string
+  bank: string | null
+  /** Signed cents. */
+  openingBalanceCents: number
+  openingDate: string
+  goalCents: number | null
+  archived: boolean
+}
+
+export type NewAccount = {
+  type: Extract<AccountType, 'checking' | 'savings'>
+  name: string
+  bank?: string | null
+  /** Signed cents; a checking account may start overdrawn. */
+  openingBalanceCents: number
+  /** 'YYYY-MM-DD'; defaults to today in the database. */
+  openingDate?: string
+  /** Savings boxes only; null or 0 = no goal. */
+  goalCents?: number | null
+}
+
+/** Thrown when something needs the household's checking account and there is none yet. */
+export class NoCheckingAccountError extends Error {
+  constructor() {
+    super('The household has no checking account')
+    this.name = 'NoCheckingAccountError'
+  }
+}
+
+export const ACCOUNT_COLUMNS =
+  'id, household_id, type, name, bank, opening_balance_cents, opening_date, goal_cents, closing_day, due_day, archived, created_at'
+
+function toAccount(row: AccountRow): Account {
+  return {
+    id: row.id,
+    householdId: row.household_id,
+    type: row.type,
+    name: row.name,
+    bank: row.bank,
+    openingBalanceCents: Number(row.opening_balance_cents),
+    openingDate: row.opening_date,
+    goalCents: row.goal_cents === null ? null : Number(row.goal_cents),
+    archived: row.archived,
+  }
+}
+
+/** Active (not archived) accounts of the user's household (RLS), oldest first. */
+export async function listAccounts(): Promise<Account[]> {
+  const { data, error } = await getClient()
+    .from('accounts')
+    .select(ACCOUNT_COLUMNS)
+    .eq('archived', false)
+    .order('created_at')
+  if (error) throw new Error(`Failed to load accounts: ${error.message}`)
+  return ((data ?? []) as AccountRow[]).map(toAccount)
+}
+
+export async function getAccount(id: string): Promise<Account> {
+  const { data, error } = await getClient().from('accounts').select(ACCOUNT_COLUMNS).eq('id', id).single<AccountRow>()
+  if (error) throw new Error(`Failed to load account: ${error.message}`)
+  return toAccount(data)
+}
+
+/** The household's checking account, or null when it has none yet. */
+export async function getCheckingAccount(): Promise<Account | null> {
+  const { data, error } = await getClient()
+    .from('accounts')
+    .select(ACCOUNT_COLUMNS)
+    .eq('type', 'checking')
+    .eq('archived', false)
+    .order('created_at')
+    .limit(1)
+    .maybeSingle<AccountRow>()
+  if (error) throw new Error(`Failed to load checking account: ${error.message}`)
+  return data ? toAccount(data) : null
+}
+
+/** Like getCheckingAccount, but throws NoCheckingAccountError when there is none. */
+export async function requireCheckingAccount(): Promise<Account> {
+  const account = await getCheckingAccount()
+  if (!account) throw new NoCheckingAccountError()
+  return account
+}
+
+/** Creates the checking account (one per household) or a savings box. */
+export async function createAccount(householdId: string, input: NewAccount): Promise<Account> {
+  const name = input.name.trim()
+  if (!name) throw new Error('Name is required')
+  if (!Number.isSafeInteger(input.openingBalanceCents)) {
+    throw new Error(`Invalid opening balance: ${input.openingBalanceCents}`)
+  }
+  const goal = input.goalCents || null
+  if (goal !== null) {
+    assertCents(goal)
+    if (input.type !== 'savings') throw new Error('Only a savings box has a goal')
+  }
+  if (input.type === 'checking' && (await getCheckingAccount())) {
+    throw new Error('The household already has a checking account')
+  }
+  const { data, error } = await getClient()
+    .from('accounts')
+    .insert({
+      household_id: householdId,
+      type: input.type,
+      name,
+      bank: input.bank?.trim() || null,
+      opening_balance_cents: input.openingBalanceCents,
+      ...(input.openingDate && { opening_date: input.openingDate }),
+      goal_cents: goal,
+    })
+    .select(ACCOUNT_COLUMNS)
+    .single<AccountRow>()
+  if (error) throw new Error(`Failed to create account: ${error.message}`)
+  return toAccount(data)
+}

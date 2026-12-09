@@ -1,0 +1,264 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Account } from '../data/accounts.ts'
+import type { Transaction } from '../data/transactions.ts'
+import { addMonths, currentMonth, monthLabel } from '../domain/month.ts'
+
+const accountsApi = vi.hoisted(() => ({ listAccounts: vi.fn(), createAccount: vi.fn() }))
+const txApi = vi.hoisted(() => ({
+  listMovements: vi.fn(),
+  listTransactions: vi.fn(),
+  deposit: vi.fn(),
+  recordYield: vi.fn(),
+  withdraw: vi.fn(),
+  reconcile: vi.fn(),
+}))
+const getCurrentHousehold = vi.fn()
+vi.mock('../data/accounts.ts', () => accountsApi)
+vi.mock('../data/transactions.ts', () => txApi)
+vi.mock('../data/household.ts', () => ({ getCurrentHousehold: () => getCurrentHousehold() }))
+
+const { default: Accounts } = await import('./Accounts.tsx')
+
+// Fake values only.
+const household = { id: 'household-1', name: 'Casa', titheBase: 'personal_income', envelopeCents: 600000 }
+
+function account(overrides: Partial<Account>): Account {
+  return {
+    id: 'checking-1',
+    householdId: household.id,
+    type: 'checking',
+    name: 'Conta corrente',
+    bank: 'Banco X',
+    openingBalanceCents: 100_000,
+    openingDate: '2026-12-01',
+    goalCents: null,
+    archived: false,
+    ...overrides,
+  }
+}
+
+function transaction(overrides: Partial<Transaction>): Transaction {
+  return {
+    id: 'tx-1',
+    householdId: household.id,
+    accountId: 'checking-1',
+    date: '2026-12-05',
+    competenceMonth: '2026-12-01',
+    amountCents: 50_000,
+    type: 'income',
+    categoryId: null,
+    description: 'Pró-labore',
+    transferGroup: null,
+    monthEntryId: 'entry-1',
+    createdAt: '2026-12-05T10:00:00Z',
+    ...overrides,
+  }
+}
+
+const checking = account({})
+const box = account({ id: 'box-1', type: 'savings', name: 'Reserva', bank: 'Banco Y', openingBalanceCents: 20_000, goalCents: 100_000 })
+
+function setData(accounts: Account[], movements: { accountId: string; amountCents: number }[] = [], statement: Transaction[] = []) {
+  accountsApi.listAccounts.mockResolvedValue(accounts)
+  txApi.listMovements.mockResolvedValue(movements)
+  txApi.listTransactions.mockImplementation(async (filter: { accountId: string; from?: string }) =>
+    filter.from ? statement : [],
+  )
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  getCurrentHousehold.mockResolvedValue(household)
+  for (const fn of [accountsApi.createAccount, txApi.deposit, txApi.recordYield, txApi.withdraw, txApi.reconcile]) {
+    fn.mockResolvedValue({})
+  }
+  setData([checking, box], [
+    { accountId: 'checking-1', amountCents: 50_000 },
+    { accountId: 'checking-1', amountCents: -8_500 },
+    { accountId: 'box-1', amountCents: 5_000 },
+  ])
+})
+
+describe('Accounts', () => {
+  it('shows the checking balance (opening + transactions) and this month statement', async () => {
+    setData(
+      [checking, box],
+      [{ accountId: 'checking-1', amountCents: 50_000 }, { accountId: 'checking-1', amountCents: -8_500 }],
+      [
+        transaction({}),
+        transaction({ id: 'tx-2', type: 'adjustment', amountCents: -8_500, description: null, monthEntryId: null }),
+      ],
+    )
+    render(<Accounts />)
+    const card = within(await screen.findByRole('region', { name: 'Conta corrente' }))
+    expect(card.getByLabelText('Saldo: R$ 1.415,00')).toBeInTheDocument()
+    expect(card.getByText('Banco X')).toBeInTheDocument()
+
+    const month = currentMonth()
+    expect(txApi.listTransactions).toHaveBeenCalledWith({ accountId: 'checking-1', from: month, before: addMonths(month, 1) })
+    const statement = within(card.getByRole('list', { name: `Extrato de ${monthLabel(month)}` }))
+    expect(statement.getByText('Pró-labore')).toBeInTheDocument()
+    const adjustment = statement.getAllByRole('listitem')[1]!
+    expect(within(adjustment).getAllByText('Não identificado')).toHaveLength(2)
+    expect(within(adjustment).getByText('−R$ 85,00')).toBeInTheDocument()
+  })
+
+  it('shows each savings box with bank, balance and goal', async () => {
+    render(<Accounts />)
+    const card = within(await screen.findByRole('region', { name: 'Reserva' }))
+    expect(card.getByText('Banco Y')).toBeInTheDocument()
+    expect(card.getByLabelText('Saldo: R$ 250,00')).toBeInTheDocument()
+    expect(card.getByRole('progressbar', { name: 'Meta R$ 1.000,00' })).toHaveAttribute('aria-valuetext', '25%')
+    expect(card.getByText('Faltam R$ 750,00')).toBeInTheDocument()
+  })
+
+  it('shows empty states and creates the checking account', async () => {
+    setData([])
+    render(<Accounts />)
+    expect(await screen.findByText('Nenhuma conta corrente ainda.')).toBeInTheDocument()
+    expect(screen.getByText('Nenhuma caixinha ainda.')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cadastrar conta corrente' }))
+    const sheet = within(screen.getByRole('dialog', { name: 'Nova conta corrente' }))
+    expect(sheet.getByLabelText('Nome')).toHaveValue('Conta corrente')
+    fireEvent.change(sheet.getByLabelText('Saldo inicial'), { target: { value: '5000' } })
+    fireEvent.click(sheet.getByLabelText('Saldo negativo'))
+    fireEvent.click(sheet.getByRole('button', { name: 'Salvar' }))
+    await waitFor(() =>
+      expect(accountsApi.createAccount).toHaveBeenCalledWith(household.id, {
+        type: 'checking',
+        name: 'Conta corrente',
+        bank: '',
+        openingBalanceCents: -5_000,
+        goalCents: null,
+      }),
+    )
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(accountsApi.listAccounts).toHaveBeenCalledTimes(2)
+  })
+
+  it('creates a savings box with a goal', async () => {
+    render(<Accounts />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Nova caixinha' }))
+    const sheet = within(screen.getByRole('dialog', { name: 'Nova caixinha' }))
+    fireEvent.click(sheet.getByRole('button', { name: 'Salvar' }))
+    expect(sheet.getByText('Informe o nome.')).toBeInTheDocument()
+    expect(sheet.queryByLabelText('Saldo negativo')).not.toBeInTheDocument()
+
+    fireEvent.change(sheet.getByLabelText('Nome'), { target: { value: 'Viagem' } })
+    fireEvent.change(sheet.getByLabelText('Banco'), { target: { value: 'Banco Z' } })
+    fireEvent.change(sheet.getByLabelText('Meta'), { target: { value: '300000' } })
+    fireEvent.click(sheet.getByRole('button', { name: 'Salvar' }))
+    await waitFor(() =>
+      expect(accountsApi.createAccount).toHaveBeenCalledWith(household.id, {
+        type: 'savings',
+        name: 'Viagem',
+        bank: 'Banco Z',
+        openingBalanceCents: 0,
+        goalCents: 300_000,
+      }),
+    )
+  })
+
+  it('"Conferir saldo" records the difference to the real balance', async () => {
+    render(<Accounts />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Conferir saldo' }))
+    const sheet = within(screen.getByRole('dialog', { name: 'Conferir saldo' }))
+    expect(sheet.getByText('Saldo no app: R$ 1.415,00')).toBeInTheDocument()
+    fireEvent.change(sheet.getByLabelText('Saldo real no banco'), { target: { value: '140000' } })
+    expect(sheet.getByText('Diferença de −R$ 15,00 vai como não identificado.')).toBeInTheDocument()
+    fireEvent.click(sheet.getByRole('button', { name: 'Conferir' }))
+    await waitFor(() => expect(txApi.reconcile).toHaveBeenCalledWith('checking-1', 140_000))
+  })
+
+  it('opens a savings box, lists its movements and deposits from checking', async () => {
+    txApi.listTransactions.mockImplementation(async (filter: { accountId: string; from?: string }) =>
+      filter.accountId === 'box-1'
+        ? [
+            transaction({ id: 'w', accountId: 'box-1', type: 'withdrawal', amountCents: -1_000, description: 'Conserto' }),
+            transaction({ id: 'd', accountId: 'box-1', type: 'transfer', amountCents: 6_000, description: null }),
+          ]
+        : [],
+    )
+    render(<Accounts />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Ver movimentos de Reserva' }))
+    const detail = within(screen.getByRole('dialog', { name: 'Reserva' }))
+    const movements = within(await detail.findByRole('list', { name: 'Movimentações: Reserva' }))
+    const [withdrawal, depositRow] = movements.getAllByRole('listitem')
+    // A withdrawal is highlighted: clay row, "Resgate" badge and its reason
+    expect(withdrawal).toHaveClass('tx-row--alert')
+    expect(within(withdrawal!).getAllByText('Resgate')).toHaveLength(2)
+    expect(within(withdrawal!).getByText('· Conserto')).toBeInTheDocument()
+    expect(within(depositRow!).getByText('Depósito')).toBeInTheDocument()
+
+    fireEvent.click(detail.getByRole('button', { name: 'Depositar' }))
+    const sheet = within(screen.getByRole('dialog', { name: 'Depositar em Reserva' }))
+    fireEvent.click(sheet.getByRole('button', { name: 'Depositar' }))
+    expect(sheet.getByText('Informe o valor.')).toBeInTheDocument()
+    fireEvent.change(sheet.getByLabelText('Valor'), { target: { value: '10000' } })
+    fireEvent.click(sheet.getByRole('button', { name: 'Depositar' }))
+    await waitFor(() => expect(txApi.deposit).toHaveBeenCalledWith(checking, box, { amountCents: 10_000 }))
+  })
+
+  it('records a yield', async () => {
+    render(<Accounts />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Ver movimentos de Reserva' }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Rendimento' }))
+    const sheet = within(screen.getByRole('dialog', { name: 'Rendimento de Reserva' }))
+    fireEvent.change(sheet.getByLabelText('Valor'), { target: { value: '123' } })
+    fireEvent.click(sheet.getByRole('button', { name: 'Registrar rendimento' }))
+    await waitFor(() => expect(txApi.recordYield).toHaveBeenCalledWith(box, { amountCents: 123 }))
+  })
+
+  it('a withdrawal requires a reason and cannot exceed the balance', async () => {
+    render(<Accounts />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Ver movimentos de Reserva' }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Resgatar' }))
+    const sheet = within(screen.getByRole('dialog', { name: 'Resgatar de Reserva' }))
+    expect(sheet.getByText(/fica destacado no extrato/)).toHaveClass('movement-note--alert')
+
+    fireEvent.change(sheet.getByLabelText('Valor'), { target: { value: '30000' } })
+    fireEvent.click(sheet.getByRole('button', { name: 'Resgatar' }))
+    expect(sheet.getByText('O resgate não pode passar do saldo da caixinha (R$ 250,00).')).toBeInTheDocument()
+    expect(sheet.getByText('Informe o motivo do resgate.')).toBeInTheDocument()
+    expect(txApi.withdraw).not.toHaveBeenCalled()
+
+    fireEvent.change(sheet.getByLabelText('Valor'), { target: { value: '5000' } })
+    fireEvent.change(sheet.getByLabelText('Motivo'), { target: { value: 'Conserto do carro' } })
+    fireEvent.click(sheet.getByRole('button', { name: 'Resgatar' }))
+    await waitFor(() =>
+      expect(txApi.withdraw).toHaveBeenCalledWith(box, checking, { amountCents: 5_000, reason: 'Conserto do carro' }),
+    )
+  })
+
+  it('asks for the checking account before a deposit when there is none', async () => {
+    setData([box])
+    render(<Accounts />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Ver movimentos de Reserva' }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Depositar' }))
+    expect(within(screen.getByRole('dialog')).getByRole('alert')).toHaveTextContent('Cadastre a conta corrente antes')
+  })
+
+  it('keeps the sheet open with an error when saving fails', async () => {
+    txApi.reconcile.mockRejectedValue(new Error('boom'))
+    render(<Accounts />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Conferir saldo' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Conferir' }))
+    expect(await within(screen.getByRole('dialog')).findByRole('alert')).toHaveTextContent('Não foi possível salvar')
+  })
+
+  it('shows a load error with retry', async () => {
+    accountsApi.listAccounts.mockRejectedValueOnce(new Error('boom'))
+    render(<Accounts />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Tentar de novo' }))
+    expect(await screen.findByRole('region', { name: 'Conta corrente' })).toBeInTheDocument()
+  })
+
+  it('tells when the user has no household', async () => {
+    getCurrentHousehold.mockResolvedValue(null)
+    render(<Accounts />)
+    expect(await screen.findByText('Sua conta ainda não faz parte de um domicílio.')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Contas' })).toBeInTheDocument()
+  })
+})

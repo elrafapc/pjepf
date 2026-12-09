@@ -2,13 +2,17 @@
 // item is created only when that month is edited or settled; until then the month is built
 // from the item and its amount changes alone.
 //
-// Marking done only sets the status for now: the checking-account transaction is created by
-// T09/T10, which will fill transaction_id (and remove the transaction on undo).
+// Marking an item received that enters the checking account (owner's salary, personal income;
+// see checkingIncome in src/domain/balances.ts) also creates that income transaction and links
+// it through transaction_id; undo deletes it (ADR-017). Outflows only change status until T10.
 
+import { checkingIncome } from '../domain/balances.ts'
 import { buildMonth, type MonthItem } from '../domain/recurrence.ts'
 import type { Month } from '../domain/month.ts'
+import { requireCheckingAccount } from './accounts.ts'
 import { getClient } from './client.ts'
 import { AMOUNT_COLUMNS, assertActive, assertCents, assertMonth, getRecurringItem, ITEM_COLUMNS } from './recurring.ts'
+import { createPlanIncome, deleteTransaction } from './transactions.ts'
 import type { EntryStatus, ItemKind, MonthEntryRow, RecurringAmountRow, RecurringItemRow } from './types.ts'
 
 export type MonthEntry = {
@@ -86,7 +90,7 @@ export async function getMonth(month: Month): Promise<MonthItem[]> {
 async function upsertItemEntry(
   itemId: string,
   month: Month,
-  values: { amount_cents?: number; status?: EntryStatus },
+  values: { amount_cents?: number; status?: EntryStatus; transaction_id?: string | null },
 ): Promise<MonthEntry> {
   const item = await getRecurringItem(itemId)
   assertActive(item, month)
@@ -131,11 +135,13 @@ export async function createOneOff(householdId: string, input: NewOneOff): Promi
   return toMonthEntry(data)
 }
 
-async function setStatus(ref: MonthItemRef, status: EntryStatus): Promise<MonthEntry> {
+type StatusValues = { status: EntryStatus; transaction_id?: string | null }
+
+async function setStatus(ref: MonthItemRef, values: StatusValues): Promise<MonthEntry> {
   if (ref.entryId !== null) {
     const { data, error } = await getClient()
       .from('month_entries')
-      .update({ status })
+      .update(values)
       .eq('id', ref.entryId)
       .select(ENTRY_COLUMNS)
       .single<MonthEntryRow>()
@@ -144,17 +150,69 @@ async function setStatus(ref: MonthItemRef, status: EntryStatus): Promise<MonthE
   }
   if (ref.recurringItemId === null) throw new Error('A month item needs an entry or a recurring item')
   assertMonth(ref.month)
-  return upsertItemEntry(ref.recurringItemId, ref.month, { status })
+  return upsertItemEntry(ref.recurringItemId, ref.month, values)
 }
 
-/** Marks the item paid (outflows) or received (income) in its month. */
-export function markDone(ref: MonthItemRef): Promise<MonthEntry> {
-  return setStatus(ref, 'done')
+/** The item as the month shows it now (fresh amount and kind), or undefined if it is not in the month. */
+async function findItem(ref: MonthItemRef): Promise<MonthItem | undefined> {
+  if (ref.entryId === null && ref.recurringItemId === null) return undefined
+  assertMonth(ref.month)
+  const items = await getMonth(ref.month)
+  return items.find((item) =>
+    ref.entryId !== null ? item.entryId === ref.entryId : item.recurringItemId === ref.recurringItemId,
+  )
 }
 
-/** Undoes markDone. */
-export function markPending(ref: MonthItemRef): Promise<MonthEntry> {
-  return setStatus(ref, 'pending')
+/** The month's entry for the item, if one exists. */
+async function findEntry(ref: MonthItemRef): Promise<MonthEntry | null> {
+  let query = getClient().from('month_entries').select(ENTRY_COLUMNS)
+  if (ref.entryId !== null) query = query.eq('id', ref.entryId)
+  else if (ref.recurringItemId !== null) query = query.eq('recurring_item_id', ref.recurringItemId).eq('month', ref.month)
+  else return null
+  const { data, error } = await query.maybeSingle<MonthEntryRow>()
+  if (error) throw new Error(`Failed to load month entry: ${error.message}`)
+  return data ? toMonthEntry(data) : null
+}
+
+/**
+ * Marks the item paid (outflows) or received (income) in its month. When the item enters the
+ * checking account, the income transaction is created first and the entry is marked done with
+ * it, so a failure never leaves a received item without its money (or the money twice).
+ */
+export async function markDone(ref: MonthItemRef): Promise<MonthEntry> {
+  const item = await findItem(ref)
+  const income = item ? checkingIncome(item) : 0
+  if (!item || income === 0) return setStatus(ref, { status: 'done' })
+
+  const existing = await findEntry(ref)
+  if (existing?.transactionId) return setStatus(ref, { status: 'done' })
+
+  const account = await requireCheckingAccount()
+  // The transaction links to the entry, so a recurring item's entry must exist first.
+  const entry = existing ?? (await setStatus(ref, { status: 'pending' }))
+  const transaction = await createPlanIncome({
+    account,
+    amountCents: income,
+    month: item.month,
+    description: item.name,
+    monthEntryId: entry.id,
+  })
+  try {
+    return await setStatus({ ...ref, entryId: entry.id }, { status: 'done', transaction_id: transaction.id })
+  } catch (error) {
+    await deleteTransaction(transaction.id).catch(() => undefined)
+    throw error
+  }
+}
+
+/** Undoes markDone, deleting the income transaction it created, if any. */
+export async function markPending(ref: MonthItemRef): Promise<MonthEntry> {
+  const entry = await findEntry(ref)
+  if (entry?.transactionId) {
+    await deleteTransaction(entry.transactionId)
+    return setStatus({ ...ref, entryId: entry.id }, { status: 'pending', transaction_id: null })
+  }
+  return setStatus(ref, { status: 'pending' })
 }
 
 /** Changes a one-off's amount (one-offs exist in a single month, so no other month changes). */

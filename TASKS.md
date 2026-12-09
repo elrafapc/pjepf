@@ -51,16 +51,17 @@ Legend: [ ] todo · [~] in progress · [x] done · ∥ can run in parallel
   - Depends on: T07, T07a
   - Acceptance: net profit = revenue − costs (owner's salary included); personal income = owner's salary + net profit; fake-data test: revenue 10,000.00, costs 3,000.00 (owner's salary 1,000.00) → net profit 7,000.00 and personal income 8,000.00; unreceived revenue shown as "a receber"; previous/next month navigation; edit amount and mark received in ≤ 2 taps
   - T08 follow-up done: Month on the UI kit (MonthPicker, 4 tabs), CNPJ / Pessoa física blocks, InfoTip, Field, ItemFormSheet
-- [ ] T09 — Accounts: checking and savings boxes
+- [x] T09 — Accounts: checking and savings boxes
   - Files: `src/domain/balances.ts` + test, `src/data/accounts.ts`, `src/data/transactions.ts` + tests, `src/pages/Accounts.tsx`
   - Depends on: T05, T07a
   - Acceptance: balance = opening + transactions (test); savings box with bank, goal and % reached; movements: deposit (transfer checking → savings), yield, withdrawal only with mandatory reason (highlighted); weekly reconciliation: entering the real checking balance creates an "unidentified" adjustment; marking owner's salary/profit distribution as received (T08) creates income in checking
+  - Done: also `src/data/profitDistribution.ts` + `supabase/migrations/0003_profit_distribution.sql` (ADR-017); personal income received also enters checking; undo deletes the transaction
 - [ ] T10 — Month: fixed expenses and other outflows
   - Files: `src/components/ExpenseSection.tsx` + test
   - Depends on: T08, T09
   - Acceptance: month list with planned and paid totals; marking paid creates an expense in checking (undo removes it); one-off in the month; edit this month only or "from this month on"
 - [ ] T11 — Daily spending: quick entry + categories
-  - Files: `src/components/QuickExpense.tsx`, `src/pages/Categories.tsx`, `src/data/categories.ts` + tests, `supabase/migrations/0003_default_categories.sql`
+  - Files: `src/components/QuickExpense.tsx`, `src/pages/Categories.tsx`, `src/data/categories.ts` + tests, `supabase/migrations/0004_default_categories.sql`
   - Depends on: T09
   - Acceptance: fixed "+ Gasto" button → amount, category, optional description, date = today → save (≤ 3 taps); comes out of checking; default categories (pt-BR labels): Supermercado, Restaurante/iFood/Padaria, Farmácia, Transporte, Compras online, Assinaturas, Cuidado pessoal, Casa, Lazer, Outros; create/rename/archive; envelope remaining = envelope − month spending
 - [ ] T12 — Credit cards and installments
@@ -108,7 +109,7 @@ Legend: [ ] todo · [~] in progress · [x] done · ∥ can run in parallel
   - Depends on: T20 · uses local `SUPABASE_SECRET_KEY`
   - Acceptance: writes one-off entries per month into the household; card statements as pre-loaded statements per card; history "uncategorized"; idempotent (running twice does not duplicate, by import_batch); `--dry-run` shows what it would do; manual check: Dec/2026 in the app matches the spreadsheet
 - [ ] T22 — Success-metric panel
-  - Files: `src/domain/goals.ts` + test, `src/components/GoalPanel.tsx` + test, `supabase/migrations/0004_goals.sql`
+  - Files: `src/domain/goals.ts` + test, `src/components/GoalPanel.tsx` + test, `supabase/migrations/0005_goals.sql`
   - Depends on: T17, T21
   - Acceptance: goals table (name, metric, baseline start/end month, target %, deadline month); defaults from @SCOPE.md: card statements −80%, cards + daily −50% (baseline Jul–Dec/2026 average, deadline Jun/2027), savings ≥ 15% of personal income for 3 consecutive months, unidentified ≤ 5% of envelope; baseline computed from history, never typed; each goal shows baseline, current month, % change and on-track/off-track status; fake-data test: baseline 10,000.00, current 3,000.00 → −70%, target −80% → off-track; panel on the dashboard
 

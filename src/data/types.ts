@@ -164,5 +164,7 @@ export type MonthSettingsRow = {
   /** Null = the household's default envelope. */
   envelope_cents: Cents | null
   closed_at: Timestamp | null
+  /** Income transaction of the month's profit distribution; null = not received (0003). */
+  profit_transaction_id: string | null
   created_at: Timestamp
 }
