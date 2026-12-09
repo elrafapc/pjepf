@@ -1,17 +1,19 @@
 import { useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
 import { BottomNav } from './BottomNav.tsx'
-import { BottomSheet } from './BottomSheet.tsx'
 import { FabGasto } from './FabGasto.tsx'
 import { tabForPath } from './nav.tsx'
 
-const text = {
-  newExpense: 'Novo gasto',
-  soon: 'O lançamento rápido de gastos chega em breve.',
+export type ExpenseSheetState = { open: boolean; onClose: () => void }
+
+type AppShellProps = {
+  children: ReactNode
+  /** The "+ Gasto" sheet; the shell owns whether it is open. Kept out of src/ui so the kit never touches data. */
+  expenseSheet: (state: ExpenseSheetState) => ReactNode
 }
 
 /** Scroll area + BottomNav + FabGasto around every protected screen. */
-export function AppShell({ children }: { children: ReactNode }) {
+export function AppShell({ children, expenseSheet }: AppShellProps) {
   const { pathname } = useLocation()
   const [expenseOpen, setExpenseOpen] = useState(false)
 
@@ -20,10 +22,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <main className="app-shell__main">{children}</main>
       <FabGasto onClick={() => setExpenseOpen(true)} />
       <BottomNav active={tabForPath(pathname)} />
-      {/* T11 replaces this placeholder with QuickExpense. */}
-      <BottomSheet open={expenseOpen} title={text.newExpense} onClose={() => setExpenseOpen(false)}>
-        <p className="t-body tone-neutral">{text.soon}</p>
-      </BottomSheet>
+      {expenseSheet({ open: expenseOpen, onClose: () => setExpenseOpen(false) })}
     </div>
   )
 }

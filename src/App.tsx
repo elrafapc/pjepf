@@ -1,16 +1,20 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
+import { QuickExpense } from './components/QuickExpense.tsx'
 import { onAuthChange, type AuthUser } from './data/auth.ts'
 import Accounts from './pages/Accounts.tsx'
+import Categories from './pages/Categories.tsx'
 import Dashboard from './pages/Dashboard.tsx'
 import Login from './pages/Login.tsx'
 import Month from './pages/Month.tsx'
 import More from './pages/More.tsx'
 import Reports from './pages/Reports.tsx'
 import { AppShell } from './ui/AppShell.tsx'
+import { formatAmount } from './ui/format.ts'
 
 const text = {
   loading: 'Carregando…',
+  expenseSaved: (amount: string, category: string) => `Gasto de ${amount} em ${category} salvo.`,
 }
 
 type RedirectState = { from?: string } | null
@@ -27,6 +31,34 @@ function LoginRoute({ user }: { user: AuthUser | null }) {
   return <Login />
 }
 
+/**
+ * Shell of every protected screen. After a "+ Gasto" is saved, the screen behind it is mounted
+ * again, so balances and lists show the new expense.
+ */
+function ProtectedLayout() {
+  const [version, setVersion] = useState(0)
+  const [saved, setSaved] = useState('')
+  return (
+    <AppShell
+      expenseSheet={({ open, onClose }) => (
+        <QuickExpense
+          open={open}
+          onClose={onClose}
+          onSaved={(expense) => {
+            setSaved(text.expenseSaved(formatAmount(expense.amountCents), expense.categoryName))
+            setVersion((value) => value + 1)
+          }}
+        />
+      )}
+    >
+      <p role="status" className="visually-hidden">
+        {saved}
+      </p>
+      <Outlet key={version} />
+    </AppShell>
+  )
+}
+
 export default function App() {
   // undefined = session not resolved yet; null = signed out
   const [user, setUser] = useState<AuthUser | null | undefined>(undefined)
@@ -41,9 +73,7 @@ export default function App() {
       <Route
         element={
           <RequireAuth user={user}>
-            <AppShell>
-              <Outlet />
-            </AppShell>
+            <ProtectedLayout />
           </RequireAuth>
         }
       >
@@ -52,6 +82,7 @@ export default function App() {
         <Route path="/contas" element={<Accounts />} />
         <Route path="/relatorios" element={<Reports />} />
         <Route path="/mais" element={<More />} />
+        <Route path="/mais/categorias" element={<Categories />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

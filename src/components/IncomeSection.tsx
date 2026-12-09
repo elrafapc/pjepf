@@ -13,9 +13,11 @@ import type { ItemKind, MonthItem } from '../domain/recurrence.ts'
 import {
   clearOverride,
   createOneOff,
+  deleteOneOff,
   markDone,
   markPending,
   overrideAmount,
+  renameItem,
   updateOneOffAmount,
 } from '../data/monthEntries.ts'
 import { NoCheckingAccountError } from '../data/accounts.ts'
@@ -81,6 +83,8 @@ const text = {
   toReceiveNote: (amount: string) => `${amount} a receber`,
   ownerSalaryNote: (amount: string) => `Pró-labore ${amount} incluso nos custos`,
   saveError: 'Não foi possível salvar. Tente novamente.',
+  deletePending: 'O item avulso sai deste mês.',
+  deletePaid: 'O item avulso sai deste mês. O recebimento também sai da conta corrente.',
   noChecking: 'Cadastre a conta corrente em Contas para registrar o recebimento.',
   received: 'Recebido',
   profit: 'Distribuição de lucro',
@@ -136,14 +140,18 @@ export default function IncomeSection({ month, householdId, items, profit = null
     }
   }
 
-  async function saveAmount(item: MonthItem, scope: EditScope, cents: number) {
+  async function saveAmount(item: MonthItem, scope: EditScope, cents: number, name: string) {
     const itemId = item.recurringItemId
+    const amountChanged = cents !== item.amountCents
     const ok = await run(async () => {
+      // Renaming touches the item (all months), never the amount history.
+      if (scope !== 'end_from_month' && name !== item.name) await renameItem(item, name)
       if (itemId === null) {
         if (item.entryId === null) throw new Error('One-off without entry')
-        await updateOneOffAmount(item.entryId, cents)
+        if (amountChanged) await updateOneOffAmount(item.entryId, cents)
       } else if (scope === 'month') {
-        await overrideAmount(itemId, item.month, cents)
+        // An unchanged amount must not pin this month with an override.
+        if (amountChanged) await overrideAmount(itemId, item.month, cents)
       } else if (scope === 'from_month') {
         await changeAmountFrom(itemId, item.month, cents)
         // A single-month override would hide the new amount in this month.
@@ -152,6 +160,13 @@ export default function IncomeSection({ month, householdId, items, profit = null
         await endRecurringItem(itemId, item.month)
       }
     })
+    if (ok) setEditing(null)
+  }
+
+  async function removeOneOff(item: MonthItem) {
+    const entryId = item.entryId
+    if (item.recurringItemId !== null || entryId === null) return
+    const ok = await run(() => deleteOneOff(entryId))
     if (ok) setEditing(null)
   }
 
@@ -269,7 +284,10 @@ export default function IncomeSection({ month, householdId, items, profit = null
 
       <EditAmountSheet
         item={editing && { name: editing.name, amount: editing.amountCents, recurring: editing.recurringItemId !== null }}
-        onSave={(scope, cents) => editing && void saveAmount(editing, scope, cents)}
+        onSave={(scope, cents, name) => editing && void saveAmount(editing, scope, cents, name)}
+        onDelete={() => editing && void removeOneOff(editing)}
+        deleteMessage={editing?.transactionId ? text.deletePaid : text.deletePending}
+        busy={busy}
         onClose={() => setEditing(null)}
         error={editing ? error : null}
       />

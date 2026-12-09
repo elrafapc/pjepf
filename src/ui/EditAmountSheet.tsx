@@ -3,6 +3,8 @@ import { AmountInput } from './AmountInput.tsx'
 import { BottomSheet } from './BottomSheet.tsx'
 import { Button } from './Button.tsx'
 import { Chip } from './Chip.tsx'
+import { ConfirmDelete } from './ConfirmDelete.tsx'
+import { Field } from './Field.tsx'
 
 /** month = only this month; from_month = this month on; end_from_month = item stops from this month on. */
 export type EditScope = 'month' | 'from_month' | 'end_from_month'
@@ -18,13 +20,22 @@ export type EditableItem = {
 type EditAmountSheetProps = {
   /** null = closed. */
   item: EditableItem | null
-  onSave: (scope: EditScope, amount: number) => void
+  /** name is trimmed and never empty; a recurring item is renamed in every month. */
+  onSave: (scope: EditScope, amount: number, name: string) => void
   onClose: () => void
+  /** One-offs only: shows "Excluir" with a confirmation saying deleteMessage. */
+  onDelete?: () => void
+  deleteMessage?: string
+  busy?: boolean
   /** Error from saving, shown above the button. */
   error?: string | null
 }
 
 const text = {
+  name: 'Nome',
+  nameHelp: 'O novo nome vale para todos os meses.',
+  nameError: 'Informe o nome.',
+  deleteMessage: 'O item sai deste mês.',
   amount: 'Valor',
   onlyThisMonth: 'Só este mês',
   fromThisMonth: 'A partir deste mês',
@@ -33,9 +44,29 @@ const text = {
   cancel: 'Cancelar',
 }
 
-function EditAmountForm({ item, onSave, onClose, error }: { item: EditableItem } & Omit<EditAmountSheetProps, 'item'>) {
+function EditAmountForm({
+  item,
+  onSave,
+  onClose,
+  onDelete,
+  deleteMessage = text.deleteMessage,
+  busy = false,
+  error,
+}: { item: EditableItem } & Omit<EditAmountSheetProps, 'item'>) {
   const [amount, setAmount] = useState(item.amount)
+  const [name, setName] = useState(item.name)
+  const [nameError, setNameError] = useState<string>()
   const [scope, setScope] = useState<'month' | 'from_month'>('month')
+
+  function save(chosen: EditScope) {
+    const clean = name.trim()
+    if (!clean) {
+      setNameError(text.nameError)
+      return
+    }
+    setNameError(undefined)
+    onSave(chosen, amount, clean)
+  }
 
   return (
     <BottomSheet
@@ -49,6 +80,11 @@ function EditAmountForm({ item, onSave, onClose, error }: { item: EditableItem }
       }
     >
       <div className="edit-amount">
+        <Field label={text.name} help={item.recurring ? text.nameHelp : undefined} error={nameError}>
+          {(control) => (
+            <input {...control} className="input" autoComplete="off" value={name} onChange={(event) => setName(event.target.value)} />
+          )}
+        </Field>
         <AmountInput label={text.amount} value={amount} onChange={setAmount} />
         {item.recurring && (
           <div className="chip-row">
@@ -65,22 +101,26 @@ function EditAmountForm({ item, onSave, onClose, error }: { item: EditableItem }
             {error}
           </p>
         )}
-        <Button block onClick={() => onSave(item.recurring ? scope : 'month', amount)}>
+        <Button block disabled={busy} onClick={() => save(item.recurring ? scope : 'month')}>
           {text.save}
         </Button>
         {item.recurring && (
-          <Button variant="ghost" block className="btn--danger" onClick={() => onSave('end_from_month', amount)}>
+          <Button variant="ghost" block className="btn--danger" disabled={busy} onClick={() => save('end_from_month')}>
             {text.end}
           </Button>
         )}
+        {!item.recurring && onDelete && <ConfirmDelete message={deleteMessage} busy={busy} onConfirm={onDelete} />}
       </div>
     </BottomSheet>
   )
 }
 
-/** Edit an amount for "Só este mês" or "A partir deste mês", or end a recurring item. */
-export function EditAmountSheet({ item, onSave, onClose, error }: EditAmountSheetProps) {
+/**
+ * Rename an item and edit its amount for "Só este mês" or "A partir deste mês"; end a recurring
+ * item, or delete a one-off.
+ */
+export function EditAmountSheet({ item, ...props }: EditAmountSheetProps) {
   if (!item) return null
-  // Keyed so reopening for another item starts from that item's amount.
-  return <EditAmountForm key={`${item.name}:${item.amount}`} item={item} onSave={onSave} onClose={onClose} error={error} />
+  // Keyed so reopening for another item starts from that item's name and amount.
+  return <EditAmountForm key={`${item.name}:${item.amount}`} item={item} {...props} />
 }

@@ -2,11 +2,18 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import { AppShell } from './AppShell.tsx'
+import { BottomSheet } from './BottomSheet.tsx'
 
 function renderAt(path: string) {
   return render(
     <MemoryRouter initialEntries={[path]}>
-      <AppShell>
+      <AppShell
+        expenseSheet={({ open, onClose }) => (
+          <BottomSheet open={open} title="Novo gasto" onClose={onClose}>
+            <p>Formulário</p>
+          </BottomSheet>
+        )}
+      >
         <h1>Conteúdo</h1>
       </AppShell>
     </MemoryRouter>,

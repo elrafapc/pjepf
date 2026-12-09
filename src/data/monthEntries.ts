@@ -2,17 +2,26 @@
 // item is created only when that month is edited or settled; until then the month is built
 // from the item and its amount changes alone.
 //
-// Marking an item received that enters the checking account (owner's salary, personal income;
-// see checkingIncome in src/domain/balances.ts) also creates that income transaction and links
-// it through transaction_id; undo deletes it (ADR-017). Outflows only change status until T10.
+// Marking an item done that touches the checking account also creates that transaction and
+// links it through transaction_id; undo deletes it. Received owner's salary and personal income
+// enter checking as income (ADR-017); paid fixed expenses and other outflows leave it as an
+// expense (ADR-018). See checkingMovement in src/domain/balances.ts.
 
-import { checkingIncome } from '../domain/balances.ts'
+import { checkingMovement } from '../domain/balances.ts'
 import { buildMonth, type MonthItem } from '../domain/recurrence.ts'
 import type { Month } from '../domain/month.ts'
 import { requireCheckingAccount } from './accounts.ts'
 import { getClient } from './client.ts'
-import { AMOUNT_COLUMNS, assertActive, assertCents, assertMonth, getRecurringItem, ITEM_COLUMNS } from './recurring.ts'
-import { createPlanIncome, deleteTransaction } from './transactions.ts'
+import {
+  AMOUNT_COLUMNS,
+  assertActive,
+  assertCents,
+  assertMonth,
+  getRecurringItem,
+  ITEM_COLUMNS,
+  updateRecurringItem,
+} from './recurring.ts'
+import { createPlanExpense, createPlanIncome, deleteTransaction } from './transactions.ts'
 import type { EntryStatus, ItemKind, MonthEntryRow, RecurringAmountRow, RecurringItemRow } from './types.ts'
 
 export type MonthEntry = {
@@ -175,14 +184,14 @@ async function findEntry(ref: MonthItemRef): Promise<MonthEntry | null> {
 }
 
 /**
- * Marks the item paid (outflows) or received (income) in its month. When the item enters the
- * checking account, the income transaction is created first and the entry is marked done with
- * it, so a failure never leaves a received item without its money (or the money twice).
+ * Marks the item paid (outflows) or received (income) in its month. When the item touches the
+ * checking account, its transaction (income or expense) is created first and the entry is
+ * marked done with it, so a failure never leaves a done item without its money (or twice).
  */
 export async function markDone(ref: MonthItemRef): Promise<MonthEntry> {
   const item = await findItem(ref)
-  const income = item ? checkingIncome(item) : 0
-  if (!item || income === 0) return setStatus(ref, { status: 'done' })
+  const movement = item ? checkingMovement(item) : 0
+  if (!item || movement === 0) return setStatus(ref, { status: 'done' })
 
   const existing = await findEntry(ref)
   if (existing?.transactionId) return setStatus(ref, { status: 'done' })
@@ -190,9 +199,10 @@ export async function markDone(ref: MonthItemRef): Promise<MonthEntry> {
   const account = await requireCheckingAccount()
   // The transaction links to the entry, so a recurring item's entry must exist first.
   const entry = existing ?? (await setStatus(ref, { status: 'pending' }))
-  const transaction = await createPlanIncome({
+  const create = movement > 0 ? createPlanIncome : createPlanExpense
+  const transaction = await create({
     account,
-    amountCents: income,
+    amountCents: Math.abs(movement),
     month: item.month,
     description: item.name,
     monthEntryId: entry.id,
@@ -205,7 +215,7 @@ export async function markDone(ref: MonthItemRef): Promise<MonthEntry> {
   }
 }
 
-/** Undoes markDone, deleting the income transaction it created, if any. */
+/** Undoes markDone, deleting the transaction it created, if any. */
 export async function markPending(ref: MonthItemRef): Promise<MonthEntry> {
   const entry = await findEntry(ref)
   if (entry?.transactionId) {
@@ -227,6 +237,48 @@ export async function updateOneOffAmount(entryId: string, amountCents: number): 
     .single<MonthEntryRow>()
   if (error) throw new Error(`Failed to update one-off: ${error.message}`)
   return toMonthEntry(data)
+}
+
+/**
+ * Renames a month item (T11a). A recurring item is renamed itself, so every month shows the new
+ * name (the name is not part of the "from month X on" history); a one-off only exists in its month.
+ * Transactions already created keep the name they were paid with, like a renamed category (ADR-020).
+ */
+export async function renameItem(ref: Pick<MonthItemRef, 'recurringItemId' | 'entryId'>, name: string): Promise<void> {
+  const clean = name.trim()
+  if (!clean) throw new Error('Name is required')
+  if (ref.recurringItemId !== null) {
+    await updateRecurringItem(ref.recurringItemId, { name: clean })
+    return
+  }
+  if (ref.entryId === null) throw new Error('A month item needs an entry or a recurring item')
+  const { error } = await getClient()
+    .from('month_entries')
+    .update({ name: clean })
+    .eq('id', ref.entryId)
+    .is('recurring_item_id', null)
+    .select(ENTRY_COLUMNS)
+    .single<MonthEntryRow>()
+  if (error) throw new Error(`Failed to rename one-off: ${error.message}`)
+}
+
+/**
+ * Deletes a one-off (T11a). When it was paid or received, its transaction goes first, as in
+ * markPending, so the checking balance never keeps money for an item that no longer exists.
+ * Recurring items are never deleted: they end from a month on (endRecurringItem).
+ */
+export async function deleteOneOff(entryId: string): Promise<void> {
+  const { data, error: loadError } = await getClient()
+    .from('month_entries')
+    .select(ENTRY_COLUMNS)
+    .eq('id', entryId)
+    .single<MonthEntryRow>()
+  if (loadError) throw new Error(`Failed to load one-off: ${loadError.message}`)
+  const entry = toMonthEntry(data)
+  if (entry.recurringItemId !== null) throw new Error('A recurring item is ended from a month on, not deleted')
+  if (entry.transactionId) await deleteTransaction(entry.transactionId)
+  const { error } = await getClient().from('month_entries').delete().eq('id', entryId).is('recurring_item_id', null)
+  if (error) throw new Error(`Failed to delete one-off: ${error.message}`)
 }
 
 /**

@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Account } from '../data/accounts.ts'
 import type { Transaction } from '../data/transactions.ts'
@@ -12,8 +13,12 @@ const txApi = vi.hoisted(() => ({
   recordYield: vi.fn(),
   withdraw: vi.fn(),
   reconcile: vi.fn(),
+  updateManualTransaction: vi.fn(),
+  deleteManualTransaction: vi.fn(),
 }))
 const getCurrentHousehold = vi.fn()
+const listCategories = vi.fn()
+vi.mock('../data/categories.ts', () => ({ listCategories: () => listCategories() }))
 vi.mock('../data/accounts.ts', () => accountsApi)
 vi.mock('../data/transactions.ts', () => txApi)
 vi.mock('../data/household.ts', () => ({ getCurrentHousehold: () => getCurrentHousehold() }))
@@ -70,7 +75,19 @@ function setData(accounts: Account[], movements: { accountId: string; amountCent
 beforeEach(() => {
   vi.clearAllMocks()
   getCurrentHousehold.mockResolvedValue(household)
-  for (const fn of [accountsApi.createAccount, txApi.deposit, txApi.recordYield, txApi.withdraw, txApi.reconcile]) {
+  listCategories.mockResolvedValue([
+    { id: 'cat-1', householdId: household.id, name: 'Supermercado', icon: null, archived: false },
+    { id: 'cat-2', householdId: household.id, name: 'Farmácia', icon: null, archived: false },
+  ])
+  for (const fn of [
+    accountsApi.createAccount,
+    txApi.deposit,
+    txApi.recordYield,
+    txApi.withdraw,
+    txApi.reconcile,
+    txApi.updateManualTransaction,
+    txApi.deleteManualTransaction,
+  ]) {
     fn.mockResolvedValue({})
   }
   setData([checking, box], [
@@ -260,5 +277,81 @@ describe('Accounts', () => {
     render(<Accounts />)
     expect(await screen.findByText('Sua conta ainda não faz parte de um domicílio.')).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1, name: 'Contas' })).toBeInTheDocument()
+  })
+
+  describe('statement transactions (T11a)', () => {
+    const bread = transaction({ id: 'tx-daily', type: 'expense', amountCents: -2_500, description: 'Padaria', categoryId: 'cat-1', monthEntryId: null })
+    const light = transaction({ id: 'tx-plan', type: 'expense', amountCents: -10_000, description: 'Luz', monthEntryId: 'entry-1' })
+    const moveOut = transaction({ id: 'tx-transfer', type: 'transfer', amountCents: -6_000, description: null, monthEntryId: null })
+
+    function renderStatement() {
+      setData([checking], [{ accountId: 'checking-1', amountCents: -2_500 }], [bread, light, moveOut])
+      return render(
+        <MemoryRouter>
+          <Accounts />
+        </MemoryRouter>,
+      )
+    }
+
+    it('daily expenses and plan transactions open; transfers do not', async () => {
+      renderStatement()
+      expect(await screen.findByRole('button', { name: 'Editar Padaria, −R$ 25,00' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Ver Luz, −R$ 100,00' })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /Transferência enviada/ })).not.toBeInTheDocument()
+    })
+
+    it('edits a daily expense from the statement and reloads the balance', async () => {
+      renderStatement()
+      fireEvent.click(await screen.findByRole('button', { name: 'Editar Padaria, −R$ 25,00' }))
+      const sheet = within(screen.getByRole('dialog', { name: 'Editar gasto' }))
+      fireEvent.click(await sheet.findByRole('button', { name: 'Farmácia' }))
+      fireEvent.change(sheet.getByLabelText('Valor'), { target: { value: '3000' } })
+      fireEvent.change(sheet.getByLabelText('Descrição'), { target: { value: 'Remédio' } })
+
+      txApi.listMovements.mockResolvedValue([{ accountId: 'checking-1', amountCents: -3_000 }])
+      fireEvent.click(sheet.getByRole('button', { name: 'Salvar' }))
+      await waitFor(() =>
+        expect(txApi.updateManualTransaction).toHaveBeenCalledWith('tx-daily', {
+          amountCents: 3_000,
+          categoryId: 'cat-2',
+          description: 'Remédio',
+          date: '2026-12-05',
+        }),
+      )
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+      expect(await screen.findByLabelText('Saldo: R$ 970,00')).toBeInTheDocument()
+    })
+
+    it('deletes a daily expense after confirmation and the balance updates', async () => {
+      renderStatement()
+      expect(await screen.findByLabelText('Saldo: R$ 975,00')).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Editar Padaria, −R$ 25,00' }))
+      const sheet = within(screen.getByRole('dialog', { name: 'Editar gasto' }))
+      fireEvent.click(sheet.getByRole('button', { name: 'Excluir' }))
+
+      txApi.listMovements.mockResolvedValue([])
+      fireEvent.click(within(sheet.getByRole('group', { name: 'Confirmar exclusão' })).getByRole('button', { name: 'Excluir' }))
+      await waitFor(() => expect(txApi.deleteManualTransaction).toHaveBeenCalledWith('tx-daily'))
+      expect(await screen.findByLabelText('Saldo: R$ 1.000,00')).toBeInTheDocument()
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+
+    it('a plan transaction points to its item in the month instead of editing', async () => {
+      renderStatement()
+      fireEvent.click(await screen.findByRole('button', { name: 'Ver Luz, −R$ 100,00' }))
+      const sheet = within(screen.getByRole('dialog', { name: 'Luz' }))
+      expect(sheet.getByText('Gerado pelo item Luz do Mês.')).toBeInTheDocument()
+      expect(sheet.getByRole('link', { name: 'Abrir no Mês' })).toHaveAttribute('href', '/mes/2026-12?aba=saidas')
+      expect(sheet.queryByRole('button', { name: 'Excluir' })).not.toBeInTheDocument()
+    })
+
+    it('keeps the sheet open with an error when deleting fails', async () => {
+      txApi.deleteManualTransaction.mockRejectedValue(new Error('boom'))
+      renderStatement()
+      fireEvent.click(await screen.findByRole('button', { name: 'Editar Padaria, −R$ 25,00' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Excluir' }))
+      fireEvent.click(within(screen.getByRole('group', { name: 'Confirmar exclusão' })).getByRole('button', { name: 'Excluir' }))
+      expect(await within(screen.getByRole('dialog')).findByText('Não foi possível salvar. Tente novamente.')).toBeInTheDocument()
+    })
   })
 })

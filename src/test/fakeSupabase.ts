@@ -6,7 +6,7 @@
 type Row = Record<string, unknown>
 type Filter = (row: Row) => boolean
 type Op = 'select' | 'insert' | 'update' | 'upsert' | 'delete'
-type Result = { data: unknown; error: { message: string } | null }
+type Result = { data: unknown; error: { message: string; code?: string } | null }
 
 export type FakeCall = { table: string; op: Op; payload?: unknown; filters: string[] }
 
@@ -33,7 +33,7 @@ export function createFakeSupabase(defaults: Record<string, Row> = {}) {
   const tables: Record<string, Row[]> = {}
   const calls: FakeCall[] = []
   let sequence = 0
-  let pendingError: { message: string; table?: string; op?: Op } | null = null
+  let pendingError: { message: string; table?: string; op?: Op; code?: string } | null = null
 
   const table = (name: string): Row[] => (tables[name] ??= [])
   const newRow = (name: string, values: Row): Row => ({
@@ -145,7 +145,7 @@ export function createFakeSupabase(defaults: Record<string, Row> = {}) {
       const failure = pendingError
       if (failure && (!failure.table || failure.table === this.name) && (!failure.op || failure.op === this.op)) {
         pendingError = null
-        return { data: null, error: { message: failure.message } }
+        return { data: null, error: { message: failure.message, ...(failure.code && { code: failure.code }) } }
       }
       const rows = this.execute()
       const copies = rows.map((row) => ({ ...row }))
@@ -204,8 +204,8 @@ export function createFakeSupabase(defaults: Record<string, Row> = {}) {
       table(name).push(...stored)
       return stored
     },
-    /** Makes the next query (optionally only on this table/operation) resolve with this error. */
-    failNext(message: string, match: { table?: string; op?: Op } = {}) {
+    /** Makes the next query (optionally only on this table/operation) resolve with this error (and Postgres code). */
+    failNext(message: string, match: { table?: string; op?: Op; code?: string } = {}) {
       pendingError = { message, ...match }
     },
   }

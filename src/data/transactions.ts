@@ -8,7 +8,7 @@
 //   withdrawal  savings −X (withdrawal, reason required) → checking +X (transfer, same reason)
 // Reconciliation (ADR-009): an adjustment for the difference, shown as "não identificado".
 
-import { balance, reconciliationAdjustment } from '../domain/balances.ts'
+import { balance, reconciliationAdjustment, transactionOrigin } from '../domain/balances.ts'
 import { monthOf, type Month } from '../domain/month.ts'
 import { getAccount, type Account } from './accounts.ts'
 import { getClient } from './client.ts'
@@ -140,6 +140,75 @@ export async function deleteTransaction(id: string): Promise<void> {
   if (error) throw new Error(`Failed to delete transaction: ${error.message}`)
 }
 
+export async function getTransaction(id: string): Promise<Transaction> {
+  const { data, error } = await getClient()
+    .from('transactions')
+    .select(TRANSACTION_COLUMNS)
+    .eq('id', id)
+    .single<TransactionRow>()
+  if (error) throw new Error(`Failed to load transaction: ${error.message}`)
+  return toTransaction(data)
+}
+
+/** Loads the transaction and throws unless the statement may change it (transactionOrigin). */
+async function getManualTransaction(id: string): Promise<Transaction> {
+  const transaction = await getTransaction(id)
+  if (transactionOrigin(transaction) !== 'manual') {
+    throw new Error('Only daily expenses and adjustments can be edited here; plan items change from the month')
+  }
+  return transaction
+}
+
+export type TransactionEdit = {
+  /** Positive cents; the transaction keeps its sign. */
+  amountCents?: number
+  /** Expenses only; a daily expense always keeps a category (ADR-020). */
+  categoryId?: string
+  /** Empty = none. */
+  description?: string
+  /** 'YYYY-MM-DD'; the competence month follows the date. */
+  date?: string
+}
+
+/**
+ * Edits a daily expense or an adjustment from the statement (T11a). Plan transactions are
+ * refused: they follow their month item (ADR-017, ADR-018).
+ */
+export async function updateManualTransaction(id: string, edit: TransactionEdit): Promise<Transaction> {
+  const current = await getManualTransaction(id)
+  const patch: Partial<TransactionRow> = {}
+  if (edit.amountCents !== undefined) {
+    assertPositiveCents(edit.amountCents)
+    patch.amount_cents = current.amountCents < 0 ? -edit.amountCents : edit.amountCents
+  }
+  if (edit.categoryId !== undefined) {
+    if (current.type !== 'expense') throw new Error('Only an expense has a category')
+    if (!edit.categoryId) throw new Error('A daily expense needs a category')
+    patch.category_id = edit.categoryId
+  }
+  if (edit.description !== undefined) patch.description = edit.description.trim() || null
+  if (edit.date !== undefined) {
+    assertDate(edit.date)
+    patch.date = edit.date
+    patch.competence_month = monthOf(edit.date)
+  }
+  if (Object.keys(patch).length === 0) return current
+  const { data, error } = await getClient()
+    .from('transactions')
+    .update(patch)
+    .eq('id', id)
+    .select(TRANSACTION_COLUMNS)
+    .single<TransactionRow>()
+  if (error) throw new Error(`Failed to update transaction: ${error.message}`)
+  return toTransaction(data)
+}
+
+/** Deletes a daily expense or an adjustment; plan transactions are undone from the month. */
+export async function deleteManualTransaction(id: string): Promise<void> {
+  await getManualTransaction(id)
+  await deleteTransaction(id)
+}
+
 function requireType(account: Account, type: Account['type'], role: string): void {
   if (account.type !== type) throw new Error(`${role} must be a ${type} account`)
 }
@@ -253,5 +322,69 @@ export async function createPlanIncome({
     type: 'income',
     description,
     month_entry_id: monthEntryId,
+  })
+}
+
+export type PlanExpense = PlanIncome
+
+/**
+ * Expense out of checking from the month plan (ADR-018): a fixed expense or other outflow
+ * marked paid. amountCents is positive; the transaction is stored negative.
+ */
+export async function createPlanExpense({
+  account,
+  amountCents,
+  month,
+  description,
+  monthEntryId = null,
+  date = localDate(),
+}: PlanExpense): Promise<Transaction> {
+  requireType(account, 'checking', 'Account')
+  assertPositiveCents(amountCents)
+  assertMonth(month)
+  assertDate(date)
+  return insertOne({
+    household_id: account.householdId,
+    account_id: account.id,
+    date,
+    competence_month: month,
+    amount_cents: -amountCents,
+    type: 'expense',
+    description,
+    month_entry_id: monthEntryId,
+  })
+}
+
+export type DailyExpense = {
+  account: Account
+  /** Positive cents; stored negative. */
+  amountCents: number
+  categoryId: string
+  description: string
+  /** 'YYYY-MM-DD'; defaults to today. The competence month is the date's month. */
+  date?: string
+}
+
+/** Daily spending ("+ Gasto", T11): a categorized expense out of checking, outside the month plan. */
+export async function createDailyExpense({
+  account,
+  amountCents,
+  categoryId,
+  description,
+  date = localDate(),
+}: DailyExpense): Promise<Transaction> {
+  requireType(account, 'checking', 'Account')
+  assertPositiveCents(amountCents)
+  if (!categoryId) throw new Error('A daily expense needs a category')
+  assertDate(date)
+  return insertOne({
+    household_id: account.householdId,
+    account_id: account.id,
+    date,
+    competence_month: monthOf(date),
+    amount_cents: -amountCents,
+    type: 'expense',
+    category_id: categoryId,
+    description: description.trim() || null,
   })
 }

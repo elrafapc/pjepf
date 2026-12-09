@@ -13,3 +13,13 @@ export function centsFromInput(raw: string): number {
   const digits = raw.replace(/\D/g, '').replace(/^0+/, '').slice(0, MAX_DIGITS)
   return digits ? Number(digits) : 0
 }
+
+/** Largest amount the "+ Gasto" keypad builds: R$ 99.999.999,99. */
+const KEYPAD_MAX_CENTS = 9_999_999_999
+
+/** Cash-register keypad: digits ("0"–"9", "00") shift in from the right; "backspace" drops the last one. */
+export function pressKey(cents: number, key: string): number {
+  if (key === 'backspace') return Math.floor(cents / 10)
+  const next = key === '00' ? cents * 100 : cents * 10 + Number(key)
+  return next > KEYPAD_MAX_CENTS ? cents : next
+}

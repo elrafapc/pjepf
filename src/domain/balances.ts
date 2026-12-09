@@ -69,3 +69,31 @@ export function checkingIncome(item: PlanItem): number {
   const enters = item.kind === 'personal_income' || (item.kind === 'business_cost' && item.isOwnerSalary)
   return enters ? item.amountCents : 0
 }
+
+/**
+ * Cents that leave the checking account when a month item is marked paid, or 0 when the item
+ * does not touch it: fixed expenses and other outflows do (ADR-018).
+ */
+export function checkingOutflow(item: PlanItem): number {
+  return item.kind === 'fixed' || item.kind === 'other_outflow' ? item.amountCents : 0
+}
+
+/** Signed effect on checking of marking the item done: + income, − outflow, 0 = none. */
+export function checkingMovement(item: PlanItem): number {
+  return checkingIncome(item) - checkingOutflow(item)
+}
+
+export type TransactionOrigin = 'manual' | 'plan' | 'other'
+
+/**
+ * Where a checking transaction came from, which decides whether the statement may edit it:
+ * - plan: created by marking a month item done (it carries the month entry), or the profit
+ *   distribution (the only income without one, ADR-017); edited from the Mês screen only
+ * - manual: a daily expense ("+ Gasto") or a reconciliation adjustment; editable and deletable
+ * - other: transfers, yields and withdrawals, which move two accounts or belong to a savings box
+ */
+export function transactionOrigin(transaction: { type: string; monthEntryId: string | null }): TransactionOrigin {
+  if (transaction.monthEntryId !== null || transaction.type === 'income') return 'plan'
+  if (transaction.type === 'expense' || transaction.type === 'adjustment') return 'manual'
+  return 'other'
+}

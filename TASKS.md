@@ -56,14 +56,21 @@ Legend: [ ] todo · [~] in progress · [x] done · ∥ can run in parallel
   - Depends on: T05, T07a
   - Acceptance: balance = opening + transactions (test); savings box with bank, goal and % reached; movements: deposit (transfer checking → savings), yield, withdrawal only with mandatory reason (highlighted); weekly reconciliation: entering the real checking balance creates an "unidentified" adjustment; marking owner's salary/profit distribution as received (T08) creates income in checking
   - Done: also `src/data/profitDistribution.ts` + `supabase/migrations/0003_profit_distribution.sql` (ADR-017); personal income received also enters checking; undo deletes the transaction
-- [ ] T10 — Month: fixed expenses and other outflows
+- [x] T10 — Month: fixed expenses and other outflows
   - Files: `src/components/ExpenseSection.tsx` + test
   - Depends on: T08, T09
   - Acceptance: month list with planned and paid totals; marking paid creates an expense in checking (undo removes it); one-off in the month; edit this month only or "from this month on"
-- [ ] T11 — Daily spending: quick entry + categories
+  - Done: also `src/domain/outflows.ts` + test (planned/paid totals), `checkingOutflow`/`checkingMovement` in `src/domain/balances.ts`, `createPlanExpense` in `src/data/transactions.ts`, `markDone` creates the expense (ADR-018); Saídas tab wired in `src/pages/Month.tsx`
+- [x] T11 — Daily spending: quick entry + categories
   - Files: `src/components/QuickExpense.tsx`, `src/pages/Categories.tsx`, `src/data/categories.ts` + tests, `supabase/migrations/0004_default_categories.sql`
   - Depends on: T09
   - Acceptance: fixed "+ Gasto" button → amount, category, optional description, date = today → save (≤ 3 taps); comes out of checking; default categories (pt-BR labels): Supermercado, Restaurante/iFood/Padaria, Farmácia, Transporte, Compras online, Assinaturas, Cuidado pessoal, Casa, Lazer, Outros; create/rename/archive; envelope remaining = envelope − month spending
+  - Done: also `src/domain/daily.ts` + test (daily spending, envelope, most-used order), `createDailyExpense` in `src/data/transactions.ts`, `/mais/categorias` route + link in Mais, AppShell takes the "+ Gasto" sheet as a prop (App.tsx wires QuickExpense and remounts the screen after a save), rls-check expects seeded defaults (ADR-020)
+- [x] T11a — Edit and delete transactions; rename and delete items
+  - Files: `src/data/transactions.ts`, `src/data/monthEntries.ts`, `src/components/TransactionList.tsx`, `src/components/TransactionSheet.tsx`, `src/ui/EditAmountSheet.tsx`, `src/pages/Accounts.tsx`, `src/pages/Month.tsx` + tests
+  - Depends on: T11
+  - Acceptance: checking statement (Contas): tapping a manual transaction (daily expense, adjustment) opens a BottomSheet to edit amount, category, description, date; "Excluir" with confirmation; balance updates; transactions created from the month plan (paid/received items) are not edited there: the sheet says "Gerado pelo item <nome> do Mês" with a link to it; EditAmountSheet gets a "Nome" field: renaming updates the recurring item (all months) or the one-off entry; one-off entries: "Excluir" with confirmation, deleting its linked transaction too when paid; recurring items keep "Encerrar a partir deste mês" (no hard delete); tests for edit, delete and rename, including the balance after deleting a paid one-off
+  - Done: also `transactionOrigin` in `src/domain/balances.ts`, `updateManualTransaction`/`deleteManualTransaction` in `src/data/transactions.ts`, `renameItem`/`deleteOneOff` in `src/data/monthEntries.ts`, `src/ui/ConfirmDelete.tsx` + test, `?aba=` opens a Mês tab (ADR-021); no migration
 - [ ] T12 — Credit cards and installments
   - Files: `src/domain/installments.ts` + test, `src/data/cards.ts` + test, `src/pages/Cards.tsx`
   - Depends on: T09, T11

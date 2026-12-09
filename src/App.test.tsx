@@ -15,6 +15,37 @@ vi.mock('./data/auth.ts', () => ({
   signOut: () => signOut(),
 }))
 
+// The home page and Categories are stand-ins here: they only report how often they mounted.
+const mounts = vi.hoisted(() => ({ home: 0 }))
+vi.mock('./pages/Dashboard.tsx', async () => {
+  const { useEffect } = await import('react')
+  return {
+    default: function Home() {
+      useEffect(() => {
+        mounts.home++
+      }, [])
+      return <h1>Início</h1>
+    },
+  }
+})
+vi.mock('./pages/Categories.tsx', () => ({ default: () => <h1>Categorias</h1> }))
+vi.mock('./components/QuickExpense.tsx', () => ({
+  QuickExpense: ({ open, onClose, onSaved }: { open: boolean; onClose: () => void; onSaved: (e: { amountCents: number; categoryName: string }) => void }) =>
+    open ? (
+      <div role="dialog" aria-label="Novo gasto">
+        <button
+          type="button"
+          onClick={() => {
+            onSaved({ amountCents: 4_590, categoryName: 'Farmácia' })
+            onClose()
+          }}
+        >
+          Salvar gasto
+        </button>
+      </div>
+    ) : null,
+}))
+
 const { default: App } = await import('./App.tsx')
 
 const user: AuthUser = { id: 'u1', email: 'a@example.com' }
@@ -29,6 +60,7 @@ function renderAt(path: string) {
 
 beforeEach(() => {
   signOut.mockReset()
+  mounts.home = 0
 })
 
 describe('App', () => {
@@ -94,6 +126,30 @@ describe('App', () => {
     act(() => emit(user))
     fireEvent.click(screen.getByRole('button', { name: 'Sair' }))
     expect(signOut).toHaveBeenCalled()
+    act(() => emit(null))
+    expect(screen.getByRole('button', { name: 'Entrar' })).toBeInTheDocument()
+  })
+
+  it('"+ Gasto" opens the new expense sheet; saving announces it and refreshes the screen', () => {
+    renderAt('/')
+    act(() => emit(user))
+    expect(mounts.home).toBe(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Gasto' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar gasto' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Gasto de R$ 45,90 em Farmácia salvo.')
+    expect(mounts.home).toBe(2)
+  })
+
+  it('opens Categorias under Mais, protected', () => {
+    renderAt('/mais/categorias')
+    act(() => emit(user))
+    expect(screen.getByRole('heading', { level: 1, name: 'Categorias' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Mais' })).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('protects Categorias', () => {
+    renderAt('/mais/categorias')
     act(() => emit(null))
     expect(screen.getByRole('button', { name: 'Entrar' })).toBeInTheDocument()
   })

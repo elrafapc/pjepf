@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { balance, balancesByAccount, checkingIncome, goalProgress, reconciliationAdjustment } from './balances.ts'
+import {
+  balance,
+  balancesByAccount,
+  checkingIncome,
+  checkingMovement,
+  checkingOutflow,
+  goalProgress,
+  reconciliationAdjustment,
+  transactionOrigin,
+} from './balances.ts'
 
 // Fake values only.
 describe('balance', () => {
@@ -84,5 +93,47 @@ describe('checkingIncome', () => {
     expect(checkingIncome({ ...base, kind: 'business_cost' })).toBe(0)
     expect(checkingIncome({ ...base, kind: 'fixed' })).toBe(0)
     expect(checkingIncome({ ...base, kind: 'other_outflow' })).toBe(0)
+  })
+})
+
+describe('checkingOutflow / checkingMovement', () => {
+  const base = { isOwnerSalary: false, amountCents: 100_000 }
+
+  it('counts fixed expenses and other outflows as leaving checking', () => {
+    expect(checkingOutflow({ ...base, kind: 'fixed' })).toBe(100_000)
+    expect(checkingOutflow({ ...base, kind: 'other_outflow' })).toBe(100_000)
+  })
+
+  it('ignores income and business items', () => {
+    expect(checkingOutflow({ ...base, kind: 'personal_income' })).toBe(0)
+    expect(checkingOutflow({ ...base, kind: 'business_revenue' })).toBe(0)
+    expect(checkingOutflow({ ...base, kind: 'business_cost', isOwnerSalary: true })).toBe(0)
+  })
+
+  it('signs the movement: + income, − outflow, 0 otherwise', () => {
+    expect(checkingMovement({ ...base, kind: 'personal_income' })).toBe(100_000)
+    expect(checkingMovement({ ...base, kind: 'business_cost', isOwnerSalary: true })).toBe(100_000)
+    expect(checkingMovement({ ...base, kind: 'fixed' })).toBe(-100_000)
+    expect(checkingMovement({ ...base, kind: 'other_outflow' })).toBe(-100_000)
+    expect(checkingMovement({ ...base, kind: 'business_cost' })).toBe(0)
+  })
+})
+
+describe('transactionOrigin', () => {
+  it('a transaction with a month entry, or an income, comes from the plan', () => {
+    expect(transactionOrigin({ type: 'expense', monthEntryId: 'entry-1' })).toBe('plan')
+    expect(transactionOrigin({ type: 'income', monthEntryId: 'entry-1' })).toBe('plan')
+    expect(transactionOrigin({ type: 'income', monthEntryId: null })).toBe('plan')
+  })
+
+  it('daily expenses and adjustments are manual', () => {
+    expect(transactionOrigin({ type: 'expense', monthEntryId: null })).toBe('manual')
+    expect(transactionOrigin({ type: 'adjustment', monthEntryId: null })).toBe('manual')
+  })
+
+  it('transfers, yields and withdrawals are neither', () => {
+    for (const type of ['transfer', 'yield', 'withdrawal', 'preloaded_statement']) {
+      expect(transactionOrigin({ type, monthEntryId: null })).toBe('other')
+    }
   })
 })

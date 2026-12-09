@@ -1,5 +1,6 @@
 // Contas (SCREENS.md §4): the checking account and the savings boxes. Cards come in T12.
 // Every balance is opening balance + transactions (ADR-007); nothing here edits a balance.
+// Daily expenses and adjustments in the statement open to be edited or deleted (T11a).
 
 import { useEffect, useRef, useState } from 'react'
 import {
@@ -13,14 +14,17 @@ import {
   type MovementValues,
 } from '../components/AccountSheets.tsx'
 import { TransactionList } from '../components/TransactionList.tsx'
+import { TransactionSheet } from '../components/TransactionSheet.tsx'
 import { createAccount, listAccounts, type Account } from '../data/accounts.ts'
 import { getCurrentHousehold, type Household } from '../data/household.ts'
 import {
+  deleteManualTransaction,
   deposit,
   listMovements,
   listTransactions,
   reconcile,
   recordYield,
+  updateManualTransaction,
   withdraw,
   type Transaction,
 } from '../data/transactions.ts'
@@ -61,6 +65,7 @@ type Sheet =
   | { kind: 'reconcile' }
   | { kind: 'detail'; accountId: string }
   | { kind: 'move'; accountId: string; action: MovementAction }
+  | { kind: 'transaction'; transaction: Transaction }
 
 async function loadData(): Promise<Data> {
   const [accounts, movements] = await Promise.all([listAccounts(), listMovements()])
@@ -211,7 +216,12 @@ function AccountsBody({ household, data, sheet, busy, error, open, close, run }:
           {data.statement.length === 0 ? (
             <p className="card__empty">{text.noStatement}</p>
           ) : (
-            <TransactionList transactions={data.statement} accountType="checking" label={text.statement(monthLabel(month))} />
+            <TransactionList
+              transactions={data.statement}
+              accountType="checking"
+              label={text.statement(monthLabel(month))}
+              onSelect={(transaction) => open({ kind: 'transaction', transaction })}
+            />
           )}
         </Card>
       ) : (
@@ -273,6 +283,16 @@ function AccountsBody({ household, data, sheet, busy, error, open, close, run }:
           busy={busy}
           error={error}
           onSave={(real) => void run(() => reconcile(checking.id, real))}
+          onClose={close}
+        />
+      )}
+      {sheet?.kind === 'transaction' && (
+        <TransactionSheet
+          transaction={sheet.transaction}
+          busy={busy}
+          error={error}
+          onSave={(edit) => void run(() => updateManualTransaction(sheet.transaction.id, edit))}
+          onDelete={() => void run(() => deleteManualTransaction(sheet.transaction.id))}
           onClose={close}
         />
       )}

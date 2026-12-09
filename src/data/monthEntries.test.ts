@@ -4,8 +4,18 @@ import { createFakeSupabase, type FakeSupabase } from '../test/fakeSupabase.ts'
 const db = vi.hoisted(() => ({ fake: undefined as unknown as FakeSupabase }))
 vi.mock('./client.ts', () => ({ getClient: () => db.fake.client }))
 
-const { clearOverride, createOneOff, getMonth, markDone, markPending, overrideAmount, updateOneOffAmount } =
-  await import('./monthEntries.ts')
+const {
+  clearOverride,
+  createOneOff,
+  deleteOneOff,
+  getMonth,
+  markDone,
+  markPending,
+  overrideAmount,
+  renameItem,
+  updateOneOffAmount,
+} = await import('./monthEntries.ts')
+const { getBalance } = await import('./transactions.ts')
 const { changeAmountFrom, createRecurringItem, endRecurringItem } = await import('./recurring.ts')
 
 // Fake values only.
@@ -17,6 +27,14 @@ beforeEach(() => {
     month_entries: { recurring_item_id: null, name: null, amount_cents: null, status: 'pending', transaction_id: null },
   })
 })
+
+const CHECKING = { id: 'checking-1', household_id: HOUSEHOLD, type: 'checking', name: 'Conta', archived: false }
+
+function seedChecking() {
+  db.fake.seed('accounts', [{ ...CHECKING, opening_balance_cents: 0, opening_date: '2026-01-01', goal_cents: null, bank: null }])
+}
+
+const transactions = () => db.fake.tables.transactions ?? []
 
 async function createRent() {
   return createRecurringItem(HOUSEHOLD, {
@@ -113,6 +131,7 @@ describe('overrideAmount', () => {
   })
 
   it('keeps the status when overriding a paid month', async () => {
+    seedChecking()
     const rent = await createRent()
     await markDone({ month: '2026-03-01', recurringItemId: rent.id, entryId: null })
     const entry = await overrideAmount(rent.id, '2026-03-01', 120000)
@@ -176,10 +195,11 @@ describe('createOneOff', () => {
 
 describe('markDone / markPending', () => {
   it('marks a recurring item paid in one month only, creating its entry, and undoes it', async () => {
+    seedChecking()
     const rent = await createRent()
     const [march] = await getMonth('2026-03-01')
     const done = await markDone(march!)
-    expect(done).toMatchObject({ recurringItemId: rent.id, month: '2026-03-01', status: 'done', transactionId: null, amountCents: null })
+    expect(done).toMatchObject({ recurringItemId: rent.id, month: '2026-03-01', status: 'done', amountCents: null })
 
     expect((await getMonth('2026-03-01'))[0]).toMatchObject({ status: 'done', entryId: done.id, amountCents: 100000 })
     expect((await getMonth('2026-04-01'))[0]).toMatchObject({ status: 'pending', entryId: null })
@@ -204,6 +224,7 @@ describe('markDone / markPending', () => {
   })
 
   it('marks a one-off paid and undoes it by entry id', async () => {
+    seedChecking()
     const oneOff = await createOneOff(HOUSEHOLD, { month: '2026-03-01', kind: 'other_outflow', name: 'X', amountCents: 1 })
     const ref = { month: '2026-03-01', recurringItemId: null, entryId: oneOff.id }
     expect((await markDone(ref)).status).toBe('done')
@@ -223,6 +244,7 @@ describe('markDone / markPending', () => {
   })
 
   it('throws on a database error', async () => {
+    seedChecking()
     const oneOff = await createOneOff(HOUSEHOLD, { month: '2026-03-01', kind: 'other_outflow', name: 'X', amountCents: 1 })
     db.fake.failNext('boom', { table: 'month_entries', op: 'update' })
     await expect(markDone({ month: '2026-03-01', recurringItemId: null, entryId: oneOff.id })).rejects.toThrow(
@@ -232,12 +254,6 @@ describe('markDone / markPending', () => {
 })
 
 describe('markDone / markPending: income into checking (ADR-017)', () => {
-  const CHECKING = { id: 'checking-1', household_id: HOUSEHOLD, type: 'checking', name: 'Conta', archived: false }
-
-  function seedChecking() {
-    db.fake.seed('accounts', [{ ...CHECKING, opening_balance_cents: 0, opening_date: '2026-01-01', goal_cents: null, bank: null }])
-  }
-
   async function createSalary() {
     return createRecurringItem(HOUSEHOLD, {
       kind: 'business_cost',
@@ -247,8 +263,6 @@ describe('markDone / markPending: income into checking (ADR-017)', () => {
       isOwnerSalary: true,
     })
   }
-
-  const transactions = () => db.fake.tables.transactions ?? []
 
   it("creates income in checking when the owner's salary is received, and removes it on undo", async () => {
     seedChecking()
@@ -319,6 +333,82 @@ describe('markDone / markPending: income into checking (ADR-017)', () => {
   })
 })
 
+describe('markDone / markPending: outflows out of checking (ADR-018)', () => {
+  it('creates an expense in checking when a fixed expense is paid, and removes it on undo', async () => {
+    seedChecking()
+    const rent = await createRent()
+    await changeAmountFrom(rent.id, '2026-03-01', 110000)
+
+    const done = await markDone({ month: '2026-03-01', recurringItemId: rent.id, entryId: null })
+    expect(transactions()).toEqual([
+      expect.objectContaining({
+        household_id: HOUSEHOLD,
+        account_id: CHECKING.id,
+        amount_cents: -110000,
+        type: 'expense',
+        competence_month: '2026-03-01',
+        description: 'Aluguel',
+        month_entry_id: done.id,
+      }),
+    ])
+    expect(done).toMatchObject({ status: 'done', transactionId: transactions()[0]?.id })
+
+    const undone = await markPending({ month: '2026-03-01', recurringItemId: rent.id, entryId: null })
+    expect(undone).toMatchObject({ status: 'pending', transactionId: null })
+    expect(transactions()).toHaveLength(0)
+  })
+
+  it('pays a one-off other outflow with its own amount', async () => {
+    seedChecking()
+    const gift = await createOneOff(HOUSEHOLD, { month: '2026-03-01', kind: 'other_outflow', name: 'Presente', amountCents: 15000 })
+    await markDone({ month: '2026-03-01', recurringItemId: null, entryId: gift.id })
+    expect(transactions()).toEqual([
+      expect.objectContaining({ amount_cents: -15000, type: 'expense', month_entry_id: gift.id }),
+    ])
+  })
+
+  it('pays the overridden amount of the month', async () => {
+    seedChecking()
+    const rent = await createRent()
+    await overrideAmount(rent.id, '2026-03-01', 90000)
+    await markDone({ month: '2026-03-01', recurringItemId: rent.id, entryId: null })
+    expect(transactions()).toEqual([expect.objectContaining({ amount_cents: -90000 })])
+  })
+
+  it('never creates the expense twice, and only touches its own month', async () => {
+    seedChecking()
+    const rent = await createRent()
+    const ref = { month: '2026-03-01', recurringItemId: rent.id, entryId: null }
+    await markDone(ref)
+    await markDone(ref)
+    expect(transactions()).toHaveLength(1)
+    expect((await getMonth('2026-04-01'))[0]).toMatchObject({ status: 'pending', transactionId: null })
+  })
+
+  it('creates no transaction for a zero amount', async () => {
+    seedChecking()
+    const zero = await createOneOff(HOUSEHOLD, { month: '2026-03-01', kind: 'fixed', name: 'Zero', amountCents: 0 })
+    await markDone({ month: '2026-03-01', recurringItemId: null, entryId: zero.id })
+    expect(transactions()).toHaveLength(0)
+  })
+
+  it('refuses without a checking account and leaves the item pending', async () => {
+    const rent = await createRent()
+    await expect(markDone({ month: '2026-03-01', recurringItemId: rent.id, entryId: null })).rejects.toThrow(
+      'no checking account',
+    )
+    expect((await getMonth('2026-03-01'))[0]?.status).toBe('pending')
+  })
+
+  it('deletes the expense again when the entry cannot be marked done', async () => {
+    seedChecking()
+    const gift = await createOneOff(HOUSEHOLD, { month: '2026-03-01', kind: 'other_outflow', name: 'Presente', amountCents: 15000 })
+    db.fake.failNext('boom', { table: 'month_entries', op: 'update' })
+    await expect(markDone({ month: '2026-03-01', recurringItemId: null, entryId: gift.id })).rejects.toThrow('boom')
+    expect(transactions()).toHaveLength(0)
+  })
+})
+
 describe('updateOneOffAmount', () => {
   it('changes the one-off amount in its month', async () => {
     const oneOff = await createOneOff(HOUSEHOLD, { month: '2026-03-01', kind: 'personal_income', name: 'Venda', amountCents: 30000 })
@@ -341,6 +431,7 @@ describe('updateOneOffAmount', () => {
 
 describe('clearOverride', () => {
   it('lets the month follow the amount change again, keeping the status', async () => {
+    seedChecking()
     const rent = await createRent()
     await overrideAmount(rent.id, '2026-03-01', 120000)
     await markDone({ month: '2026-03-01', recurringItemId: rent.id, entryId: null })
@@ -369,5 +460,80 @@ describe('clearOverride', () => {
     await expect(clearOverride('x', '2026-03')).rejects.toThrow('Invalid month')
     db.fake.failNext('boom')
     await expect(clearOverride('x', '2026-03-01')).rejects.toThrow('Failed to clear override: boom')
+  })
+})
+
+describe('renameItem', () => {
+  it('renames a recurring item in every month, past and future', async () => {
+    const rent = await createRent()
+    await overrideAmount(rent.id, '2026-03-01', 90000)
+    await renameItem({ recurringItemId: rent.id, entryId: null }, '  Aluguel novo ')
+    for (const month of ['2026-01-01', '2026-03-01', '2026-12-01']) {
+      expect((await getMonth(month)).map((item) => item.name)).toEqual(['Aluguel novo'])
+    }
+    // The amount history is untouched.
+    expect(await amountIn('2026-03-01')).toEqual([90000])
+    expect(await amountIn('2026-04-01')).toEqual([100000])
+  })
+
+  it('renames a one-off in its month', async () => {
+    const entry = await createOneOff(HOUSEHOLD, { month: '2026-03-01', kind: 'other_outflow', name: 'Conserto', amountCents: 45000 })
+    await renameItem({ recurringItemId: null, entryId: entry.id }, 'Conserto do carro')
+    expect((await getMonth('2026-03-01')).map((item) => item.name)).toEqual(['Conserto do carro'])
+  })
+
+  it('requires a name and a reference', async () => {
+    const rent = await createRent()
+    await expect(renameItem({ recurringItemId: rent.id, entryId: null }, '  ')).rejects.toThrow('Name is required')
+    await expect(renameItem({ recurringItemId: null, entryId: null }, 'X')).rejects.toThrow()
+  })
+})
+
+describe('deleteOneOff', () => {
+  async function createRepair() {
+    return createOneOff(HOUSEHOLD, { month: '2026-03-01', kind: 'other_outflow', name: 'Conserto', amountCents: 45000 })
+  }
+
+  it('deletes a pending one-off', async () => {
+    const entry = await createRepair()
+    await deleteOneOff(entry.id)
+    expect(await getMonth('2026-03-01')).toEqual([])
+  })
+
+  it('deletes a paid one-off and its expense, so the checking balance goes back', async () => {
+    seedChecking()
+    const checking = { id: CHECKING.id, openingBalanceCents: 0 }
+    const entry = await createRepair()
+    await markDone({ month: '2026-03-01', recurringItemId: null, entryId: entry.id })
+    expect(await getBalance(checking)).toBe(-45000)
+
+    await deleteOneOff(entry.id)
+    expect(transactions()).toHaveLength(0)
+    expect(await getBalance(checking)).toBe(0)
+    expect(await getMonth('2026-03-01')).toEqual([])
+  })
+
+  it('deletes a received one-off personal income and its income', async () => {
+    seedChecking()
+    const entry = await createOneOff(HOUSEHOLD, { month: '2026-03-01', kind: 'personal_income', name: 'Reembolso', amountCents: 20000 })
+    await markDone({ month: '2026-03-01', recurringItemId: null, entryId: entry.id })
+    await deleteOneOff(entry.id)
+    expect(await getBalance({ id: CHECKING.id, openingBalanceCents: 0 })).toBe(0)
+  })
+
+  it("never deletes a recurring item's entry", async () => {
+    const rent = await createRent()
+    const entry = await overrideAmount(rent.id, '2026-03-01', 90000)
+    await expect(deleteOneOff(entry.id)).rejects.toThrow('ended from a month on')
+    expect(await amountIn('2026-03-01')).toEqual([90000])
+  })
+
+  it('keeps the entry when its expense cannot be deleted', async () => {
+    seedChecking()
+    const entry = await createRepair()
+    await markDone({ month: '2026-03-01', recurringItemId: null, entryId: entry.id })
+    db.fake.failNext('boom', { table: 'transactions', op: 'delete' })
+    await expect(deleteOneOff(entry.id)).rejects.toThrow('boom')
+    expect(await getMonth('2026-03-01')).toHaveLength(1)
   })
 })

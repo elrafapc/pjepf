@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import ExpenseSection from '../components/ExpenseSection.tsx'
 import IncomeSection from '../components/IncomeSection.tsx'
 import { getCurrentHousehold, type Household } from '../data/household.ts'
 import { getMonth } from '../data/monthEntries.ts'
@@ -34,6 +35,11 @@ function monthPath(month: MonthValue): string {
   return `/mes/${month.slice(0, 7)}`
 }
 
+/** "?aba=saidas" opens that tab (links from the account statement, T11a). */
+function tabFromParam(param: string | null): Tab {
+  return TABS.find((tab) => tab.value === param)?.value ?? 'entradas'
+}
+
 function monthFromParam(param: string | undefined): MonthValue {
   const month = `${param ?? ''}-01`
   return isMonth(month) ? month : currentMonth()
@@ -44,7 +50,8 @@ type Loaded = { month: MonthValue; items: MonthItem[] | null; profit: ProfitDist
 export default function Month() {
   const month = monthFromParam(useParams().month)
   const navigate = useNavigate()
-  const [tab, setTab] = useState<Tab>('entradas')
+  const [searchParams] = useSearchParams()
+  const [tab, setTab] = useState<Tab>(() => tabFromParam(searchParams.get('aba')))
   // undefined = loading; null = the user belongs to no household
   const [household, setHousehold] = useState<Household | null | undefined>(undefined)
   const [householdFailed, setHouseholdFailed] = useState(false)
@@ -84,9 +91,9 @@ export default function Month() {
   }
   const ready = loaded?.month === month ? loaded : null
 
-  let income
+  let content
   if (householdFailed || ready?.items === null) {
-    income = (
+    content = (
       <div role="alert" className="month-screen">
         <p className="t-body">{text.loadError}</p>
         <Button variant="secondary" onClick={retry}>
@@ -95,11 +102,11 @@ export default function Month() {
       </div>
     )
   } else if (household === null) {
-    income = <p className="t-body">{text.noHousehold}</p>
+    content = <p className="t-body">{text.noHousehold}</p>
   } else if (household === undefined || !ready?.items) {
-    income = <p className="t-body tone-neutral">{text.loading}</p>
-  } else {
-    income = (
+    content = <p className="t-body tone-neutral">{text.loading}</p>
+  } else if (tab === 'entradas') {
+    content = (
       <IncomeSection
         month={month}
         householdId={household.id}
@@ -108,6 +115,8 @@ export default function Month() {
         onChanged={reload}
       />
     )
+  } else if (tab === 'saidas') {
+    content = <ExpenseSection month={month} householdId={household.id} items={ready.items} onChanged={reload} />
   }
 
   return (
@@ -115,7 +124,7 @@ export default function Month() {
       <h1 className="visually-hidden">{text.title(monthLabel(month))}</h1>
       <MonthPicker month={month} onChange={(value) => navigate(monthPath(value))} />
       <Tabs label={text.tabs} tabs={TABS} value={tab} onChange={setTab}>
-        {tab === 'entradas' ? income : <p className="t-body tone-neutral">{text.soon}</p>}
+        {tab === 'entradas' || tab === 'saidas' ? content : <p className="t-body tone-neutral">{text.soon}</p>}
       </Tabs>
     </div>
   )

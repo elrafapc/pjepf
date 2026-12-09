@@ -6,9 +6,11 @@ import { buildMonth, type MonthItem } from '../domain/recurrence.ts'
 const entries = vi.hoisted(() => ({
   clearOverride: vi.fn(),
   createOneOff: vi.fn(),
+  deleteOneOff: vi.fn(),
   markDone: vi.fn(),
   markPending: vi.fn(),
   overrideAmount: vi.fn(),
+  renameItem: vi.fn(),
   updateOneOffAmount: vi.fn(),
 }))
 const recurring = vi.hoisted(() => ({
@@ -207,9 +209,29 @@ describe('IncomeSection', () => {
     entries.overrideAmount.mockRejectedValue(new Error('boom'))
     renderSection([revenue])
     fireEvent.click(screen.getByRole('button', { name: 'Editar valor de Cliente A' }))
+    fireEvent.change(screen.getByLabelText('Valor'), { target: { value: '1' } })
     fireEvent.click(screen.getByRole('button', { name: 'Salvar' }))
     expect(await within(screen.getByRole('dialog')).findByRole('alert')).toHaveTextContent('Não foi possível salvar')
     expect(onChanged).not.toHaveBeenCalled()
+  })
+
+  it('renames a one-off personal income', async () => {
+    renderSection([refund])
+    fireEvent.click(screen.getByRole('button', { name: 'Editar valor de Reembolso' }))
+    fireEvent.change(screen.getByLabelText('Nome'), { target: { value: 'Reembolso do plano' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }))
+    await waitFor(() => expect(entries.renameItem).toHaveBeenCalledWith(refund, 'Reembolso do plano'))
+    expect(entries.updateOneOffAmount).not.toHaveBeenCalled()
+  })
+
+  it('deletes a received one-off, saying the income leaves checking too', async () => {
+    renderSection([{ ...refund, status: 'done', transactionId: 'tx-9' }])
+    fireEvent.click(screen.getByRole('button', { name: 'Editar valor de Reembolso' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Excluir' }))
+    const confirm = within(screen.getByRole('group', { name: 'Confirmar exclusão' }))
+    expect(confirm.getByText('O item avulso sai deste mês. O recebimento também sai da conta corrente.')).toBeInTheDocument()
+    fireEvent.click(confirm.getByRole('button', { name: 'Excluir' }))
+    await waitFor(() => expect(entries.deleteOneOff).toHaveBeenCalledWith('entry-9'))
   })
 
   it('shows an error when marking fails', async () => {

@@ -59,6 +59,7 @@ async function createHousehold(name: string, member: TempUser, created: string[]
 // Postgres error codes as PostgREST reports them.
 const RLS_DENIED = '42501' // row-level security violation / permission denied
 const FK_VIOLATION = '23503'
+const UNIQUE_VIOLATION = '23505'
 
 type FinanceTable = {
   table: string
@@ -166,6 +167,12 @@ async function checkFinanceTables(
     },
   ]
 
+  // A new household starts with the default categories (migration 0004 trigger).
+  {
+    const defaults = await admin.from('categories').select('name').eq('household_id', hid)
+    check('categories: a new household gets the 10 default categories', defaults.data?.length === 10, defaults)
+  }
+
   // Insider creates one row per table (positive control).
   const rowIds = new Map<string, string>()
   for (const t of tables) {
@@ -173,6 +180,14 @@ async function checkFinanceTables(
     check(`${t.table}: insider inserts`, !ins.error, ins)
     if (ins.error) throw new Error(`Cannot continue without a ${t.table} row`)
     rowIds.set(t.table, ins.data.id as string)
+  }
+
+  // Every row the household has now (the insider's plus seeded defaults): anything else
+  // appearing later was added by someone else.
+  const before = new Map<string, Set<string>>()
+  for (const t of tables) {
+    const rows = await admin.from(t.table).select('id').eq('household_id', hid)
+    before.set(t.table, new Set((rows.data ?? []).map((row) => row.id as string)))
   }
 
   for (const t of tables) {
@@ -198,24 +213,96 @@ async function checkFinanceTables(
     check(`${t.table}: anonymous cannot insert`, aIns.error?.code === RLS_DENIED, aIns)
   }
 
-  // A member of another household cannot link its rows to this household's rows.
+  // A member of another household cannot link its rows to this household's rows. Each attempt
+  // references exactly one of the insider's rows (everything else is the neighbor's own or null)
+  // and uses a month no insider row uses, so no unique constraint can fire first: the only thing
+  // that may stop it is the composite foreign key (or RLS). A unique violation means the check
+  // never reached the foreign key, so it fails.
   {
-    const tx = await asNeighbor.from('transactions').insert({
+    const NEIGHBOR_MONTH = '2030-01-01'
+    const own = await asNeighbor
+      .from('accounts')
+      .insert({ household_id: neighborHid, type: 'checking', name: 'RLS check neighbor' })
+      .select('id')
+      .single()
+    check('neighbor creates its own account (fixture)', !own.error, own)
+    if (own.error) throw new Error('Cannot continue without the neighbor account')
+    const neighborAccount = own.data.id as string
+
+    const expense = {
       household_id: neighborHid,
-      account_id: id.account,
-      date: '2026-01-10',
-      competence_month: month(1),
+      account_id: neighborAccount,
+      date: '2030-01-10',
+      competence_month: NEIGHBOR_MONTH,
       amount_cents: -5000,
       type: 'expense',
-    })
-    check("neighbor cannot use another household's account", tx.error?.code === FK_VIOLATION, tx)
-    const entry = await asNeighbor.from('month_entries').insert({
-      household_id: neighborHid,
-      month: month(1),
-      recurring_item_id: id.item,
-      kind: 'fixed',
-    })
-    check("neighbor cannot use another household's recurring item", entry.error?.code === FK_VIOLATION, entry)
+    }
+    const attempts: { label: string; table: string; row: Record<string, unknown> }[] = [
+      {
+        label: 'category from a recurring item',
+        table: 'recurring_items',
+        row: {
+          household_id: neighborHid,
+          kind: 'fixed',
+          name: 'RLS check neighbor',
+          default_amount_cents: 1000,
+          start_month: NEIGHBOR_MONTH,
+          category_id: id.category,
+        },
+      },
+      {
+        label: 'recurring item from an amount change',
+        table: 'recurring_amounts',
+        row: { household_id: neighborHid, recurring_item_id: id.item, from_month: NEIGHBOR_MONTH, amount_cents: 1000 },
+      },
+      {
+        label: 'recurring item from a month entry',
+        table: 'month_entries',
+        row: { household_id: neighborHid, month: NEIGHBOR_MONTH, recurring_item_id: id.item, kind: 'fixed' },
+      },
+      {
+        label: 'transaction from a month entry',
+        table: 'month_entries',
+        row: {
+          household_id: neighborHid,
+          month: NEIGHBOR_MONTH,
+          kind: 'other_outflow',
+          name: 'RLS check neighbor',
+          amount_cents: 1000,
+          transaction_id: id.transaction,
+        },
+      },
+      {
+        label: 'debt from a debt balance',
+        table: 'debt_balances',
+        row: { household_id: neighborHid, debt_id: id.debt, month: NEIGHBOR_MONTH, balance_cents: 1000 },
+      },
+      { label: 'account from a transaction', table: 'transactions', row: { ...expense, account_id: id.account } },
+      { label: 'category from a transaction', table: 'transactions', row: { ...expense, category_id: id.category } },
+      { label: 'debt from a transaction', table: 'transactions', row: { ...expense, debt_id: id.debt } },
+      { label: 'month entry from a transaction', table: 'transactions', row: { ...expense, month_entry_id: id.entry } },
+      {
+        label: 'transaction from month settings (profit distribution)',
+        table: 'month_settings',
+        row: { household_id: neighborHid, month: NEIGHBOR_MONTH, profit_transaction_id: id.transaction },
+      },
+    ]
+
+    for (const attempt of attempts) {
+      const ins = await asNeighbor.from(attempt.table).insert(attempt.row)
+      const code = ins.error?.code
+      check(
+        `neighbor cannot use another household's ${attempt.label}` +
+          (code === UNIQUE_VIOLATION ? ' (unique violation: the foreign key was never checked)' : ''),
+        code === FK_VIOLATION || code === RLS_DENIED,
+        ins,
+      )
+    }
+
+    for (const table of new Set(attempts.map((attempt) => attempt.table))) {
+      const rows = await admin.from(table).select('id').eq('household_id', neighborHid)
+      check(`${table}: no cross-household rows were saved for the neighbor`, rows.data?.length === 0, rows)
+    }
   }
 
   // Nothing changed behind the insider's back, and the insider can delete.
@@ -223,8 +310,9 @@ async function checkFinanceTables(
     const rowId = rowIds.get(t.table)!
     const still = await admin.from(t.table).select('id').eq('id', rowId)
     check(`${t.table}: row survived outsider attempts`, still.data?.length === 1, still)
-    const extra = await admin.from(t.table).select('id').eq('household_id', hid).neq('id', rowId)
-    check(`${t.table}: no rows were added by others`, extra.data?.length === 0, extra)
+    const now = await admin.from(t.table).select('id').eq('household_id', hid)
+    const added = (now.data ?? []).filter((row) => !before.get(t.table)?.has(row.id as string))
+    check(`${t.table}: no rows were added by others`, !now.error && added.length === 0, added)
     const del = await asInsider.from(t.table).delete().eq('id', rowId).select('id')
     check(`${t.table}: insider deletes`, !del.error && del.data?.length === 1, del)
   }

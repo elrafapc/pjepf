@@ -5,7 +5,7 @@ const db = vi.hoisted(() => ({ fake: undefined as unknown as FakeSupabase }))
 vi.mock('./client.ts', () => ({ getClient: () => db.fake.client }))
 
 const { createAccount } = await import('./accounts.ts')
-const { createPlanIncome, deleteTransaction, deposit, getBalance, listMovements, listTransactions, localDate, recordYield, reconcile, withdraw } =
+const { createDailyExpense, createPlanExpense, createPlanIncome, deleteManualTransaction, deleteTransaction, updateManualTransaction, deposit, getBalance, listMovements, listTransactions, localDate, recordYield, reconcile, withdraw } =
   await import('./transactions.ts')
 const { balancesByAccount } = await import('../domain/balances.ts')
 
@@ -111,6 +111,72 @@ describe('reconcile', () => {
   })
 })
 
+describe('createDailyExpense', () => {
+  it('takes a categorized expense out of checking, competence = month of the date', async () => {
+    const { checking } = await setup()
+    const expense = await createDailyExpense({
+      account: checking,
+      amountCents: 4_590,
+      categoryId: 'cat-1',
+      description: ' Pão ',
+      date: '2026-11-30',
+    })
+    expect(expense).toMatchObject({
+      type: 'expense',
+      amountCents: -4_590,
+      categoryId: 'cat-1',
+      description: 'Pão',
+      date: '2026-11-30',
+      competenceMonth: '2026-11-01',
+      monthEntryId: null,
+    })
+    expect(await getBalance(checking)).toBe(95_410)
+  })
+
+  it('defaults to today and keeps an empty description as null', async () => {
+    const { checking } = await setup()
+    const expense = await createDailyExpense({ account: checking, amountCents: 1, categoryId: 'cat-1', description: '  ' })
+    expect(expense).toMatchObject({ date: localDate(), description: null })
+  })
+
+  it('needs checking, a positive amount and a category', async () => {
+    const { checking, box } = await setup()
+    const base = { account: checking, amountCents: 1, categoryId: 'cat-1', description: '' }
+    await expect(createDailyExpense({ ...base, account: box })).rejects.toThrow('Account must be a checking account')
+    await expect(createDailyExpense({ ...base, amountCents: 0 })).rejects.toThrow('Invalid amount')
+    await expect(createDailyExpense({ ...base, categoryId: '' })).rejects.toThrow('needs a category')
+  })
+})
+
+describe('createPlanExpense', () => {
+  it('takes the amount out of checking as an expense, with competence and entry link', async () => {
+    const { checking } = await setup()
+    const expense = await createPlanExpense({
+      account: checking,
+      amountCents: 25_000,
+      month: '2026-11-01',
+      description: 'Escola',
+      monthEntryId: 'entry-2',
+      date: DATE,
+    })
+    expect(expense).toMatchObject({ type: 'expense', amountCents: -25_000, competenceMonth: '2026-11-01', monthEntryId: 'entry-2', date: DATE })
+    expect(await getBalance(checking)).toBe(75_000)
+  })
+
+  it('only comes out of a checking account, with a positive amount and valid month', async () => {
+    const { checking, box } = await setup()
+    await expect(createPlanExpense({ account: box, amountCents: 1, month: '2026-11-01', description: 'x' })).rejects.toThrow(
+      'Account must be a checking account',
+    )
+    await expect(createPlanExpense({ account: checking, amountCents: 0, month: '2026-11-01', description: 'x' })).rejects.toThrow(
+      'Invalid amount',
+    )
+    await expect(createPlanExpense({ account: checking, amountCents: 1, month: '2026-11', description: 'x' })).rejects.toThrow(
+      'Invalid month',
+    )
+  })
+})
+
 describe('createPlanIncome / listTransactions / deleteTransaction', () => {
   it('creates income in checking with the competence month and entry link', async () => {
     const { checking } = await setup()
@@ -152,5 +218,74 @@ describe('createPlanIncome / listTransactions / deleteTransaction', () => {
     await expect(listTransactions()).rejects.toThrow('Failed to load transactions: boom')
     db.fake.failNext('boom')
     await expect(deleteTransaction('x')).rejects.toThrow('Failed to delete transaction: boom')
+  })
+})
+
+describe('updateManualTransaction / deleteManualTransaction (T11a)', () => {
+  async function daily() {
+    const { checking } = await setup()
+    const expense = await createDailyExpense({ account: checking, amountCents: 2_500, categoryId: 'cat-1', description: 'Pão', date: DATE })
+    return { checking, expense }
+  }
+
+  it('edits amount, category, description and date of a daily expense, keeping it an expense', async () => {
+    const { checking, expense } = await daily()
+    const edited = await updateManualTransaction(expense.id, {
+      amountCents: 4_000,
+      categoryId: 'cat-2',
+      description: '  Mercado ',
+      date: '2026-11-30',
+    })
+    expect(edited).toMatchObject({
+      amountCents: -4_000,
+      categoryId: 'cat-2',
+      description: 'Mercado',
+      date: '2026-11-30',
+      competenceMonth: '2026-11-01',
+      type: 'expense',
+    })
+    expect(await getBalance(checking)).toBe(96_000)
+  })
+
+  it('keeps the sign of an adjustment and refuses a category on it', async () => {
+    const { checking } = await setup()
+    const adjustment = await reconcile(checking.id, 110_000, DATE)
+    expect(adjustment?.amountCents).toBe(10_000)
+    expect((await updateManualTransaction(adjustment!.id, { amountCents: 7_000 })).amountCents).toBe(7_000)
+    const negative = await reconcile(checking.id, 100_000, DATE)
+    expect((await updateManualTransaction(negative!.id, { amountCents: 500 })).amountCents).toBe(-500)
+    await expect(updateManualTransaction(negative!.id, { categoryId: 'cat-1' })).rejects.toThrow('Only an expense')
+  })
+
+  it('validates the edit', async () => {
+    const { expense } = await daily()
+    await expect(updateManualTransaction(expense.id, { amountCents: 0 })).rejects.toThrow('Invalid amount')
+    await expect(updateManualTransaction(expense.id, { categoryId: '' })).rejects.toThrow('needs a category')
+    await expect(updateManualTransaction(expense.id, { date: '2026-13-01' })).rejects.toThrow()
+  })
+
+  it('an empty description clears it; an empty edit changes nothing', async () => {
+    const { expense } = await daily()
+    expect((await updateManualTransaction(expense.id, { description: ' ' })).description).toBeNull()
+    expect((await updateManualTransaction(expense.id, {})).amountCents).toBe(-2_500)
+  })
+
+  it('deletes a daily expense and the balance goes back', async () => {
+    const { checking, expense } = await daily()
+    expect(await getBalance(checking)).toBe(97_500)
+    await deleteManualTransaction(expense.id)
+    expect(await getBalance(checking)).toBe(100_000)
+  })
+
+  it('refuses plan transactions and transfers', async () => {
+    const { checking, box } = await setup()
+    const paid = await createPlanExpense({ account: checking, amountCents: 1_000, month: '2026-12-01', description: 'Luz', monthEntryId: 'entry-1' })
+    const profit = await createPlanIncome({ account: checking, amountCents: 1_000, month: '2026-12-01', description: 'Distribuição de lucro' })
+    const [transferOut] = await deposit(checking, box, { amountCents: 1_000, date: DATE })
+    for (const transaction of [paid, profit, transferOut!]) {
+      await expect(updateManualTransaction(transaction.id, { amountCents: 5 })).rejects.toThrow('Only daily expenses and adjustments')
+      await expect(deleteManualTransaction(transaction.id)).rejects.toThrow('Only daily expenses and adjustments')
+    }
+    expect(db.fake.tables.transactions).toHaveLength(4)
   })
 })

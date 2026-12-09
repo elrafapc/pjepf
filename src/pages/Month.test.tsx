@@ -19,6 +19,14 @@ vi.mock('../components/IncomeSection.tsx', () => ({
   ),
 }))
 
+vi.mock('../components/ExpenseSection.tsx', () => ({
+  default: ({ items, month }: { items: MonthItem[]; month: string }) => (
+    <p>
+      expenses {month}: {items.map((item) => item.name).join(',')}
+    </p>
+  ),
+}))
+
 const { default: Month } = await import('./Month.tsx')
 
 // Fake values only.
@@ -46,6 +54,12 @@ describe('Month', () => {
     const month = currentMonth()
     expect(screen.getByRole('heading', { name: `Mês de ${monthLabel(month)}` })).toBeInTheDocument()
     expect(await screen.findByText(`income ${month}: item-${month}`)).toBeInTheDocument()
+  })
+
+  it('opens the tab named in "?aba=" (links from the account statement)', async () => {
+    renderAt('/mes/2026-03?aba=saidas')
+    expect(await screen.findByText('expenses 2026-03-01: item-2026-03-01')).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Saídas' })).toHaveAttribute('aria-selected', 'true')
   })
 
   it('passes the received profit distribution of the month', async () => {
@@ -109,12 +123,27 @@ describe('Month', () => {
     expect(await screen.findByText('income 2026-08-01: item-2026-08-01')).toBeInTheDocument()
   })
 
-  it('has four tabs; only Entradas has content for now', async () => {
+  it('shows the month outflows on the Saídas tab, and keeps the tab across months', async () => {
+    renderAt('/mes/2026-03')
+    fireEvent.click(screen.getByRole('tab', { name: 'Saídas' }))
+    expect(await screen.findByText('expenses 2026-03-01: item-2026-03-01')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Próximo mês' }))
+    expect(await screen.findByText('expenses 2026-04-01: item-2026-04-01')).toBeInTheDocument()
+  })
+
+  it('shows load errors on the Saídas tab too', async () => {
+    getMonth.mockRejectedValueOnce(new Error('boom'))
+    renderAt('/mes/2026-03')
+    fireEvent.click(screen.getByRole('tab', { name: 'Saídas' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível carregar o mês.')
+  })
+
+  it('has four tabs; Cartões and Plano have no content yet', async () => {
     renderAt('/mes/2026-03')
     const tabs = screen.getAllByRole('tab').map((tab) => tab.textContent)
     expect(tabs).toEqual(['Entradas', 'Saídas', 'Cartões', 'Plano'])
     expect(await screen.findByText('income 2026-03-01: item-2026-03-01')).toBeInTheDocument()
-    for (const name of ['Saídas', 'Cartões', 'Plano']) {
+    for (const name of ['Cartões', 'Plano']) {
       fireEvent.click(screen.getByRole('tab', { name }))
       expect(screen.getByRole('tabpanel', { name })).toHaveTextContent('Em breve.')
     }

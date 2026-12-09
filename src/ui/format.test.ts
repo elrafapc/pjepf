@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { centsFromInput, formatAmount } from './format.ts'
+import { centsFromInput, formatAmount, pressKey } from './format.ts'
 
 describe('formatAmount', () => {
   it('formats positives as BRL', () => {
@@ -23,5 +23,20 @@ describe('centsFromInput', () => {
 
   it('ignores digits past the 13-digit cap', () => {
     expect(centsFromInput('12345678901234')).toBe(1234567890123)
+  })
+})
+
+describe('pressKey', () => {
+  it('shifts digits in from the right, adds 00 and erases', () => {
+    expect(pressKey(0, '1')).toBe(1)
+    expect(pressKey(123, '4')).toBe(1234)
+    expect(pressKey(12, '00')).toBe(1200)
+    expect(pressKey(1234, 'backspace')).toBe(123)
+    expect(pressKey(0, 'backspace')).toBe(0)
+  })
+
+  it('stops at the largest amount', () => {
+    expect(pressKey(9_999_999_999, '1')).toBe(9_999_999_999)
+    expect(pressKey(999_999_999, '00')).toBe(999_999_999)
   })
 })

@@ -1,5 +1,6 @@
 import type { AccountType } from '../data/types.ts'
 import type { Transaction } from '../data/transactions.ts'
+import { transactionOrigin } from '../domain/balances.ts'
 import { Badge } from '../ui/Badge.tsx'
 import { formatAmount } from '../ui/format.ts'
 
@@ -13,6 +14,8 @@ const text = {
   withdrawal: 'Resgate',
   unidentified: 'Não identificado',
   statement: 'Fatura',
+  edit: (title: string) => `Editar ${title}`,
+  view: (title: string) => `Ver ${title}`,
 }
 
 /** "2026-12-08" → "08/12". */
@@ -46,21 +49,27 @@ type TransactionListProps = {
   accountType: AccountType
   /** Accessible name of the list, e.g. "Extrato de dez/2026". */
   label: string
+  /**
+   * When given, daily expenses, adjustments and plan transactions open on tap (T11a);
+   * transfers, yields and withdrawals stay plain rows.
+   */
+  onSelect?: (transaction: Transaction) => void
 }
 
 /**
  * An account statement, newest first. A savings withdrawal is highlighted in clay with a
  * "Resgate" badge and its reason; an adjustment carries the "Não identificado" badge (ADR-009).
  */
-export function TransactionList({ transactions, accountType, label }: TransactionListProps) {
+export function TransactionList({ transactions, accountType, label, onSelect }: TransactionListProps) {
   return (
     <ul className="tx-list" aria-label={label}>
       {transactions.map((transaction) => {
         const title = labelFor(transaction, accountType)
         const note = transaction.description && transaction.description !== title ? transaction.description : null
         const withdrawal = transaction.type === 'withdrawal'
-        return (
-          <li key={transaction.id} className={withdrawal ? 'tx-row tx-row--alert' : 'tx-row'}>
+        const origin = transactionOrigin(transaction)
+        const content = (
+          <>
             <div className="tx-row__body">
               <span className="tx-row__name">{title}</span>
               <span className="tx-row__meta">
@@ -71,6 +80,26 @@ export function TransactionList({ transactions, accountType, label }: Transactio
               </span>
             </div>
             <span className="tx-row__amount num">{formatAmount(transaction.amountCents)}</span>
+          </>
+        )
+        const rowClass = withdrawal ? 'tx-row tx-row--alert' : 'tx-row'
+        if (!onSelect || origin === 'other') {
+          return (
+            <li key={transaction.id} className={rowClass}>
+              {content}
+            </li>
+          )
+        }
+        return (
+          <li key={transaction.id} className={`${rowClass} tx-row--action`}>
+            <button
+              type="button"
+              className="tx-row__open"
+              aria-label={`${origin === 'manual' ? text.edit(title) : text.view(title)}, ${formatAmount(transaction.amountCents)}`}
+              onClick={() => onSelect(transaction)}
+            >
+              {content}
+            </button>
           </li>
         )
       })}

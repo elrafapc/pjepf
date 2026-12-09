@@ -538,6 +538,14 @@ a {
   color: var(--clay);
 }
 
+.btn--secondary.btn--danger {
+  border-color: var(--clay);
+}
+
+a.btn {
+  text-decoration: none;
+}
+
 /* ---------- Card heading with help ---------- */
 .card__heading {
   display: flex;
@@ -802,8 +810,144 @@ a {
   font-variant-numeric: tabular-nums;
 }
 
+.tx-row--action {
+  padding: 0;
+}
+
+.tx-row__open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  min-height: 56px;
+  padding: var(--space-1) 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* ---------- ConfirmDelete ---------- */
+.confirm-delete {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.confirm-delete__message {
+  color: var(--clay);
+}
+
+.confirm-delete__actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+
 .tx-row--alert .tx-row__name,
 .tx-row--alert .tx-row__amount,
 .tx-row--alert .tx-row__note {
   color: var(--clay);
+}
+
+/* ---------- Navigation rows (Mais, Categorias) ---------- */
+.category-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 56px;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  font: var(--text-body);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.item-list > li:last-child > .category-row,
+.item-list > .category-row:last-child {
+  border-bottom: 0;
+}
+
+.category-row svg {
+  flex: none;
+  color: var(--ink-muted);
+}
+
+.category-row__name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.category-row--archived {
+  cursor: default;
+  color: var(--ink-muted);
+}
+
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 44px;
+  font: var(--text-label);
+  text-decoration: none;
+}
+
+/* ---------- "+ Gasto" (QuickExpense) ---------- */
+.quick-expense {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.quick-expense__amount-block {
+  text-align: center;
+}
+
+/* 40px headline from SCREENS.md §3: larger than any type token. */
+.quick-expense__amount {
+  display: block;
+  font-size: 40px;
+  line-height: 44px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.quick-expense__where {
+  margin-top: var(--space-1);
+  color: var(--ink-muted);
+  font: var(--text-caption);
+}
+
+.quick-expense__notice {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.keypad {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-2);
+}
+
+.keypad__key {
+  min-height: 52px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font: var(--text-title);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.keypad__key:active {
+  background: var(--pine-soft);
 }
