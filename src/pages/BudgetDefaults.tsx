@@ -34,6 +34,7 @@ import { Button } from '../ui/Button.tsx'
 import { Card } from '../ui/Card.tsx'
 import { Field } from '../ui/Field.tsx'
 import { centsFromInput, formatAmount } from '../ui/format.ts'
+import { useMoneyText } from '../ui/useMoneyText.ts'
 import { ChevronLeftIcon, PlusIcon } from '../ui/icons.tsx'
 import { MonthPicker } from '../ui/MonthPicker.tsx'
 
@@ -73,6 +74,7 @@ const text = {
 type Loaded = { household: Household | null; groups: BudgetGroup[] }
 
 export default function BudgetDefaults() {
+  const money = useMoneyText()
   // undefined = loading; null = failed
   const [loaded, setLoaded] = useState<Loaded | null | undefined>(undefined)
   const [attempt, setAttempt] = useState(0)
@@ -130,7 +132,7 @@ export default function BudgetDefaults() {
         <MonthPicker month={month} onChange={setMonth} />
         <Card>
           <p className="t-body tone-neutral">{text.intro}</p>
-          <p className="t-label num">{text.base(monthLabel(month), formatAmount(baseCents))}</p>
+          <p className="t-label num">{text.base(monthLabel(month), money(baseCents))}</p>
           <DefaultsForm
             // A fresh form after groups change (added, renamed, archived).
             key={loaded.groups.map((group) => `${group.id}:${group.name}:${group.archived}`).join('|')}
@@ -164,6 +166,7 @@ type DefaultsFormProps = {
 }
 
 function DefaultsForm({ householdId, groups, baseCents, onGroupsChanged }: DefaultsFormProps) {
+  const money = useMoneyText()
   const active = activeGroups(groups)
   const [values, setValues] = useState<Record<string, BudgetValue>>(() =>
     Object.fromEntries(active.map((group) => [group.id, group.defaultValue])),
@@ -257,7 +260,7 @@ function DefaultsForm({ householdId, groups, baseCents, onGroupsChanged }: Defau
         </ul>
         <div>
           <p className="t-heading num" aria-live="polite">
-            {text.total(formatShare(totalShare(total, baseCents)), formatAmount(baseCents))}
+            {text.total(formatShare(totalShare(total, baseCents)), money(baseCents))}
           </p>
           <p className="t-caption tone-neutral">{text.totalHelp}</p>
         </div>
@@ -343,6 +346,7 @@ type DefaultRowProps = {
 }
 
 function DefaultRow({ group, value, draft, baseCents, onType, onPercent, onAmount, onEdit }: DefaultRowProps) {
+  const money = useMoneyText()
   const unitId = useId()
   const allocated = allocatedCents(value, baseCents)
   const badPercent = draft !== undefined && parseTenthPercent(draft) === null
@@ -364,7 +368,7 @@ function DefaultRow({ group, value, draft, baseCents, onType, onPercent, onAmoun
         onAmount={onAmount}
         aside={
           <span className="t-label num tone-neutral">
-            {text.equals(value.type === 'percent' ? formatAmount(allocated) : formatShare(shareOf(allocated, baseCents)))}
+            {text.equals(value.type === 'percent' ? money(allocated) : formatShare(shareOf(allocated, baseCents)))}
           </span>
         }
       />
@@ -450,6 +454,7 @@ type GroupSheetProps = {
 
 /** Name (and, for a new group, its default) with one "Salvar". */
 function GroupSheet({ initialName, withValue = false, baseCents = 0, busy, error, onSave, children }: GroupSheetProps) {
+  const money = useMoneyText()
   const [name, setName] = useState(initialName)
   const [nameError, setNameError] = useState<string | undefined>()
   const [value, setValue] = useState<BudgetValue>({ type: 'percent', value: 0 })
@@ -500,7 +505,7 @@ function GroupSheet({ initialName, withValue = false, baseCents = 0, busy, error
               <span className="t-label num tone-neutral">
                 {text.equals(
                   value.type === 'percent'
-                    ? formatAmount(allocatedCents(value, baseCents))
+                    ? money(allocatedCents(value, baseCents))
                     : formatShare(shareOf(value.value, baseCents)),
                 )}
               </span>

@@ -51,3 +51,11 @@ export function personalIncome(items: readonly IncomeItem[]): number {
 export function revenueToReceive(items: readonly IncomeItem[]): number {
   return sum(items, (item) => item.kind === 'business_revenue' && item.status === 'pending')
 }
+
+/**
+ * "Registrar distribuição" prefill (ADR-031): what is still to distribute this month, capped at
+ * what the business account holds; never below 0.
+ */
+export function suggestedDistribution(businessBalanceCents: number, netProfitCents: number, distributedCents: number): number {
+  return Math.max(Math.min(businessBalanceCents, netProfitCents - distributedCents), 0)
+}

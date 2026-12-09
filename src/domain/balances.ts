@@ -1,4 +1,4 @@
-// Account balances and the plan → checking link (ADR-007, ADR-009, ADR-016, ADR-017).
+// Account balances and the plan → accounts link (ADR-007, ADR-009, ADR-016, ADR-017, ADR-031).
 // Pure: everything comes from the arguments. Nothing here is stored; balances are always
 // opening balance + the account's transactions (signed: + in, − out).
 
@@ -62,8 +62,8 @@ export type PlanItem = { kind: ItemKind; isOwnerSalary: boolean; amountCents: nu
 /**
  * Cents that enter the checking account when a month item is marked received, or 0 when the
  * item does not touch it. The owner's salary (a business cost) and personal income do;
- * other business revenue and costs stay inside the business, which is not an account (ADR-007).
- * Profit distribution is not an item: see src/data/profitDistribution.ts.
+ * other business revenue and costs move the business account only (planMovement, ADR-031).
+ * Profit distributions are not items: see src/data/profitDistribution.ts.
  */
 export function checkingIncome(item: PlanItem): number {
   const enters = item.kind === 'personal_income' || (item.kind === 'business_cost' && item.isOwnerSalary)
@@ -81,6 +81,29 @@ export function checkingOutflow(item: PlanItem): number {
 /** Signed effect on checking of marking the item done: + income, − outflow, 0 = none. */
 export function checkingMovement(item: PlanItem): number {
   return checkingIncome(item) - checkingOutflow(item)
+}
+
+/** Signed cents a month item moves in each account when marked done (+ in, − out; 0 = untouched). */
+export type PlanMovement = { checking: number; business: number }
+
+/**
+ * What marking a month item done moves (ADR-017, ADR-018, ADR-031):
+ * - business revenue received: + business account (income)
+ * - business cost paid: − business account (expense)
+ * - owner's salary paid: − business, + checking (a transfer)
+ * - personal income received: + checking (income)
+ * - fixed expense or other outflow paid: − checking (expense)
+ */
+export function planMovement(item: PlanItem): PlanMovement {
+  const amount = item.amountCents
+  switch (item.kind) {
+    case 'business_revenue':
+      return { checking: 0, business: amount }
+    case 'business_cost':
+      return item.isOwnerSalary ? { checking: amount, business: -amount } : { checking: 0, business: -amount }
+    default:
+      return { checking: checkingMovement(item), business: 0 }
+  }
 }
 
 export type TransactionOrigin = 'manual' | 'plan' | 'purchase' | 'other'

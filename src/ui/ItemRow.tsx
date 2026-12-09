@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { formatAmount } from './format.ts'
+import { Money } from './Money.tsx'
 import { CheckIcon } from './icons.tsx'
 
 export type ItemStatus = 'paid' | 'pending'
@@ -55,7 +55,7 @@ export function ItemRow({ name, amount, badge, meta, status, toggleLabel, onTogg
         )}
       </div>
       <button type="button" className="item-row__amount" aria-label={text.edit(name)} onClick={onEditAmount}>
-        {formatAmount(amount)}
+        <Money cents={amount} />
       </button>
     </li>
   )

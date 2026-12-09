@@ -16,7 +16,7 @@ const text = {
 
 const fieldStyle = { display: 'block', width: '100%', minHeight: 44, fontSize: 16, boxSizing: 'border-box' } as const
 
-export default function Login() {
+export default function Login({ notice }: { notice?: string }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<SignInError | null>(null)
@@ -39,6 +39,7 @@ export default function Login() {
     <main style={{ maxWidth: 360, margin: '0 auto', padding: 16 }}>
       <h1>{text.title}</h1>
       <p>{text.subtitle}</p>
+      {notice && <p role="status">{notice}</p>}
       <form onSubmit={handleSubmit}>
         <label style={{ display: 'block', marginBottom: 12 }}>
           {text.email}

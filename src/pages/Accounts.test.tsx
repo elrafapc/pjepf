@@ -205,6 +205,73 @@ describe('Accounts', () => {
     await waitFor(() => expect(txApi.reconcile).toHaveBeenCalledWith('checking-1', 140_000))
   })
 
+  describe('Conta PJ (ADR-031)', () => {
+    const business = account({ id: 'business-1', type: 'business', name: 'Conta PJ', bank: 'Banco PJ', openingBalanceCents: 300_000 })
+
+    it('comes first, with its balance and this month statement', async () => {
+      setData([checking, business], [
+        { accountId: 'business-1', amountCents: 1_000_000 },
+        { accountId: 'business-1', amountCents: -400_000 },
+      ])
+      txApi.listTransactions.mockImplementation(async (filter: { accountId: string; from?: string }) =>
+        filter.accountId === 'business-1' && filter.from
+          ? [
+              transaction({ id: 'pj-1', accountId: 'business-1', amountCents: 1_000_000, description: 'Cliente A' }),
+              transaction({
+                id: 'pj-2',
+                accountId: 'business-1',
+                type: 'transfer',
+                amountCents: -400_000,
+                description: 'Distribuição de lucro',
+                transferGroup: 'group-1',
+                monthEntryId: null,
+              }),
+            ]
+          : [],
+      )
+      render(<Accounts />)
+      const card = within(await screen.findByRole('region', { name: 'Conta PJ' }))
+      expect(card.getByLabelText('Conta PJ · Saldo: R$ 9.000,00')).toBeInTheDocument()
+      const pj = screen.getByRole('region', { name: 'Conta PJ' })
+      const pf = screen.getByRole('region', { name: 'Conta corrente' })
+      expect(pj.compareDocumentPosition(pf) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      const statement = within(card.getByRole('list', { name: `Conta PJ · Extrato de ${monthLabel(currentMonth())}` }))
+      expect(statement.getByText('Cliente A')).toBeInTheDocument()
+      expect(statement.getByText('Transferência enviada')).toBeInTheDocument()
+      expect(statement.getByText('· Distribuição de lucro')).toBeInTheDocument()
+    })
+
+    it('is created with the current bank balance', async () => {
+      render(<Accounts />)
+      expect(await screen.findByText('Nenhuma Conta PJ ainda.')).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Cadastrar Conta PJ' }))
+      const sheet = within(screen.getByRole('dialog', { name: 'Nova Conta PJ' }))
+      expect(sheet.getByLabelText('Nome')).toHaveValue('Conta PJ')
+      fireEvent.change(sheet.getByLabelText('Saldo atual no banco'), { target: { value: '250000' } })
+      fireEvent.click(sheet.getByRole('button', { name: 'Salvar' }))
+      await waitFor(() =>
+        expect(accountsApi.createAccount).toHaveBeenCalledWith(household.id, {
+          type: 'business',
+          name: 'Conta PJ',
+          bank: '',
+          openingBalanceCents: 250_000,
+          goalCents: null,
+        }),
+      )
+    })
+
+    it('"Conferir saldo" reconciles the Conta PJ', async () => {
+      setData([checking, business])
+      render(<Accounts />)
+      fireEvent.click(await screen.findByRole('button', { name: 'Conferir saldo da Conta PJ' }))
+      const sheet = within(screen.getByRole('dialog', { name: 'Conferir saldo' }))
+      expect(sheet.getByText('Saldo no app: R$ 3.000,00')).toBeInTheDocument()
+      fireEvent.change(sheet.getByLabelText('Saldo real no banco'), { target: { value: '310000' } })
+      fireEvent.click(sheet.getByRole('button', { name: 'Conferir' }))
+      await waitFor(() => expect(txApi.reconcile).toHaveBeenCalledWith('business-1', 310_000))
+    })
+  })
+
   it('opens a savings box, lists its movements and deposits from checking', async () => {
     txApi.listTransactions.mockImplementation(async (filter: { accountId: string; from?: string }) =>
       filter.accountId === 'box-1'

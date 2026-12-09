@@ -9,7 +9,8 @@ import { AmountInput } from '../ui/AmountInput.tsx'
 import { BottomSheet } from '../ui/BottomSheet.tsx'
 import { Button } from '../ui/Button.tsx'
 import { Field } from '../ui/Field.tsx'
-import { formatAmount } from '../ui/format.ts'
+import { Money } from '../ui/Money.tsx'
+import { useMoneyText } from '../ui/useMoneyText.ts'
 import { ProgressBar } from '../ui/ProgressBar.tsx'
 import { TransactionList } from './TransactionList.tsx'
 
@@ -26,7 +27,11 @@ const text = {
   goalHelp: 'Deixe em R$ 0,00 para não ter meta.',
   newChecking: 'Nova conta corrente',
   newSavings: 'Nova caixinha',
+  newBusiness: 'Nova Conta PJ',
   checkingName: 'Conta corrente',
+  businessName: 'Conta PJ',
+  businessOpening: 'Saldo atual no banco',
+  businessOpeningHelp: 'Quanto a empresa tem hoje na conta. Depois disso, o saldo só muda com receitas, custos, pró-labore e distribuições.',
   reconcileTitle: 'Conferir saldo',
   recorded: (amount: string) => `Saldo no app: ${amount}`,
   real: 'Saldo real no banco',
@@ -103,18 +108,19 @@ export type AccountFormValues = {
 }
 
 type AccountFormSheetProps = {
-  type: 'checking' | 'savings'
+  type: 'checking' | 'savings' | 'business'
   busy?: boolean
   error?: string | null
   onSave: (values: AccountFormValues) => void
   onClose: () => void
 }
 
-/** New checking account or savings box. The opening balance is set once, here. */
+/** New checking account, Conta PJ or savings box. The opening balance is set once, here. */
 export function AccountFormSheet({ type, busy = false, error, onSave, onClose }: AccountFormSheetProps) {
   const savings = type === 'savings'
-  const title = savings ? text.newSavings : text.newChecking
-  const [name, setName] = useState(savings ? '' : text.checkingName)
+  const business = type === 'business'
+  const title = savings ? text.newSavings : business ? text.newBusiness : text.newChecking
+  const [name, setName] = useState(savings ? '' : business ? text.businessName : text.checkingName)
   const [bank, setBank] = useState('')
   const [opening, setOpening] = useState(0)
   const [negative, setNegative] = useState(false)
@@ -150,8 +156,8 @@ export function AccountFormSheet({ type, busy = false, error, onSave, onClose }:
           )}
         </Field>
         <div>
-          <AmountInput label={text.opening} value={opening} onChange={setOpening} />
-          <p className="field__help">{text.openingHelp}</p>
+          <AmountInput label={business ? text.businessOpening : text.opening} value={opening} onChange={setOpening} />
+          <p className="field__help">{business ? text.businessOpeningHelp : text.openingHelp}</p>
         </div>
         {!savings && <NegativeCheck checked={negative} onChange={setNegative} />}
         {savings && (
@@ -182,6 +188,7 @@ type ReconcileSheetProps = {
 
 /** "Conferir saldo": the real bank balance; the difference becomes "não identificado" (ADR-009). */
 export function ReconcileSheet({ recordedCents, busy = false, error, onSave, onClose }: ReconcileSheetProps) {
+  const money = useMoneyText()
   const [real, setReal] = useState(0)
   const [negative, setNegative] = useState(false)
   const realCents = negative ? -real : real
@@ -195,11 +202,11 @@ export function ReconcileSheet({ recordedCents, busy = false, error, onSave, onC
   return (
     <BottomSheet open title={text.reconcileTitle} onClose={onClose} action={<CancelButton onClose={onClose} />}>
       <form className="item-form" aria-label={text.reconcileTitle} noValidate onSubmit={handleSubmit}>
-        <p className="t-body tone-neutral num">{text.recorded(formatAmount(recordedCents))}</p>
+        <p className="t-body tone-neutral num">{text.recorded(money(recordedCents))}</p>
         <AmountInput label={text.real} value={real} onChange={setReal} autoFocus />
         <NegativeCheck checked={negative} onChange={setNegative} />
         <p className={difference === 0 ? 't-body tone-ok' : 't-body tone-estimated'} aria-live="polite">
-          {difference === 0 ? `✓ ${text.matches}` : text.difference(formatAmount(difference))}
+          {difference === 0 ? `✓ ${text.matches}` : text.difference(money(difference))}
         </p>
         <SaveError error={error} />
         <Button type="submit" block disabled={busy}>
@@ -229,6 +236,7 @@ type MovementSheetProps = {
 
 /** Depositar · Rendimento · Resgatar. A withdrawal needs a reason and is shown in clay. */
 export function MovementSheet({ action, account, balanceCents, busy = false, error, onSave, onClose }: MovementSheetProps) {
+  const money = useMoneyText()
   const [amount, setAmount] = useState(0)
   const [reason, setReason] = useState('')
   const [amountError, setAmountError] = useState<string>()
@@ -242,7 +250,7 @@ export function MovementSheet({ action, account, balanceCents, busy = false, err
       amount <= 0
         ? text.errors.amount
         : withdraw && amount > balanceCents
-          ? text.errors.overBalance(formatAmount(Math.max(balanceCents, 0)))
+          ? text.errors.overBalance(money(Math.max(balanceCents, 0)))
           : undefined
     const badReason = withdraw && !reason.trim() ? text.errors.reason : undefined
     setAmountError(badAmount)
@@ -312,7 +320,7 @@ export function SavingsDetailSheet({ account, balanceCents, onAction, onClose }:
       <div className="item-form">
         <div>
           <p className="stat__label">{account.bank ? `${text.balance} · ${account.bank}` : text.balance}</p>
-          <p className={balanceCents < 0 ? 'stat__amount stat__amount--negative' : 'stat__amount'}>{formatAmount(balanceCents)}</p>
+          <p className={balanceCents < 0 ? 'stat__amount stat__amount--negative' : 'stat__amount'}><Money cents={balanceCents} /></p>
         </div>
         {account.goalCents !== null && <GoalBar balanceCents={balanceCents} goalCents={account.goalCents} />}
         <div className="account-actions" role="group" aria-label={text.actions}>
@@ -346,13 +354,14 @@ export function SavingsDetailSheet({ account, balanceCents, onAction, onClose }:
 
 /** Goal progress of a savings box: bar + what is missing (or "Meta alcançada"). */
 export function GoalBar({ balanceCents, goalCents }: { balanceCents: number; goalCents: number }) {
+  const money = useMoneyText()
   const progress = goalProgress(balanceCents, goalCents)
   if (!progress) return null
   return (
     <div>
-      <ProgressBar goal value={Math.max(balanceCents, 0)} max={goalCents} label={text.goalOf(formatAmount(goalCents))} />
+      <ProgressBar goal value={Math.max(balanceCents, 0)} max={goalCents} label={text.goalOf(money(goalCents))} />
       <p className={progress.reached ? 'card__note tone-ok' : 'card__note tone-neutral'}>
-        {progress.reached ? `✓ ${text.reached}` : text.missing(formatAmount(progress.missingCents))}
+        {progress.reached ? `✓ ${text.reached}` : text.missing(money(progress.missingCents))}
       </p>
     </div>
   )

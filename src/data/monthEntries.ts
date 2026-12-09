@@ -2,15 +2,16 @@
 // item is created only when that month is edited or settled; until then the month is built
 // from the item and its amount changes alone.
 //
-// Marking an item done that touches the checking account also creates that transaction and
-// links it through transaction_id; undo deletes it. Received owner's salary and personal income
-// enter checking as income (ADR-017); paid fixed expenses and other outflows leave it as an
-// expense (ADR-018). See checkingMovement in src/domain/balances.ts.
+// Marking an item done that moves money also creates that transaction and links it through
+// transaction_id; undo deletes it (both legs of a transfer). Business revenue enters the business
+// account and business costs leave it; the owner's salary is a transfer business → checking
+// (ADR-031); personal income enters checking (ADR-017); fixed expenses and other outflows leave
+// it (ADR-018). See planMovement in src/domain/balances.ts.
 
-import { checkingMovement } from '../domain/balances.ts'
+import { planMovement, type PlanMovement } from '../domain/balances.ts'
 import { buildMonth, type MonthItem } from '../domain/recurrence.ts'
 import type { Month } from '../domain/month.ts'
-import { requireCheckingAccount } from './accounts.ts'
+import { requireBusinessAccount, requireCheckingAccount, type Account } from './accounts.ts'
 import { getClient } from './client.ts'
 import {
   AMOUNT_COLUMNS,
@@ -25,7 +26,13 @@ import {
   updateRecurringItem,
   type RecurringItem,
 } from './recurring.ts'
-import { createPlanExpense, createPlanIncome, deleteTransaction } from './transactions.ts'
+import {
+  createBusinessTransfer,
+  createPlanExpense,
+  createPlanIncome,
+  deletePlanTransaction,
+  type Transaction,
+} from './transactions.ts'
 import type { EntryStatus, ItemKind, MonthEntryRow, RecurringAmountRow, RecurringItemRow } from './types.ts'
 
 export type MonthEntry = {
@@ -213,43 +220,65 @@ async function findEntry(ref: MonthItemRef): Promise<MonthEntry | null> {
   return data ? toMonthEntry(data) : null
 }
 
+type Settlement = { item: MonthItem; movement: PlanMovement; entryId: string }
+
 /**
- * Marks the item paid (outflows) or received (income) in its month. When the item touches the
- * checking account, its transaction (income or expense) is created first and the entry is
- * marked done with it, so a failure never leaves a done item without its money (or twice).
+ * Creates what settling the item moves and returns the transaction the entry links to: the
+ * income or expense, or, for the owner's salary, the checking leg of the transfer.
+ */
+async function createSettlement(
+  { item, movement, entryId }: Settlement,
+  accounts: { business: Account | null; checking: Account | null },
+): Promise<Transaction> {
+  const common = { month: item.month, description: item.name, monthEntryId: entryId }
+  if (accounts.business && accounts.checking && movement.business !== 0 && movement.checking !== 0) {
+    const [, into] = await createBusinessTransfer({
+      ...common,
+      business: accounts.business,
+      checking: accounts.checking,
+      amountCents: movement.checking,
+    })
+    return into
+  }
+  const signed = movement.business !== 0 ? movement.business : movement.checking
+  const account = movement.business !== 0 ? accounts.business : accounts.checking
+  if (!account) throw new Error('No account to settle the item')
+  const create = signed > 0 ? createPlanIncome : createPlanExpense
+  return create({ ...common, account, amountCents: Math.abs(signed) })
+}
+
+/**
+ * Marks the item paid (outflows) or received (income) in its month. When the item moves money,
+ * its transaction is created first and the entry is marked done with it, so a failure never
+ * leaves a done item without its money (or twice). A business item needs the business account
+ * (NoBusinessAccountError), a personal one the checking account (NoCheckingAccountError).
  */
 export async function markDone(ref: MonthItemRef): Promise<MonthEntry> {
   const item = await findItem(ref)
-  const movement = item ? checkingMovement(item) : 0
-  if (!item || movement === 0) return setStatus(ref, { status: 'done' })
+  const movement = item ? planMovement(item) : { checking: 0, business: 0 }
+  if (!item || (movement.checking === 0 && movement.business === 0)) return setStatus(ref, { status: 'done' })
 
   const existing = await findEntry(ref)
   if (existing?.transactionId) return setStatus(ref, { status: 'done' })
 
-  const account = await requireCheckingAccount()
+  const business = movement.business !== 0 ? await requireBusinessAccount() : null
+  const checking = movement.checking !== 0 ? await requireCheckingAccount() : null
   // The transaction links to the entry, so a recurring item's entry must exist first.
   const entry = existing ?? (await setStatus(ref, { status: 'pending' }))
-  const create = movement > 0 ? createPlanIncome : createPlanExpense
-  const transaction = await create({
-    account,
-    amountCents: Math.abs(movement),
-    month: item.month,
-    description: item.name,
-    monthEntryId: entry.id,
-  })
+  const transaction = await createSettlement({ item, movement, entryId: entry.id }, { business, checking })
   try {
     return await setStatus({ ...ref, entryId: entry.id }, { status: 'done', transaction_id: transaction.id })
   } catch (error) {
-    await deleteTransaction(transaction.id).catch(() => undefined)
+    await deletePlanTransaction(transaction.id).catch(() => undefined)
     throw error
   }
 }
 
-/** Undoes markDone, deleting the transaction it created, if any. */
+/** Undoes markDone, deleting the transaction it created (both legs of a transfer), if any. */
 export async function markPending(ref: MonthItemRef): Promise<MonthEntry> {
   const entry = await findEntry(ref)
   if (entry?.transactionId) {
-    await deleteTransaction(entry.transactionId)
+    await deletePlanTransaction(entry.transactionId)
     return setStatus({ ...ref, entryId: entry.id }, { status: 'pending', transaction_id: null })
   }
   return setStatus(ref, { status: 'pending' })
@@ -306,7 +335,7 @@ export async function deleteOneOff(entryId: string): Promise<void> {
   if (loadError) throw new Error(`Failed to load one-off: ${loadError.message}`)
   const entry = toMonthEntry(data)
   if (entry.recurringItemId !== null) throw new Error('A recurring item is ended from a month on, not deleted')
-  if (entry.transactionId) await deleteTransaction(entry.transactionId)
+  if (entry.transactionId) await deletePlanTransaction(entry.transactionId)
   const { error } = await getClient().from('month_entries').delete().eq('id', entryId).is('recurring_item_id', null)
   if (error) throw new Error(`Failed to delete one-off: ${error.message}`)
 }

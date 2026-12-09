@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
 import { BottomNav } from './BottomNav.tsx'
 import { FabGasto } from './FabGasto.tsx'
+import { HideValuesProvider, HideValuesToggle } from './HideValues.tsx'
 import { tabForPath } from './nav.tsx'
 
 export type ExpenseSheetState = { open: boolean; onClose: () => void }
@@ -12,17 +13,22 @@ type AppShellProps = {
   expenseSheet: (state: ExpenseSheetState) => ReactNode
 }
 
-/** Scroll area + BottomNav + FabGasto around every protected screen. */
+/** Header (hide-values toggle) + scroll area + BottomNav + FabGasto around every protected screen. */
 export function AppShell({ children, expenseSheet }: AppShellProps) {
   const { pathname } = useLocation()
   const [expenseOpen, setExpenseOpen] = useState(false)
 
   return (
-    <div className="app-shell">
-      <main className="app-shell__main">{children}</main>
-      <FabGasto onClick={() => setExpenseOpen(true)} />
-      <BottomNav active={tabForPath(pathname)} />
-      {expenseSheet({ open: expenseOpen, onClose: () => setExpenseOpen(false) })}
-    </div>
+    <HideValuesProvider>
+      <div className="app-shell">
+        <header className="app-shell__header">
+          <HideValuesToggle />
+        </header>
+        <main className="app-shell__main">{children}</main>
+        <FabGasto onClick={() => setExpenseOpen(true)} />
+        <BottomNav active={tabForPath(pathname)} />
+        {expenseSheet({ open: expenseOpen, onClose: () => setExpenseOpen(false) })}
+      </div>
+    </HideValuesProvider>
   )
 }

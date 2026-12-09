@@ -6,7 +6,7 @@ import ExpenseSection from '../components/ExpenseSection.tsx'
 import IncomeSection from '../components/IncomeSection.tsx'
 import { getCurrentHousehold, type Household } from '../data/household.ts'
 import { getMonth } from '../data/monthEntries.ts'
-import { getProfitDistribution, type ProfitDistribution } from '../data/profitDistribution.ts'
+import { getBusinessMonth, type BusinessMonth } from '../data/profitDistribution.ts'
 import { currentMonth, isMonth, monthLabel, type Month as MonthValue } from '../domain/month.ts'
 import type { MonthItem } from '../domain/recurrence.ts'
 import { Button } from '../ui/Button.tsx'
@@ -46,7 +46,7 @@ function monthFromParam(param: string | undefined): MonthValue {
   return isMonth(month) ? month : currentMonth()
 }
 
-type Loaded = { month: MonthValue; items: MonthItem[] | null; profit: ProfitDistribution | null }
+type Loaded = { month: MonthValue; items: MonthItem[] | null; business: BusinessMonth | null }
 
 export default function Month() {
   const month = monthFromParam(useParams().month)
@@ -73,9 +73,9 @@ export default function Month() {
 
   useEffect(() => {
     let active = true
-    Promise.all([getMonth(month), getProfitDistribution(month)]).then(
-      ([items, profit]) => active && setLoaded({ month, items, profit }),
-      () => active && setLoaded({ month, items: null, profit: null }),
+    Promise.all([getMonth(month), getBusinessMonth(month)]).then(
+      ([items, business]) => active && setLoaded({ month, items, business }),
+      () => active && setLoaded({ month, items: null, business: null }),
     )
     return () => {
       active = false
@@ -112,7 +112,7 @@ export default function Month() {
         month={month}
         householdId={household.id}
         items={ready.items}
-        profit={ready.profit}
+        business={ready.business ?? undefined}
         onChanged={reload}
       />
     )
@@ -126,7 +126,7 @@ export default function Month() {
         month={month}
         householdId={household.id}
         items={ready.items}
-        profit={ready.profit}
+        profitDistributedCents={ready.business?.distributedCents ?? 0}
       />
     )
   }

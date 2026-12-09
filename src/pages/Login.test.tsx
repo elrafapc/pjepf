@@ -17,6 +17,11 @@ beforeEach(() => {
 })
 
 describe('Login', () => {
+  it('shows why the session ended when given a notice', () => {
+    render(<Login notice="Sua sessão foi encerrada por inatividade." />)
+    expect(screen.getByRole('status')).toHaveTextContent('Sua sessão foi encerrada por inatividade.')
+  })
+
   it('signs in with email and password', async () => {
     signIn.mockResolvedValue(null)
     render(<Login />)

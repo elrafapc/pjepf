@@ -11,7 +11,8 @@ import { Badge } from '../ui/Badge.tsx'
 import { Button } from '../ui/Button.tsx'
 import { Card } from '../ui/Card.tsx'
 import { EditAmountSheet, type EditScope } from '../ui/EditAmountSheet.tsx'
-import { formatAmount } from '../ui/format.ts'
+import { Money } from '../ui/Money.tsx'
+import { useMoneyText } from '../ui/useMoneyText.ts'
 import { PlusIcon } from '../ui/icons.tsx'
 import { InfoTip } from '../ui/InfoTip.tsx'
 import { ItemFormSheet, type ItemFormValues } from '../ui/ItemFormSheet.tsx'
@@ -71,6 +72,7 @@ export type ExpenseSectionProps = {
  * item paid takes it out of the checking account; undo puts it back (ADR-018).
  */
 export default function ExpenseSection({ month, householdId, items, onChanged }: ExpenseSectionProps) {
+  const money = useMoneyText()
   const [editing, setEditing] = useState<MonthItem | null>(null)
   const [adding, setAdding] = useState<OutflowKind | null>(null)
   // Budget groups for "Grupo do plano"; empty until loaded (or if loading fails: items then
@@ -164,7 +166,7 @@ export default function ExpenseSection({ month, householdId, items, onChanged }:
             key={group.kind}
             title={group.title}
             help={<InfoTip title={group.title} text={group.help} />}
-            aside={<span className="num">{formatAmount(totals.plannedCents)}</span>}
+            aside={<Money cents={totals.plannedCents} />}
           >
             {groupItems.length === 0 ? (
               <p className="card__empty">{text.empty}</p>
@@ -190,8 +192,8 @@ export default function ExpenseSection({ month, householdId, items, onChanged }:
             {totals.plannedCents > 0 && (
               <p className={`card__note ${totals.toPayCents > 0 ? 'tone-estimated' : 'tone-neutral'}`}>
                 {totals.toPayCents > 0
-                  ? text.paidNote(formatAmount(totals.paidCents), formatAmount(totals.toPayCents))
-                  : text.allPaid(formatAmount(totals.paidCents))}
+                  ? text.paidNote(money(totals.paidCents), money(totals.toPayCents))
+                  : text.allPaid(money(totals.paidCents))}
               </p>
             )}
             <Button
@@ -237,11 +239,12 @@ export default function ExpenseSection({ month, householdId, items, onChanged }:
 }
 
 function SummaryValue({ label, cents }: { label: string; cents: number }) {
+  const money = useMoneyText()
   return (
     <div>
       <p className="summary-card__label">{label}</p>
-      <p className="summary-card__amount" aria-label={`${label}: ${formatAmount(cents)}`}>
-        {formatAmount(cents)}
+      <p className="summary-card__amount" aria-label={`${label}: ${money(cents)}`}>
+        <Money cents={cents} />
       </p>
     </div>
   )

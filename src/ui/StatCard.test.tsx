@@ -12,6 +12,6 @@ describe('StatCard', () => {
 
   it('marks a negative amount with a minus sign and the negative style', () => {
     render(<StatCard label="Saldo econômico" amount={-8500} />)
-    expect(screen.getByText('−R$ 85,00')).toHaveClass('stat__amount--negative')
+    expect(screen.getByText('−R$ 85,00').closest('p')).toHaveClass('stat__amount--negative')
   })
 })

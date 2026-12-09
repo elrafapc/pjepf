@@ -14,7 +14,9 @@ import { Button } from '../ui/Button.tsx'
 import { Chip } from '../ui/Chip.tsx'
 import { ConfirmDelete } from '../ui/ConfirmDelete.tsx'
 import { Field, type FieldControlProps } from '../ui/Field.tsx'
-import { formatAmount, shortDate } from '../ui/format.ts'
+import { shortDate } from '../ui/format.ts'
+import { Money } from '../ui/Money.tsx'
+import { useMoneyText } from '../ui/useMoneyText.ts'
 import { PencilIcon } from '../ui/icons.tsx'
 import { InstallmentPicker } from './InstallmentPicker.tsx'
 
@@ -234,6 +236,7 @@ type StatementPanelProps = {
 
 /** A statement: total, closing/due dates, status, "Informar fatura real" and "Pagar fatura". */
 export function StatementPanel({ card, summary, today, onReconcile, onPay }: StatementPanelProps) {
+  const money = useMoneyText()
   const dates = statementDates(summary.invoiceMonth, card)
   const badge = statementBadge(summary, card, today)
   const label = text.statementOf(monthLabel(summary.invoiceMonth))
@@ -243,14 +246,14 @@ export function StatementPanel({ card, summary, today, onReconcile, onPay }: Sta
         {label} · {text.dates(shortDate(dates.closingDate), shortDate(dates.dueDate))}
       </p>
       <div className="statement__head">
-        <p className="stat__amount num" aria-label={`${label}: ${formatAmount(summary.totalCents)}`}>
-          {formatAmount(summary.totalCents)}
+        <p className="stat__amount num" aria-label={`${label}: ${money(summary.totalCents)}`}>
+          <Money cents={summary.totalCents} />
         </p>
         <Badge tone={badge.tone}>{badge.label}</Badge>
       </div>
       {summary.paidCents > 0 && summary.remainingCents > 0 && (
         <p className="card__note tone-neutral num">
-          {text.paidOf(formatAmount(summary.paidCents), formatAmount(summary.remainingCents))}
+          {text.paidOf(money(summary.paidCents), money(summary.remainingCents))}
         </p>
       )}
       <div className="statement__actions">
@@ -281,6 +284,7 @@ type StatementReconcileSheetProps = {
 
 /** "Informar fatura real": the difference becomes "não identificado no cartão" (ADR-009). */
 export function StatementReconcileSheet({ invoiceMonth, recordedCents, busy = false, error, onSave, onClose }: StatementReconcileSheetProps) {
+  const money = useMoneyText()
   const [real, setReal] = useState(0)
   const title = text.reconcileTitle(monthLabel(invoiceMonth))
   // Shown from the user's side: positive = the real statement is higher.
@@ -294,10 +298,10 @@ export function StatementReconcileSheet({ invoiceMonth, recordedCents, busy = fa
   return (
     <BottomSheet open title={title} onClose={onClose} action={<CancelButton onClose={onClose} />}>
       <form className="item-form" aria-label={title} noValidate onSubmit={handleSubmit}>
-        <p className="t-body tone-neutral num">{text.recorded(formatAmount(recordedCents))}</p>
+        <p className="t-body tone-neutral num">{text.recorded(money(recordedCents))}</p>
         <AmountInput label={text.real} value={real} onChange={setReal} autoFocus />
         <p className={difference === 0 ? 't-body tone-ok' : 't-body tone-estimated'} aria-live="polite">
-          {difference === 0 ? `✓ ${text.matches}` : text.difference(formatAmount(difference))}
+          {difference === 0 ? `✓ ${text.matches}` : text.difference(money(difference))}
         </p>
         <SaveError error={error} />
         <Button type="submit" block disabled={busy}>
@@ -322,6 +326,7 @@ type PayStatementSheetProps = {
 
 /** "Pagar fatura": prefilled with what is left; a smaller amount is a partial payment. */
 export function PayStatementSheet({ card, invoiceMonth, remainingCents, busy = false, error, onSave, onClose }: PayStatementSheetProps) {
+  const money = useMoneyText()
   const [amount, setAmount] = useState(remainingCents)
   const [amountError, setAmountError] = useState<string>()
   const title = text.payTitle(card.name, monthLabel(invoiceMonth))
@@ -329,7 +334,7 @@ export function PayStatementSheet({ card, invoiceMonth, remainingCents, busy = f
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const bad =
-      amount <= 0 ? text.errors.amount : amount > remainingCents ? text.payOver(formatAmount(remainingCents)) : undefined
+      amount <= 0 ? text.errors.amount : amount > remainingCents ? text.payOver(money(remainingCents)) : undefined
     setAmountError(bad)
     if (!bad) onSave(amount)
   }

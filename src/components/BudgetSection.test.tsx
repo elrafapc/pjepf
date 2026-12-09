@@ -76,8 +76,8 @@ function budgetMonth(overrides: Partial<BudgetMonth> = {}): BudgetMonth {
   }
 }
 
-function renderSection(items: MonthItem[] = [...INCOME, RENT], profit: { transactionId: string; amountCents: number } | null = null) {
-  const props = { month: MONTH, householdId: 'household-1', profit }
+function renderSection(items: MonthItem[] = [...INCOME, RENT], profitDistributedCents = 0) {
+  const props = { month: MONTH, householdId: 'household-1', profitDistributedCents }
   const view = render(
     <MemoryRouter>
       <BudgetSection {...props} items={items} />
@@ -161,10 +161,16 @@ describe('BudgetSection — projection', () => {
     expect(budgetApi.getBudgetMonth).toHaveBeenCalledTimes(2)
   })
 
-  it('does not count the profit once received', async () => {
-    renderSection(undefined, { transactionId: 'tx-1', amountCents: 700_000 })
+  it('does not count the profit once fully distributed', async () => {
+    renderSection(undefined, 700_000)
     expect(await screen.findByLabelText('Saldo projetado no fim do mês: −R$ 3.500,00')).toBeInTheDocument()
     expect(line('Entradas a receber')).toHaveTextContent('R$ 0,00')
+  })
+
+  it('counts only the profit not yet distributed (ADR-031)', async () => {
+    renderSection(undefined, 400_000)
+    expect(await screen.findByLabelText('Saldo projetado no fim do mês: −R$ 500,00')).toBeInTheDocument()
+    expect(line('Entradas a receber')).toHaveTextContent('+ R$ 3.000,00')
   })
 })
 
@@ -178,7 +184,7 @@ describe('BudgetSection — groups', () => {
     expect(within(fixed).getByText('Previsto').nextSibling).toHaveTextContent('R$ 2.500,00')
     expect(within(fixed).getByText('Pago').nextSibling).toHaveTextContent('R$ 0,00')
     expect(within(fixed).getByText('Sobra').nextSibling).toHaveTextContent('−R$ 260,00')
-    expect(within(fixed).getByText('Sobra').nextSibling).toHaveClass('tone-alert')
+    expect(within(fixed).getByText('−R$ 260,00', { selector: '.num' })).toHaveClass('tone-alert')
     expect(within(fixed).getByText('▲ R$ 260,00 acima do destinado')).toHaveClass('tone-alert')
 
     // An R$ default: its share of the base, and the envelope as planned.

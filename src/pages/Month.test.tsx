@@ -8,13 +8,13 @@ const getMonth = vi.fn()
 const getCurrentHousehold = vi.fn()
 vi.mock('../data/monthEntries.ts', () => ({ getMonth: (month: string) => getMonth(month) }))
 vi.mock('../data/household.ts', () => ({ getCurrentHousehold: () => getCurrentHousehold() }))
-const getProfitDistribution = vi.fn()
-vi.mock('../data/profitDistribution.ts', () => ({ getProfitDistribution: (month: string) => getProfitDistribution(month) }))
+const getBusinessMonth = vi.fn()
+vi.mock('../data/profitDistribution.ts', () => ({ getBusinessMonth: (month: string) => getBusinessMonth(month) }))
 vi.mock('../components/IncomeSection.tsx', () => ({
-  default: ({ items, month, profit }: { items: MonthItem[]; month: string; profit: { amountCents: number } | null }) => (
+  default: ({ items, month, business }: { items: MonthItem[]; month: string; business?: { distributedCents: number } }) => (
     <p>
       income {month}: {items.map((item) => item.name).join(',')}
-      {profit && ` profit ${profit.amountCents}`}
+      {business && business.distributedCents > 0 && ` distributed ${business.distributedCents}`}
     </p>
   ),
 }))
@@ -32,9 +32,10 @@ vi.mock('../components/CardSection.tsx', () => ({
 }))
 
 vi.mock('../components/BudgetSection.tsx', () => ({
-  default: ({ month, items }: { month: string; items: MonthItem[] }) => (
+  default: ({ month, items, profitDistributedCents }: { month: string; items: MonthItem[]; profitDistributedCents: number }) => (
     <p>
       plan {month}: {items.map((item) => item.name).join(',')}
+      {profitDistributedCents > 0 && ` distributed ${profitDistributedCents}`}
     </p>
   ),
 }))
@@ -57,7 +58,7 @@ function renderAt(path: string) {
 beforeEach(() => {
   getMonth.mockReset().mockImplementation(async (month: string) => [{ name: `item-${month}` }])
   getCurrentHousehold.mockReset().mockResolvedValue(household)
-  getProfitDistribution.mockReset().mockResolvedValue(null)
+  getBusinessMonth.mockReset().mockResolvedValue({ account: null, balanceCents: null, distributions: [], distributedCents: 0 })
 })
 
 describe('Month', () => {
@@ -74,12 +75,17 @@ describe('Month', () => {
     expect(screen.getByRole('tab', { name: 'Saídas' })).toHaveAttribute('aria-selected', 'true')
   })
 
-  it('passes the received profit distribution of the month', async () => {
-    getProfitDistribution.mockImplementation(async (month: string) =>
-      month === '2026-03-01' ? { transactionId: 'tx-1', amountCents: 700000 } : null,
-    )
+  it("passes the month's Conta PJ distributions to Entradas and Plano", async () => {
+    getBusinessMonth.mockImplementation(async (month: string) => ({
+      account: null,
+      balanceCents: null,
+      distributions: [],
+      distributedCents: month === '2026-03-01' ? 400000 : 0,
+    }))
     renderAt('/mes/2026-03')
-    expect(await screen.findByText('income 2026-03-01: item-2026-03-01 profit 700000')).toBeInTheDocument()
+    expect(await screen.findByText('income 2026-03-01: item-2026-03-01 distributed 400000')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('tab', { name: 'Plano' }))
+    expect(await screen.findByText('plan 2026-03-01: item-2026-03-01 distributed 400000')).toBeInTheDocument()
   })
 
   it('opens the month from the URL', async () => {

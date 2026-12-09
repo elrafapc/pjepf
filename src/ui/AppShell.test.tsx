@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import { AppShell } from './AppShell.tsx'
 import { BottomSheet } from './BottomSheet.tsx'
+import { Money } from './Money.tsx'
 
 function renderAt(path: string) {
   return render(
@@ -39,5 +40,21 @@ describe('AppShell', () => {
     expect(screen.getByRole('dialog', { name: 'Novo gasto' })).toBeInTheDocument()
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('has an eye toggle in the header that masks every amount below it', () => {
+    localStorage.clear()
+    render(
+      <MemoryRouter>
+        <AppShell expenseSheet={() => null}>
+          <Money cents={4590} />
+        </AppShell>
+      </MemoryRouter>,
+    )
+    expect(screen.getByText('R$ 45,90')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Ocultar valores' }))
+    expect(screen.queryByText('R$ 45,90')).not.toBeInTheDocument()
+    expect(screen.getByText('R$ •••••')).toBeInTheDocument()
+    localStorage.clear()
   })
 })

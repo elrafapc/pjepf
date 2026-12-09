@@ -10,7 +10,7 @@ function input(overrides: Partial<ProjectionInput> = {}): ProjectionInput {
   return {
     checkingBalanceCents: 0,
     items: [],
-    profitReceived: false,
+    profitDistributedCents: 0,
     cardsRemainingCents: 0,
     envelopeCents: 0,
     dailySpentCents: 0,
@@ -79,10 +79,14 @@ describe('projectMonthEnd', () => {
     expect(projection.toPayCents).toBe(0)
   })
 
-  it('does not count the profit again once received, nor a loss', () => {
+  it('counts only the profit not yet distributed, nor a loss', () => {
     const items = [item({ kind: 'business_revenue', amountCents: 500_000 })]
-    expect(projectMonthEnd(input({ items, profitReceived: true })).toReceiveCents).toBe(0)
     expect(projectMonthEnd(input({ items })).toReceiveCents).toBe(500_000)
+    // Partial distribution: 2,000 of 5,000 already in checking.
+    expect(projectMonthEnd(input({ items, profitDistributedCents: 200_000 })).toReceiveCents).toBe(300_000)
+    expect(projectMonthEnd(input({ items, profitDistributedCents: 500_000 })).toReceiveCents).toBe(0)
+    // Distributed more than planned: nothing more to come, never negative.
+    expect(projectMonthEnd(input({ items, profitDistributedCents: 700_000 })).toReceiveCents).toBe(0)
     const loss = [item({ kind: 'business_cost', amountCents: 500_000 })]
     expect(projectMonthEnd(input({ items: loss })).toReceiveCents).toBe(0)
   })
@@ -99,6 +103,18 @@ describe('projectMonthEnd', () => {
     const projection = projectMonthEnd(input({ checkingBalanceCents: 10_000, items: [item({ amountCents: 35_000 })] }))
     expect(projection.projectedCents).toBe(-25_000)
     expect(projection.shortfallCents).toBe(25_000)
+  })
+
+  it("counts the owner's salary until it is paid, plus the undistributed profit", () => {
+    // Revenue 10,000, costs 3,000 (owner's salary 1,000): net profit 7,000; 4,000 distributed.
+    const items = [
+      item({ kind: 'business_revenue', amountCents: 1_000_000, status: 'done' }),
+      item({ kind: 'business_cost', amountCents: 200_000, status: 'done' }),
+      item({ kind: 'business_cost', amountCents: 100_000, isOwnerSalary: true }),
+    ]
+    expect(projectMonthEnd(input({ items, profitDistributedCents: 400_000 })).toReceiveCents).toBe(400_000)
+    const paid = items.map((entry) => ({ ...entry, status: 'done' as const }))
+    expect(projectMonthEnd(input({ items: paid, profitDistributedCents: 400_000 })).toReceiveCents).toBe(300_000)
   })
 
   it('updates when an item is marked paid: paying moves money from balance to nothing pending', () => {

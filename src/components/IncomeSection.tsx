@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
 import {
   businessCosts,
   businessRevenue,
@@ -7,19 +8,35 @@ import {
   ownerSalary,
   personalIncome,
   revenueToReceive,
+  suggestedDistribution,
 } from '../domain/business.ts'
 import type { Month } from '../domain/month.ts'
 import type { ItemKind, MonthItem } from '../domain/recurrence.ts'
 import { deleteOneOff, markDone, markPending } from '../data/monthEntries.ts'
-import { NoCheckingAccountError } from '../data/accounts.ts'
-import { receiveProfit, undoProfit, type ProfitDistribution } from '../data/profitDistribution.ts'
+import { NoBusinessAccountError, NoCheckingAccountError } from '../data/accounts.ts'
+import {
+  createDistribution,
+  deleteDistribution,
+  DistributionTooLargeError,
+  updateDistribution,
+  type BusinessMonth,
+  type Distribution,
+  type DistributionInput,
+} from '../data/profitDistribution.ts'
+import { localDate } from '../data/transactions.ts'
 import { createPlanItem, editableItem, itemCaption, saveItemEdit } from './planItemActions.ts'
+import { AmountInput } from '../ui/AmountInput.tsx'
 import { Badge } from '../ui/Badge.tsx'
+import { BottomSheet } from '../ui/BottomSheet.tsx'
 import { Button } from '../ui/Button.tsx'
 import { Card } from '../ui/Card.tsx'
+import { ConfirmDelete } from '../ui/ConfirmDelete.tsx'
 import { EditAmountSheet, type EditScope } from '../ui/EditAmountSheet.tsx'
-import { formatAmount } from '../ui/format.ts'
-import { CheckIcon, PlusIcon } from '../ui/icons.tsx'
+import { Field } from '../ui/Field.tsx'
+import { shortDate } from '../ui/format.ts'
+import { Money } from '../ui/Money.tsx'
+import { useMoneyText } from '../ui/useMoneyText.ts'
+import { PlusIcon } from '../ui/icons.tsx'
 import { InfoTip } from '../ui/InfoTip.tsx'
 import { ItemFormSheet, type ItemFormValues } from '../ui/ItemFormSheet.tsx'
 import { ItemRow } from '../ui/ItemRow.tsx'
@@ -60,8 +77,13 @@ const BLOCKS: { title: string; kinds: IncomeKind[] }[] = [
 const text = {
   title: 'Entradas',
   summary: 'Resumo do mês',
-  netProfit: 'Saldo final',
-  netProfitHelp: 'Receitas − custos do CNPJ. É o lucro que vai para a sua conta.',
+  netProfit: 'Saldo final previsto',
+  netProfitHelp: 'Receitas − custos do mês.',
+  distributed: 'Já distribuído no mês',
+  distributedHelp: 'Distribuições de lucro da Conta PJ para a conta corrente neste mês.',
+  businessBalance: 'Saldo da Conta PJ',
+  businessBalanceHelp: 'Dinheiro que está na empresa agora. É o máximo que dá para distribuir.',
+  noBusinessBalance: 'Sem Conta PJ',
   personalIncome: 'Renda pessoal',
   personalIncomeHelp: 'Pró-labore + saldo final. Base do planejamento e dos itens em % da renda.',
   empty: 'Nenhum item neste mês.',
@@ -76,14 +98,27 @@ const text = {
   saveError: 'Não foi possível salvar. Tente novamente.',
   deletePending: 'O item avulso sai deste mês.',
   deletePaid: 'O item avulso sai deste mês. O recebimento também sai da conta corrente.',
+  deletePaidBusiness: 'O item avulso sai deste mês. O lançamento na Conta PJ também é desfeito.',
   noChecking: 'Cadastre a conta corrente em Contas para registrar o recebimento.',
+  noBusiness: 'Cadastre a Conta PJ em Contas para registrar receitas, custos e distribuições.',
+  tooLarge: (amount: string) => `A distribuição não pode passar do saldo da Conta PJ (${amount}).`,
+  goToAccounts: 'Ir para Contas',
   received: 'Recebido',
-  profit: 'Distribuição de lucro',
-  profitHelp: 'O saldo final que sai do CNPJ para a conta corrente. Ao marcar como recebido, entra na conta corrente.',
-  profitRow: 'Saldo final para a conta corrente',
-  profitToggle: 'Recebido: Distribuição de lucro',
-  profitReceivedNote: (received: string, current: string) => `Recebido ${received}; saldo final atual ${current}`,
-  pending: 'Pendente',
+  distributions: 'Distribuições de lucro',
+  distributionsHelp: 'Dinheiro que sai da Conta PJ para a conta corrente. Pode ser em várias vezes, de qualquer valor, até o saldo da Conta PJ.',
+  noDistributions: 'Nenhuma distribuição neste mês.',
+  distribute: 'Registrar distribuição',
+  distribution: 'Distribuição de lucro',
+  editDistribution: 'Editar distribuição',
+  openDistribution: (date: string, amount: string) => `Editar distribuição de ${date}, ${amount}`,
+  left: (amount: string) => `Falta distribuir ${amount} do saldo final previsto`,
+  amount: 'Valor',
+  amountHelp: (amount: string) => `Sugestão: ${amount} (o que falta distribuir, até o saldo da Conta PJ).`,
+  date: 'Data',
+  cancel: 'Cancelar',
+  save: 'Salvar',
+  deleteDistribution: 'A distribuição sai da Conta PJ e da conta corrente.',
+  errors: { amount: 'Informe o valor.', date: 'Informe a data.' },
 }
 
 const INCOME_KINDS = new Set<ItemKind>(Object.keys(GROUPS) as IncomeKind[])
@@ -96,16 +131,29 @@ export type IncomeSectionProps = {
   month: Month
   householdId: string
   items: readonly MonthItem[]
-  /** The month's received profit distribution; null or omitted = not received. */
-  profit?: ProfitDistribution | null
+  /** The Conta PJ's balance and the month's distributions (ADR-031); omitted = no business account. */
+  business?: BusinessMonth
   /** Called after any change, so the month is loaded again. */
   onChanged: () => void
 }
 
 /** "Entradas" tab: summary, then the CNPJ and Pessoa física blocks (SCREENS.md §2). */
-export default function IncomeSection({ month, householdId, items, profit = null, onChanged }: IncomeSectionProps) {
+const NO_BUSINESS: BusinessMonth = { account: null, balanceCents: null, distributions: [], distributedCents: 0 }
+
+function errorMessage(failure: unknown, money: (cents: number) => string): string {
+  if (failure instanceof NoBusinessAccountError) return text.noBusiness
+  if (failure instanceof NoCheckingAccountError) return text.noChecking
+  if (failure instanceof DistributionTooLargeError) return text.tooLarge(money(Math.max(failure.availableCents, 0)))
+  return text.saveError
+}
+
+type DistributionSheetState = { distribution: Distribution | null }
+
+export default function IncomeSection({ month, householdId, items, business = NO_BUSINESS, onChanged }: IncomeSectionProps) {
+  const money = useMoneyText()
   const [editing, setEditing] = useState<MonthItem | null>(null)
   const [adding, setAdding] = useState<IncomeKind | null>(null)
+  const [distributing, setDistributing] = useState<DistributionSheetState | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const running = useRef(false)
@@ -123,7 +171,7 @@ export default function IncomeSection({ month, householdId, items, profit = null
       onChanged()
       return true
     } catch (failure) {
-      setError(failure instanceof NoCheckingAccountError ? text.noChecking : text.saveError)
+      setError(errorMessage(failure, money))
       return false
     } finally {
       running.current = false
@@ -143,6 +191,21 @@ export default function IncomeSection({ month, householdId, items, profit = null
     if (ok) setEditing(null)
   }
 
+  async function saveDistribution(values: Required<DistributionInput>) {
+    const current = distributing?.distribution
+    const ok = await run(() =>
+      current ? updateDistribution(current.transferGroup, values) : createDistribution(month, values),
+    )
+    if (ok) setDistributing(null)
+  }
+
+  async function removeDistribution() {
+    const current = distributing?.distribution
+    if (!current) return
+    const ok = await run(() => deleteDistribution(current.transferGroup))
+    if (ok) setDistributing(null)
+  }
+
   async function addItem(kind: IncomeKind, values: ItemFormValues) {
     const ok = await run(() => createPlanItem(householdId, kind, values))
     if (ok) setAdding(null)
@@ -157,19 +220,27 @@ export default function IncomeSection({ month, householdId, items, profit = null
   }
   const notes: Partial<Record<IncomeKind, { text: string; tone: string }>> = {
     ...(toReceive > 0 && {
-      business_revenue: { text: text.toReceiveNote(formatAmount(toReceive)), tone: 'tone-estimated' },
+      business_revenue: { text: text.toReceiveNote(money(toReceive)), tone: 'tone-estimated' },
     }),
     ...(salary > 0 && {
-      business_cost: { text: text.ownerSalaryNote(formatAmount(salary)), tone: 'tone-neutral' },
+      business_cost: { text: text.ownerSalaryNote(money(salary)), tone: 'tone-neutral' },
     }),
   }
-  const sheetOpen = editing !== null || adding !== null
+  const sheetOpen = editing !== null || adding !== null || distributing !== null
   const profitCents = netProfit(income)
+  const suggestion = suggestedDistribution(business.balanceCents ?? 0, profitCents, business.distributedCents)
 
   return (
     <section aria-label={text.title} className="month-screen">
       <div className="summary-card" role="group" aria-label={text.summary}>
         <SummaryValue label={text.netProfit} help={text.netProfitHelp} cents={profitCents} />
+        <SummaryValue label={text.distributed} help={text.distributedHelp} cents={business.distributedCents} />
+        <SummaryValue
+          label={text.businessBalance}
+          help={text.businessBalanceHelp}
+          cents={business.balanceCents}
+          empty={text.noBusinessBalance}
+        />
         <SummaryValue label={text.personalIncome} help={text.personalIncomeHelp} cents={personalIncome(income)} />
       </div>
 
@@ -191,7 +262,7 @@ export default function IncomeSection({ month, householdId, items, profit = null
                 key={kind}
                 title={group.title}
                 help={<InfoTip title={group.title} text={group.help} />}
-                aside={<span className="num">{formatAmount(totals[kind])}</span>}
+                aside={<Money cents={totals[kind]} />}
               >
                 {groupItems.length === 0 ? (
                   <p className="card__empty">{text.empty}</p>
@@ -231,14 +302,15 @@ export default function IncomeSection({ month, householdId, items, profit = null
               </Card>
             )
           })}
-          {block.kinds.includes('business_revenue') && (profit || profitCents > 0) && (
-            <ProfitCard
-              current={profitCents}
-              profit={profit}
+          {block.kinds.includes('business_revenue') && (
+            <DistributionsCard
+              business={business}
+              leftCents={Math.max(profitCents - business.distributedCents, 0)}
               busy={busy}
-              onToggle={() =>
-                void run(() => (profit ? undoProfit(month) : receiveProfit(householdId, month, profitCents)))
-              }
+              onOpen={(distribution) => {
+                setError(null)
+                setDistributing({ distribution })
+              }}
             />
           )}
         </section>
@@ -248,11 +320,29 @@ export default function IncomeSection({ month, householdId, items, profit = null
         item={editing && editableItem(editing)}
         onSave={(scope, value, name) => editing && void saveAmount(editing, scope, value, name)}
         onDelete={() => editing && void removeOneOff(editing)}
-        deleteMessage={editing?.transactionId ? text.deletePaid : text.deletePending}
+        deleteMessage={
+          !editing?.transactionId
+            ? text.deletePending
+            : editing.kind === 'personal_income'
+              ? text.deletePaid
+              : text.deletePaidBusiness
+        }
         busy={busy}
         onClose={() => setEditing(null)}
         error={editing ? error : null}
       />
+
+      {distributing && (
+        <DistributionSheet
+          distribution={distributing.distribution}
+          suggestedCents={suggestion}
+          busy={busy}
+          error={error}
+          onSave={(values) => void saveDistribution(values)}
+          onDelete={() => void removeDistribution()}
+          onClose={() => setDistributing(null)}
+        />
+      )}
 
       <ItemFormSheet
         open={adding !== null}
@@ -276,56 +366,149 @@ function metaFor(item: MonthItem) {
   return undefined
 }
 
-function SummaryValue({ label, help, cents }: { label: string; help: string; cents: number }) {
+function SummaryValue({ label, help, cents, empty }: { label: string; help: string; cents: number | null; empty?: string }) {
+  const money = useMoneyText()
+  const value = cents === null ? (empty ?? '') : money(cents)
   return (
     <div>
       <p className="summary-card__label">
         {label}
         <InfoTip title={label} text={help} />
       </p>
-      <p className="summary-card__amount" aria-label={`${label}: ${formatAmount(cents)}`}>
-        {formatAmount(cents)}
+      <p className="summary-card__amount" aria-label={`${label}: ${value}`}>
+        {value}
       </p>
     </div>
   )
 }
 
-type ProfitCardProps = { current: number; profit: ProfitDistribution | null; busy: boolean; onToggle: () => void }
+type DistributionsCardProps = {
+  business: BusinessMonth
+  /** Saldo final previsto − já distribuído, never below 0. */
+  leftCents: number
+  busy: boolean
+  /** null = a new distribution. */
+  onOpen: (distribution: Distribution | null) => void
+}
 
-/** Profit distribution received into checking (ADR-017). Its amount is the net profit, so it is not editable. */
-function ProfitCard({ current, profit, busy, onToggle }: ProfitCardProps) {
-  const received = profit !== null
-  const amount = profit?.amountCents ?? current
+/** The month's profit distributions, Conta PJ → conta corrente (ADR-031). */
+function DistributionsCard({ business, leftCents, busy, onOpen }: DistributionsCardProps) {
+  const money = useMoneyText()
   return (
-    <Card title={text.profit} help={<InfoTip title={text.profit} text={text.profitHelp} />}>
-      <ul className="item-list">
-        <li className={received ? 'item-row item-row--paid' : 'item-row'}>
-          <button
-            type="button"
-            role="checkbox"
-            aria-checked={received}
-            aria-label={text.profitToggle}
-            className="item-row__toggle"
-            disabled={busy}
-            onClick={onToggle}
-          >
-            <span className="item-row__check">{received && <CheckIcon size={16} />}</span>
-          </button>
-          <div className="item-row__body">
-            <span className="item-row__name">{text.profitRow}</span>
-            {!received && (
-              <span className="item-row__meta">
-                <span className="item-row__dot" aria-hidden="true" />
-                <span className="visually-hidden">{text.pending}</span>
-              </span>
-            )}
-          </div>
-          <span className="item-row__amount item-row__amount--static num">{formatAmount(amount)}</span>
-        </li>
-      </ul>
-      {received && amount !== current && (
-        <p className="card__note tone-estimated">{text.profitReceivedNote(formatAmount(amount), formatAmount(current))}</p>
+    <Card
+      title={text.distributions}
+      help={<InfoTip title={text.distributions} text={text.distributionsHelp} />}
+      aside={<Money cents={business.distributedCents} />}
+    >
+      {business.account === null ? (
+        <>
+          <p className="card__empty">{text.noBusiness}</p>
+          <Link to="/contas" className="btn btn--ghost">
+            {text.goToAccounts}
+          </Link>
+        </>
+      ) : (
+        <>
+          {business.distributions.length === 0 ? (
+            <p className="card__empty">{text.noDistributions}</p>
+          ) : (
+            <ul className="tx-list" aria-label={text.distributions}>
+              {business.distributions.map((distribution) => (
+                <li key={distribution.transferGroup} className="tx-row tx-row--action">
+                  <button
+                    type="button"
+                    className="tx-row__open"
+                    aria-label={text.openDistribution(shortDate(distribution.date), money(distribution.amountCents))}
+                    onClick={() => onOpen(distribution)}
+                  >
+                    <div className="tx-row__body">
+                      <span className="tx-row__name">{text.distribution}</span>
+                      <span className="tx-row__meta">{shortDate(distribution.date)}</span>
+                    </div>
+                    <span className="tx-row__amount num"><Money cents={distribution.amountCents} /></span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {leftCents > 0 && <p className="card__note tone-estimated">{text.left(money(leftCents))}</p>}
+          <Button variant="secondary" disabled={busy} onClick={() => onOpen(null)}>
+            <PlusIcon size={20} />
+            {text.distribute}
+          </Button>
+        </>
       )}
     </Card>
+  )
+}
+
+type DistributionSheetProps = {
+  /** null = a new distribution. */
+  distribution: Distribution | null
+  /** Prefill of a new distribution: min(Saldo da Conta PJ, saldo final previsto − já distribuído). */
+  suggestedCents: number
+  busy: boolean
+  error: string | null
+  onSave: (values: Required<DistributionInput>) => void
+  onDelete: () => void
+  onClose: () => void
+}
+
+/** "Registrar distribuição" / "Editar distribuição": amount and date; several per month allowed. */
+function DistributionSheet({ distribution, suggestedCents, busy, error, onSave, onDelete, onClose }: DistributionSheetProps) {
+  const money = useMoneyText()
+  const title = distribution ? text.editDistribution : text.distribute
+  const [amount, setAmount] = useState(distribution?.amountCents ?? suggestedCents)
+  const [date, setDate] = useState(distribution?.date ?? localDate())
+  const [errors, setErrors] = useState<{ amount?: string; date?: string }>({})
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const found = {
+      amount: amount <= 0 ? text.errors.amount : undefined,
+      date: /^\d{4}-\d{2}-\d{2}$/.test(date) ? undefined : text.errors.date,
+    }
+    setErrors(found)
+    if (found.amount || found.date) return
+    onSave({ amountCents: amount, date })
+  }
+
+  return (
+    <BottomSheet
+      open
+      title={title}
+      onClose={onClose}
+      action={
+        <Button variant="ghost" onClick={onClose}>
+          {text.cancel}
+        </Button>
+      }
+    >
+      <form className="item-form" aria-label={title} noValidate onSubmit={handleSubmit}>
+        <div>
+          <AmountInput label={text.amount} value={amount} onChange={setAmount} autoFocus />
+          {errors.amount && (
+            <p className="field__error" role="alert">
+              {errors.amount}
+            </p>
+          )}
+          {!distribution && <p className="field__help">{text.amountHelp(money(suggestedCents))}</p>}
+        </div>
+        <Field label={text.date} error={errors.date}>
+          {(control) => (
+            <input {...control} className="input" type="date" value={date} onChange={(event) => setDate(event.target.value)} />
+          )}
+        </Field>
+        {error && (
+          <p className="field__error" role="alert">
+            {error}
+          </p>
+        )}
+        <Button type="submit" block disabled={busy}>
+          {text.save}
+        </Button>
+        {distribution && <ConfirmDelete message={text.deleteDistribution} busy={busy} onConfirm={onDelete} />}
+      </form>
+    </BottomSheet>
   )
 }

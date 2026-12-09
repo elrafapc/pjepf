@@ -1,11 +1,13 @@
 // "Projeção do fim do mês" (SCREENS.md, ADR-025): what the checking account should hold on the
 // last day of the month. First card of Mês → Plano now, and of Início with T17.
 
+import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import type { Projection } from '../domain/projection.ts'
 import { Card } from '../ui/Card.tsx'
-import { formatAmount } from '../ui/format.ts'
 import { InfoTip } from '../ui/InfoTip.tsx'
+import { Money } from '../ui/Money.tsx'
+import { useMoneyText } from '../ui/useMoneyText.ts'
 
 const text = {
   title: 'Projeção do fim do mês',
@@ -22,8 +24,8 @@ const text = {
 }
 
 /** "+ R$ 10,00" / "− R$ 10,00": the sign of the line, then the amount. */
-function signed(sign: '+' | '−', cents: number): string {
-  return cents === 0 ? formatAmount(0) : `${sign} ${formatAmount(cents)}`
+function SignedLine({ sign, cents }: { sign: '+' | '−'; cents: number }) {
+  return cents === 0 ? <Money cents={0} /> : <><span className="num">{sign} </span><Money cents={cents} /></>
 }
 
 type ProjectionCardProps = {
@@ -32,6 +34,7 @@ type ProjectionCardProps = {
 }
 
 export function ProjectionCard({ projection }: ProjectionCardProps) {
+  const money = useMoneyText()
   const help = <InfoTip title={text.title} text={text.help} />
   if (!projection) {
     return (
@@ -44,12 +47,12 @@ export function ProjectionCard({ projection }: ProjectionCardProps) {
     )
   }
 
-  const lines: [string, string][] = [
-    [text.balance, formatAmount(projection.checkingBalanceCents)],
-    [text.toReceive, signed('+', projection.toReceiveCents)],
-    [text.toPay, signed('−', projection.toPayCents)],
-    [text.daily, signed('−', projection.dailyRemainingCents)],
-    [text.savings, signed('−', projection.savingsToTransferCents)],
+  const lines: [string, ReactNode][] = [
+    [text.balance, <Money cents={projection.checkingBalanceCents} />],
+    [text.toReceive, <SignedLine sign="+" cents={projection.toReceiveCents} />],
+    [text.toPay, <SignedLine sign="−" cents={projection.toPayCents} />],
+    [text.daily, <SignedLine sign="−" cents={projection.dailyRemainingCents} />],
+    [text.savings, <SignedLine sign="−" cents={projection.savingsToTransferCents} />],
   ]
   const negative = projection.projectedCents < 0
 
@@ -59,7 +62,7 @@ export function ProjectionCard({ projection }: ProjectionCardProps) {
         {lines.map(([label, amount]) => (
           <div key={label} className="ledger__line">
             <dt className="t-body">{label}</dt>
-            <dd className="num">{amount}</dd>
+            <dd>{amount}</dd>
           </div>
         ))}
       </dl>
@@ -67,13 +70,13 @@ export function ProjectionCard({ projection }: ProjectionCardProps) {
         <p className="ledger__result-label">{text.result}</p>
         <p
           className={`t-amount-xl num${negative ? ' tone-alert' : ''}`}
-          aria-label={`${text.result}: ${formatAmount(projection.projectedCents)}`}
+          aria-label={`${text.result}: ${money(projection.projectedCents)}`}
         >
-          {formatAmount(projection.projectedCents)}
+          {money(projection.projectedCents)}
         </p>
         {negative && (
           <p className="t-label tone-alert" role="status">
-            {text.shortfall(formatAmount(projection.shortfallCents))}
+            {text.shortfall(money(projection.shortfallCents))}
           </p>
         )}
       </div>

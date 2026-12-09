@@ -46,7 +46,7 @@ import { addMonths, compareMonths, isMonth, monthLabel, type Month } from '../do
 import { Button } from '../ui/Button.tsx'
 import { Card as CardBox } from '../ui/Card.tsx'
 import { Chip } from '../ui/Chip.tsx'
-import { formatAmount } from '../ui/format.ts'
+import { useMoneyText } from '../ui/useMoneyText.ts'
 import { ChevronLeftIcon, PlusIcon } from '../ui/icons.tsx'
 
 const text = {
@@ -104,6 +104,7 @@ function defaultMonth(data: Data, months: Month[], today: string, open: Month): 
 }
 
 export default function Cards() {
+  const money = useMoneyText()
   const { id = '' } = useParams()
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
@@ -241,7 +242,7 @@ export default function Cards() {
           {shown.map((item) => (
             <Chip key={item} selected={item === month} onClick={() => setSelected(item)}>
               <span className="num">
-                {text.chip(monthLabel(item), formatAmount(statementSummary(transactions, item).totalCents))}
+                {text.chip(monthLabel(item), money(statementSummary(transactions, item).totalCents))}
               </span>
             </Chip>
           ))}
@@ -282,7 +283,7 @@ export default function Cards() {
           <ul className="tx-list" aria-label={text.preloaded}>
             {preloaded.map((transaction) => {
               const rowMonth = monthLabel(transaction.invoiceMonth ?? '')
-              const amount = formatAmount(-transaction.amountCents)
+              const amount = money(-transaction.amountCents)
               return (
                 <li key={transaction.id} className="tx-row tx-row--action">
                   <button

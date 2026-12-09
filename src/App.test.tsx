@@ -64,6 +64,22 @@ beforeEach(() => {
 })
 
 describe('App', () => {
+  it('signs out after 15 minutes idle and tells why on Login', () => {
+    vi.useFakeTimers()
+    try {
+      renderAt('/')
+      act(() => emit(user))
+      expect(screen.getByRole('heading', { name: 'Início' })).toBeInTheDocument()
+      act(() => vi.advanceTimersByTime(15 * 60 * 1000))
+      expect(signOut).toHaveBeenCalledTimes(1)
+      act(() => emit(null))
+      expect(screen.getByRole('button', { name: 'Entrar' })).toBeInTheDocument()
+      expect(screen.getByText('Sua sessão foi encerrada por inatividade.')).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('shows loading until the session is resolved', () => {
     renderAt('/')
     expect(screen.getByText('Carregando…')).toBeInTheDocument()

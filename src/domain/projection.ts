@@ -2,7 +2,8 @@
 // arguments; computed on every render, never stored.
 //
 //   projected = checking balance now
-//             + income not yet received (owner's salary, personal income, profit distribution)
+//             + income not yet in checking: owner's salary not yet paid, personal income not yet
+//               received, and max(0, planned net profit − distributed this month) (ADR-031)
 //             − outflows not yet paid (fixed, other outflows, contributions, card statements due)
 //             − daily envelope remaining (never below 0)
 //             − planned savings not yet transferred (never below 0)
@@ -21,8 +22,8 @@ export type ProjectionInput = {
   checkingBalanceCents: number
   /** The month's items, as buildMonth returns them. */
   items: readonly ProjectionItem[]
-  /** Whether the month's profit distribution was already received (ADR-017). */
-  profitReceived: boolean
+  /** Positive cents distributed from the business account to checking in the month (ADR-031). */
+  profitDistributedCents: number
   /** What is left to pay on the card statements due in the month. */
   cardsRemainingCents: number
   envelopeCents: number
@@ -48,7 +49,7 @@ export type Projection = {
 
 export function projectMonthEnd(input: ProjectionInput): Projection {
   const pending = input.items.filter((item) => item.status === 'pending')
-  const profitToReceive = input.profitReceived ? 0 : Math.max(netProfit(input.items), 0)
+  const profitToReceive = Math.max(netProfit(input.items) - input.profitDistributedCents, 0)
   const toReceiveCents = pending.reduce((total, item) => total + checkingIncome(item), 0) + profitToReceive
   const toPayCents =
     pending.reduce((total, item) => total + checkingOutflow(item), 0) + Math.max(input.cardsRemainingCents, 0)

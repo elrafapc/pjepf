@@ -1,4 +1,5 @@
-// Checking account and savings boxes ("caixinhas"). Cards are created in src/data/cards.ts.
+// Checking account, business account ("Conta PJ", ADR-031) and savings boxes ("caixinhas").
+// Cards are created in src/data/cards.ts.
 // The balance is never a column: the opening balance is set once, at creation, and every
 // later change is a transaction (ADR-007). So there is no way to edit it here.
 
@@ -24,10 +25,10 @@ export type Account = {
 }
 
 export type NewAccount = {
-  type: Extract<AccountType, 'checking' | 'savings'>
+  type: Extract<AccountType, 'checking' | 'savings' | 'business'>
   name: string
   bank?: string | null
-  /** Signed cents; a checking account may start overdrawn. */
+  /** Signed cents; a checking or business account may start overdrawn. */
   openingBalanceCents: number
   /** 'YYYY-MM-DD'; defaults to today in the database. */
   openingDate?: string
@@ -40,6 +41,14 @@ export class NoCheckingAccountError extends Error {
   constructor() {
     super('The household has no checking account')
     this.name = 'NoCheckingAccountError'
+  }
+}
+
+/** Thrown when a business item is settled and the household has no Conta PJ yet (ADR-031). */
+export class NoBusinessAccountError extends Error {
+  constructor() {
+    super('The household has no business account')
+    this.name = 'NoBusinessAccountError'
   }
 }
 
@@ -79,18 +88,35 @@ export async function getAccount(id: string): Promise<Account> {
   return toAccount(data)
 }
 
-/** The household's checking account, or null when it has none yet. */
-export async function getCheckingAccount(): Promise<Account | null> {
+/** The household's first active account of a single-account type, or null. */
+async function getSingleAccount(type: 'checking' | 'business'): Promise<Account | null> {
   const { data, error } = await getClient()
     .from('accounts')
     .select(ACCOUNT_COLUMNS)
-    .eq('type', 'checking')
+    .eq('type', type)
     .eq('archived', false)
     .order('created_at')
     .limit(1)
     .maybeSingle<AccountRow>()
-  if (error) throw new Error(`Failed to load checking account: ${error.message}`)
+  if (error) throw new Error(`Failed to load ${type} account: ${error.message}`)
   return data ? toAccount(data) : null
+}
+
+/** The household's checking account, or null when it has none yet. */
+export async function getCheckingAccount(): Promise<Account | null> {
+  return getSingleAccount('checking')
+}
+
+/** The household's business account (Conta PJ), or null when it has none yet. */
+export async function getBusinessAccount(): Promise<Account | null> {
+  return getSingleAccount('business')
+}
+
+/** Like getBusinessAccount, but throws NoBusinessAccountError when there is none. */
+export async function requireBusinessAccount(): Promise<Account> {
+  const account = await getBusinessAccount()
+  if (!account) throw new NoBusinessAccountError()
+  return account
 }
 
 /** Like getCheckingAccount, but throws NoCheckingAccountError when there is none. */
@@ -100,7 +126,7 @@ export async function requireCheckingAccount(): Promise<Account> {
   return account
 }
 
-/** Creates the checking account (one per household) or a savings box. */
+/** Creates the checking account or the business account (one each per household) or a savings box. */
 export async function createAccount(householdId: string, input: NewAccount): Promise<Account> {
   const name = input.name.trim()
   if (!name) throw new Error('Name is required')
@@ -114,6 +140,9 @@ export async function createAccount(householdId: string, input: NewAccount): Pro
   }
   if (input.type === 'checking' && (await getCheckingAccount())) {
     throw new Error('The household already has a checking account')
+  }
+  if (input.type === 'business' && (await getBusinessAccount())) {
+    throw new Error('The household already has a business account')
   }
   const { data, error } = await getClient()
     .from('accounts')

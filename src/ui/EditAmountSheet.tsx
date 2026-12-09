@@ -6,7 +6,7 @@ import { Button } from './Button.tsx'
 import { Chip } from './Chip.tsx'
 import { ConfirmDelete } from './ConfirmDelete.tsx'
 import { Field } from './Field.tsx'
-import { formatAmount } from './format.ts'
+import { Money } from './Money.tsx'
 
 /**
  * month = only this month; from_month = this month on; end_from_month = item stops from this month on.
@@ -121,7 +121,7 @@ function EditAmountForm({
         {isPercent ? (
           <>
             <p className="t-body">
-              {text.thisMonth}: <span className="num">{formatAmount(item.amount)}</span>
+              {text.thisMonth}: <Money cents={item.amount} />
               {item.caption && <span className="t-caption tone-neutral"> · {item.skipped ? text.skipped : item.caption}</span>}
             </p>
             <Field label={text.percent} help={text.percentHelp} error={percentError}>

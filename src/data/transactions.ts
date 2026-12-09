@@ -7,6 +7,8 @@
 //   yield       savings +X (yield)
 //   withdrawal  savings −X (withdrawal, reason required) → checking +X (transfer, same reason)
 // Reconciliation (ADR-009): an adjustment for the difference, shown as "não identificado".
+// Plan items settled from the month (ADR-017, ADR-018, ADR-031) are income or expenses on checking
+// or the business account, or, for the owner's salary, a transfer business → checking.
 
 import { balance, reconciliationAdjustment, transactionOrigin } from '../domain/balances.ts'
 import { monthOf, type Month } from '../domain/month.ts'
@@ -150,6 +152,28 @@ export async function deleteTransaction(id: string): Promise<void> {
   if (error) throw new Error(`Failed to delete transaction: ${error.message}`)
 }
 
+/** Deletes every leg of a transfer. */
+export async function deleteTransferGroup(transferGroup: string): Promise<void> {
+  const { error } = await getClient().from('transactions').delete().eq('transfer_group', transferGroup)
+  if (error) throw new Error(`Failed to delete transfer: ${error.message}`)
+}
+
+/**
+ * Deletes a transaction created by the month plan; when it is one leg of a transfer (the owner's
+ * salary, ADR-031), the other leg goes with it. Does nothing when it is already gone.
+ */
+export async function deletePlanTransaction(id: string): Promise<void> {
+  const { data, error } = await getClient()
+    .from('transactions')
+    .select('id, transfer_group')
+    .eq('id', id)
+    .maybeSingle<Pick<TransactionRow, 'id' | 'transfer_group'>>()
+  if (error) throw new Error(`Failed to load transaction: ${error.message}`)
+  if (!data) return
+  if (data.transfer_group) await deleteTransferGroup(data.transfer_group)
+  else await deleteTransaction(id)
+}
+
 export async function getTransaction(id: string): Promise<Transaction> {
   const { data, error } = await getClient()
     .from('transactions')
@@ -224,6 +248,13 @@ export async function deleteManualTransaction(id: string): Promise<void> {
 
 function requireType(account: Account, type: Account['type'], role: string): void {
   if (account.type !== type) throw new Error(`${role} must be a ${type} account`)
+}
+
+/** Plan income and expenses land on checking or on the business account (ADR-031). */
+function requirePlanAccount(account: Account): void {
+  if (account.type !== 'checking' && account.type !== 'business') {
+    throw new Error('Account must be a checking or business account')
+  }
 }
 
 /** Deposit into a savings box: a transfer out of checking into the box. */
@@ -313,7 +344,10 @@ export type PlanIncome = {
   date?: string
 }
 
-/** Income into checking from the month plan (ADR-017): a received item or the profit distribution. */
+/**
+ * Income from the month plan: a received personal-income item into checking (ADR-017) or
+ * business revenue into the business account (ADR-031).
+ */
 export async function createPlanIncome({
   account,
   amountCents,
@@ -322,7 +356,7 @@ export async function createPlanIncome({
   monthEntryId = null,
   date = localDate(),
 }: PlanIncome): Promise<Transaction> {
-  requireType(account, 'checking', 'Account')
+  requirePlanAccount(account)
   assertPositiveCents(amountCents)
   assertMonth(month)
   assertDate(date)
@@ -341,8 +375,9 @@ export async function createPlanIncome({
 export type PlanExpense = PlanIncome
 
 /**
- * Expense out of checking from the month plan (ADR-018): a fixed expense or other outflow
- * marked paid. amountCents is positive; the transaction is stored negative.
+ * Expense from the month plan: a fixed expense or other outflow out of checking (ADR-018), or a
+ * business cost out of the business account (ADR-031). amountCents is positive; the
+ * transaction is stored negative.
  */
 export async function createPlanExpense({
   account,
@@ -352,7 +387,7 @@ export async function createPlanExpense({
   monthEntryId = null,
   date = localDate(),
 }: PlanExpense): Promise<Transaction> {
-  requireType(account, 'checking', 'Account')
+  requirePlanAccount(account)
   assertPositiveCents(amountCents)
   assertMonth(month)
   assertDate(date)
@@ -366,6 +401,57 @@ export async function createPlanExpense({
     description,
     month_entry_id: monthEntryId,
   })
+}
+
+export type BusinessTransfer = {
+  business: Account
+  checking: Account
+  /** Positive cents. */
+  amountCents: number
+  /** Month the money belongs to (competence). */
+  month: Month
+  description: string
+  /** The owner's salary carries its month entry; a profit distribution has none. */
+  monthEntryId?: string | null
+  date?: string
+}
+
+/**
+ * Money from the business account to checking (ADR-031): the owner's salary or a profit
+ * distribution. Two legs sharing a transfer_group, saved in one request. Returns
+ * [business leg, checking leg].
+ */
+export async function createBusinessTransfer({
+  business,
+  checking,
+  amountCents,
+  month,
+  description,
+  monthEntryId = null,
+  date = localDate(),
+}: BusinessTransfer): Promise<[Transaction, Transaction]> {
+  requireType(business, 'business', 'Source')
+  requireType(checking, 'checking', 'Destination')
+  assertPositiveCents(amountCents)
+  assertMonth(month)
+  assertDate(date)
+  const common = {
+    household_id: business.householdId,
+    date,
+    competence_month: month,
+    type: 'transfer' as const,
+    description,
+    transfer_group: crypto.randomUUID(),
+    month_entry_id: monthEntryId,
+  }
+  const legs = await insertRows([
+    { ...common, account_id: business.id, amount_cents: -amountCents },
+    { ...common, account_id: checking.id, amount_cents: amountCents },
+  ])
+  const out = legs.find((leg) => leg.accountId === business.id)
+  const into = legs.find((leg) => leg.accountId === checking.id)
+  if (!out || !into) throw new Error('Failed to save transfer: nothing returned')
+  return [out, into]
 }
 
 export type DailyExpense = {

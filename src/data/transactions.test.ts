@@ -5,7 +5,7 @@ const db = vi.hoisted(() => ({ fake: undefined as unknown as FakeSupabase }))
 vi.mock('./client.ts', () => ({ getClient: () => db.fake.client }))
 
 const { createAccount } = await import('./accounts.ts')
-const { createDailyExpense, createPlanExpense, createPlanIncome, deleteManualTransaction, deleteTransaction, updateManualTransaction, deposit, getBalance, listMovements, listTransactions, localDate, recordYield, reconcile, withdraw } =
+const { createBusinessTransfer, createDailyExpense, createPlanExpense, deletePlanTransaction, createPlanIncome, deleteManualTransaction, deleteTransaction, updateManualTransaction, deposit, getBalance, listMovements, listTransactions, localDate, recordYield, reconcile, withdraw } =
   await import('./transactions.ts')
 const { balancesByAccount } = await import('../domain/balances.ts')
 
@@ -163,10 +163,10 @@ describe('createPlanExpense', () => {
     expect(await getBalance(checking)).toBe(75_000)
   })
 
-  it('only comes out of a checking account, with a positive amount and valid month', async () => {
+  it('only comes out of a checking or business account, with a positive amount and valid month', async () => {
     const { checking, box } = await setup()
     await expect(createPlanExpense({ account: box, amountCents: 1, month: '2026-11-01', description: 'x' })).rejects.toThrow(
-      'Account must be a checking account',
+      'Account must be a checking or business account',
     )
     await expect(createPlanExpense({ account: checking, amountCents: 0, month: '2026-11-01', description: 'x' })).rejects.toThrow(
       'Invalid amount',
@@ -191,10 +191,10 @@ describe('createPlanIncome / listTransactions / deleteTransaction', () => {
     expect(income).toMatchObject({ type: 'income', amountCents: 50_000, competenceMonth: '2026-11-01', monthEntryId: 'entry-1', date: DATE })
   })
 
-  it('only goes into a checking account', async () => {
+  it('only goes into a checking or business account', async () => {
     const { box } = await setup()
     await expect(createPlanIncome({ account: box, amountCents: 1, month: '2026-11-01', description: 'x' })).rejects.toThrow(
-      'Account must be a checking account',
+      'Account must be a checking or business account',
     )
   })
 
@@ -287,5 +287,62 @@ describe('updateManualTransaction / deleteManualTransaction (T11a)', () => {
       await expect(deleteManualTransaction(transaction.id)).rejects.toThrow('Only daily expenses, adjustments and pre-loaded statements')
     }
     expect(db.fake.tables.transactions).toHaveLength(4)
+  })
+})
+
+describe('business account (ADR-031)', () => {
+  async function setupBusiness() {
+    const { checking } = await setup()
+    const business = await createAccount(HOUSEHOLD, { type: 'business', name: 'Conta PJ', openingBalanceCents: 0 })
+    return { checking, business }
+  }
+
+  it('moves a month through both accounts: revenue, costs, owner salary and a distribution', async () => {
+    const { checking, business } = await setupBusiness()
+    const month = '2026-12-01'
+    await createPlanIncome({ account: business, amountCents: 1_000_000, month, description: 'Receita', date: DATE })
+    await createPlanExpense({ account: business, amountCents: 300_000, month, description: 'Custos', date: DATE })
+    await createBusinessTransfer({ business, checking, amountCents: 100_000, month, description: 'Pró-labore', monthEntryId: 'entry-1', date: DATE })
+    await createBusinessTransfer({ business, checking, amountCents: 400_000, month, description: 'Distribuição de lucro', date: DATE })
+    // 10,000 − 3,000 − 1,000 − 4,000
+    expect(await getBalance(business)).toBe(200_000)
+    // Checking started at 1,000.00 and received 1,000.00 + 4,000.00.
+    expect(await getBalance(checking)).toBe(100_000 + 500_000)
+  })
+
+  it('saves a transfer as two legs sharing a group, both with the month entry', async () => {
+    const { checking, business } = await setupBusiness()
+    const [out, into] = await createBusinessTransfer({
+      business,
+      checking,
+      amountCents: 100_000,
+      month: '2026-11-01',
+      description: 'Pró-labore',
+      monthEntryId: 'entry-1',
+      date: DATE,
+    })
+    expect(out).toMatchObject({ accountId: business.id, amountCents: -100_000, type: 'transfer', monthEntryId: 'entry-1', competenceMonth: '2026-11-01' })
+    expect(into).toMatchObject({ accountId: checking.id, amountCents: 100_000, type: 'transfer', monthEntryId: 'entry-1' })
+    expect(out.transferGroup).toBe(into.transferGroup)
+    expect(out.transferGroup).not.toBeNull()
+  })
+
+  it('refuses the wrong accounts', async () => {
+    const { checking, business } = await setupBusiness()
+    const base = { amountCents: 1, month: '2026-11-01', description: 'x' }
+    await expect(createBusinessTransfer({ ...base, business: checking, checking })).rejects.toThrow('Source must be a business account')
+    await expect(createBusinessTransfer({ ...base, business, checking: business })).rejects.toThrow('Destination must be a checking account')
+  })
+
+  it('deletePlanTransaction removes both legs of a transfer, or the single transaction', async () => {
+    const { checking, business } = await setupBusiness()
+    const [, into] = await createBusinessTransfer({ business, checking, amountCents: 100_000, month: '2026-11-01', description: 'Pró-labore', date: DATE })
+    const income = await createPlanIncome({ account: business, amountCents: 5_000, month: '2026-11-01', description: 'Receita', date: DATE })
+    await deletePlanTransaction(into.id)
+    expect(await getBalance(business)).toBe(5_000)
+    expect(await getBalance(checking)).toBe(100_000)
+    await deletePlanTransaction(income.id)
+    await deletePlanTransaction(income.id)
+    expect(await listTransactions({ accountId: business.id })).toEqual([])
   })
 })

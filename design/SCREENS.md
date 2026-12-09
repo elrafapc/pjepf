@@ -23,7 +23,7 @@ Approved mockup: canvas "Finanças — Telas", artboard Início.
 ### Projeção do fim do mês (card)
 First card of Início and at the top of Mês → Plano. Cash-based: what the checking account should hold on the last day of the month (ADR-025). For the selected month:
 - Saldo atual da conta corrente — checking balance now
-- \+ Entradas a receber — income not yet received this month: pró-labore, distribuição de lucro, entradas pessoais
+- \+ Entradas a receber — income not yet in checking this month: pró-labore not yet paid, entradas pessoais not yet received, and the saldo final previsto not yet distributed (never below 0, ADR-031)
 - − Saídas a pagar — outflows not yet paid: fixas, outras saídas, faturas de cartão com vencimento no mês (what is left to pay), contribuições
 - − Dia a dia restante — daily envelope remaining (0 when the envelope is already spent)
 - − Poupança a transferir — planned savings not yet transferred to a caixinha
@@ -41,11 +41,11 @@ Month pace line `.t-caption`: "No mês: R$ gasto de R$ esperado até hoje" (expe
 
 ## 2. Mês (`/mes`)
 `MonthPicker`, then a 4-tab segmented control: Entradas · Saídas · Cartões · Plano.
-- Entradas: pine summary card (Saldo final | Renda pessoal), then two labeled blocks:
-  - **CNPJ** — Receitas do CNPJ, Custos do CNPJ (pró-labore flagged), Distribuição de lucro (net profit, round "Recebido" checkbox, amount not editable; shown when net profit > 0 or already received)
+- Entradas: pine summary card (Saldo final previsto · Já distribuído no mês · Saldo da Conta PJ, plus Renda pessoal), then two labeled blocks:
+  - **CNPJ** — Receitas do CNPJ (received = enters the Conta PJ), Custos do CNPJ (paid = leaves the Conta PJ; pró-labore flagged, paid = moves Conta PJ → conta corrente), Distribuições de lucro (ADR-031): the month's distributions (date, amount; tap → sheet to edit amount and date or "Excluir" with confirmation) and a secondary "Registrar distribuição" button opening a sheet with the amount prefilled with min(Saldo da Conta PJ, saldo final previsto − já distribuído), editable, and the date (today by default); several per month allowed; more than the Saldo da Conta PJ is refused. Without a Conta PJ, the card says "Cadastre a Conta PJ em Contas para registrar distribuições." and marking a CNPJ item fails with the same pointer
   - **Pessoa física** — Entradas pessoais (e.g. reimbursements); they go into the checking account and do NOT count in net profit, personal income (base of % items) or budget base
   Each group is a `Card` with an `InfoTip` next to its title, total, `ItemRow`s (badge Recorrente/Avulso/Estimado, caption "até mmm/aaaa" when it ends, round paid checkbox) and "+ Adicionar", which opens `ItemFormSheet` (never an inline form). A percent item (ADR-026) shows the caption "6% da receita do CNPJ" / "10% da renda pessoal" / "10% do lucro do CNPJ", or "Pulado este mês" when skipped
-  Help texts (InfoTip): Receitas do CNPJ "O que a empresa fatura no mês."; Custos do CNPJ "Tudo que a empresa paga, incluindo o pró-labore."; Entradas pessoais "Dinheiro que cai direto na sua conta, fora da empresa (ex.: reembolsos). Não entra no planejamento nem nos itens em % da renda."; Saldo final "Receitas − custos do CNPJ. É o lucro que vai para a sua conta."; Renda pessoal "Pró-labore + saldo final. Base do planejamento e dos itens em % da renda."
+  Help texts (InfoTip): Receitas do CNPJ "O que a empresa fatura no mês."; Custos do CNPJ "Tudo que a empresa paga, incluindo o pró-labore."; Entradas pessoais "Dinheiro que cai direto na sua conta, fora da empresa (ex.: reembolsos). Não entra no planejamento nem nos itens em % da renda."; Saldo final previsto "Receitas − custos do mês."; Já distribuído no mês "Distribuições de lucro da Conta PJ para a conta corrente neste mês."; Saldo da Conta PJ "Dinheiro que está na empresa agora. É o máximo que dá para distribuir."; Renda pessoal "Pró-labore + saldo final. Base do planejamento e dos itens em % da renda."
 - Saídas: Fixas and Outras saídas, same pattern, planned and paid totals. Each item belongs to a budget group (ADR-030): `ItemFormSheet` has a "Grupo do plano" select (default Fixos for Fixas, Outros for Outras saídas); a row in a group other than its card's default shows the group name in its caption. Business costs may be % of Receita do CNPJ; personal outflows % of Lucro do CNPJ or Renda pessoal
 - Cartões: one card per card with the statement due this month, "Informar fatura real", "Pagar fatura"
 - Plano: "Projeção do fim do mês" card first (see Início), then the household's budget groups (destinado · previsto · pago · sobra) and the economic balance; "Fechar mês" button at the end (ADR-030):
@@ -61,6 +61,7 @@ Tapping an amount opens `EditAmountSheet` (percent items: "Pular este mês" and 
 Title "Novo gasto" + "Cancelar"; big amount (40px) with "hoje · débito na conta corrente"; category `Chip`s (most used first); "Pago com" Débito | each card (card shows Parcelas 1x 2x 3x 6x and the per-installment value in the subtitle); optional description; numeric keypad (1–9, 00, 0, ⌫); "Salvar gasto". Compact "Esta semana" card (see Início) below the amount, for Débito only. Target: ≤ 3 taps.
 
 ## 4. Contas (`/contas`)
+- Conta PJ (first card, ADR-031): balance, "Conferir saldo" (enter real balance → adjustment "não identificado"), month statement (receitas, custos, pró-labore and distribuições as "Transferência enviada"); without one: "Nenhuma Conta PJ ainda." + "Cadastrar Conta PJ", whose sheet asks for name, bank and "Saldo atual no banco"
 - Conta corrente: balance, "Conferir saldo" (enter real balance → adjustment "não identificado"), month statement
 - Caixinhas: card each (name, bank, balance, goal `ProgressBar`); detail: movements, Depositar · Rendimento · Resgatar (reason required, shown in `clay`)
 - Cartões: card each (current statement, closing/due days); detail: upcoming statements timeline with committed installments, purchases (tap → edit or delete the whole purchase), "Informar fatura real", "Pagar fatura"; "Editar cartão" (name, bank, days; "Excluir" archives a card with history); "Faturas já existentes": one pre-loaded amount per month (month picker + amount), shown in the statement as "Parcelas anteriores" and summed into it

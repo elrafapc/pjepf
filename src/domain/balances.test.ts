@@ -6,6 +6,7 @@ import {
   checkingMovement,
   checkingOutflow,
   goalProgress,
+  planMovement,
   reconciliationAdjustment,
   transactionOrigin,
 } from './balances.ts'
@@ -116,6 +117,47 @@ describe('checkingOutflow / checkingMovement', () => {
     expect(checkingMovement({ ...base, kind: 'fixed' })).toBe(-100_000)
     expect(checkingMovement({ ...base, kind: 'other_outflow' })).toBe(-100_000)
     expect(checkingMovement({ ...base, kind: 'business_cost' })).toBe(0)
+  })
+})
+
+describe('planMovement', () => {
+  const base = { isOwnerSalary: false, amountCents: 100_000 }
+
+  it('moves business revenue into and business costs out of the business account', () => {
+    expect(planMovement({ ...base, kind: 'business_revenue' })).toEqual({ checking: 0, business: 100_000 })
+    expect(planMovement({ ...base, kind: 'business_cost' })).toEqual({ checking: 0, business: -100_000 })
+  })
+
+  it("moves the owner's salary from the business account to checking", () => {
+    expect(planMovement({ ...base, kind: 'business_cost', isOwnerSalary: true })).toEqual({
+      checking: 100_000,
+      business: -100_000,
+    })
+  })
+
+  it('leaves personal items on checking only', () => {
+    expect(planMovement({ ...base, kind: 'personal_income' })).toEqual({ checking: 100_000, business: 0 })
+    expect(planMovement({ ...base, kind: 'fixed' })).toEqual({ checking: -100_000, business: 0 })
+    expect(planMovement({ ...base, kind: 'other_outflow' })).toEqual({ checking: -100_000, business: 0 })
+  })
+
+  it('moves nothing for a zero amount', () => {
+    expect(planMovement({ ...base, amountCents: 0, kind: 'business_revenue' })).toEqual({ checking: 0, business: 0 })
+  })
+
+  // Fake values: revenue 10,000 received, costs 3,000 paid plus the owner's salary 1,000, distribution 4,000.
+  it('adds up a month in both accounts', () => {
+    const items = [
+      { ...base, kind: 'business_revenue' as const, amountCents: 1_000_000 },
+      { ...base, kind: 'business_cost' as const, amountCents: 300_000 },
+      { ...base, kind: 'business_cost' as const, amountCents: 100_000, isOwnerSalary: true },
+    ]
+    const moves = items.map(planMovement)
+    const distribution = 400_000
+    const business = moves.reduce((total, move) => total + move.business, 0) - distribution
+    const checking = moves.reduce((total, move) => total + move.checking, 0) + distribution
+    expect(business).toBe(200_000)
+    expect(checking).toBe(500_000)
   })
 })
 

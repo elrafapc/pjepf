@@ -18,7 +18,8 @@ import { statementSummary } from '../domain/installments.ts'
 import { monthLabel, type Month } from '../domain/month.ts'
 import { Button } from '../ui/Button.tsx'
 import { Card as CardBox } from '../ui/Card.tsx'
-import { formatAmount } from '../ui/format.ts'
+import { Money } from '../ui/Money.tsx'
+import { useMoneyText } from '../ui/useMoneyText.ts'
 import { CardEditButton, CardFormSheet, PayStatementSheet, StatementPanel, StatementReconcileSheet } from './CardSheets.tsx'
 
 const text = {
@@ -47,6 +48,7 @@ type CardSectionProps = {
 }
 
 export default function CardSection({ month, onChanged }: CardSectionProps) {
+  const money = useMoneyText()
   // undefined = loading; null = failed
   const [loaded, setLoaded] = useState<{ month: Month; data: Data | null } | undefined>(undefined)
   const [version, setVersion] = useState(0)
@@ -143,14 +145,14 @@ export default function CardSection({ month, onChanged }: CardSectionProps) {
       <div className="summary-card" role="group" aria-label={text.total(monthLabel(month))}>
         <div>
           <p className="summary-card__label">{text.total(monthLabel(month))}</p>
-          <p className="summary-card__amount" aria-label={`${text.total(monthLabel(month))}: ${formatAmount(total)}`}>
-            {formatAmount(total)}
+          <p className="summary-card__amount" aria-label={`${text.total(monthLabel(month))}: ${money(total)}`}>
+            <Money cents={total} />
           </p>
         </div>
         <div>
           <p className="summary-card__label">{text.remaining}</p>
-          <p className="summary-card__amount" aria-label={`${text.remaining}: ${formatAmount(remaining)}`}>
-            {remaining > 0 ? formatAmount(remaining) : `✓ ${text.allPaid}`}
+          <p className="summary-card__amount" aria-label={`${text.remaining}: ${money(remaining)}`}>
+            {remaining > 0 ? money(remaining) : `✓ ${text.allPaid}`}
           </p>
         </div>
       </div>

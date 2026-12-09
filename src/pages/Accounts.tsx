@@ -1,4 +1,5 @@
-// Contas (SCREENS.md §4): the checking account, the savings boxes and the cards (T12; a card's
+// Contas (SCREENS.md §4): the business account (Conta PJ, ADR-031), the checking account, the
+// savings boxes and the cards (T12; a card's
 // statements open in src/pages/Cards.tsx).
 // Every balance is opening balance + transactions (ADR-007); nothing here edits a balance.
 // Daily expenses and adjustments in the statement open to be edited or deleted (T11a).
@@ -38,7 +39,9 @@ import { openInvoiceMonth, statementDates, statementSummary } from '../domain/in
 import { addMonths, currentMonth, monthLabel } from '../domain/month.ts'
 import { Button } from '../ui/Button.tsx'
 import { Card } from '../ui/Card.tsx'
-import { formatAmount, shortDate } from '../ui/format.ts'
+import { shortDate } from '../ui/format.ts'
+import { Money } from '../ui/Money.tsx'
+import { useMoneyText } from '../ui/useMoneyText.ts'
 import { PlusIcon } from '../ui/icons.tsx'
 
 const text = {
@@ -48,6 +51,9 @@ const text = {
   loadError: 'Não foi possível carregar as contas.',
   retry: 'Tentar de novo',
   saveError: 'Não foi possível salvar. Tente novamente.',
+  business: 'Conta PJ',
+  noBusiness: 'Nenhuma Conta PJ ainda.',
+  createBusiness: 'Cadastrar Conta PJ',
   checking: 'Conta corrente',
   balance: 'Saldo',
   reconcile: 'Conferir saldo',
@@ -76,15 +82,17 @@ type Data = {
   accounts: Account[]
   balances: Map<string, number>
   statement: Transaction[]
+  /** The Conta PJ's transactions in the current month. */
+  businessStatement: Transaction[]
   /** Every transaction of each card, by card id. */
   cardTransactions: Map<string, Transaction[]>
 }
 
 type Sheet =
-  | { kind: 'new'; type: 'checking' | 'savings' }
+  | { kind: 'new'; type: 'checking' | 'savings' | 'business' }
   | { kind: 'new-card' }
   | { kind: 'edit-card'; cardId: string }
-  | { kind: 'reconcile' }
+  | { kind: 'reconcile'; accountId: string }
   | { kind: 'detail'; accountId: string }
   | { kind: 'move'; accountId: string; action: MovementAction }
   | { kind: 'transaction'; transaction: Transaction }
@@ -92,14 +100,24 @@ type Sheet =
 async function loadData(): Promise<Data> {
   const [accounts, movements] = await Promise.all([listAccounts(), listMovements()])
   const checking = accounts.find((account) => account.type === 'checking')
+  const business = accounts.find((account) => account.type === 'business')
   const month = currentMonth()
   const cards = accounts.filter(isCard)
-  const [statement, ...perCard] = await Promise.all([
-    checking ? listTransactions({ accountId: checking.id, from: month, before: addMonths(month, 1) }) : [],
+  const monthOf = (account: Account | undefined) =>
+    account ? listTransactions({ accountId: account.id, from: month, before: addMonths(month, 1) }) : []
+  const [statement, businessStatement, ...perCard] = await Promise.all([
+    monthOf(checking),
+    monthOf(business),
     ...cards.map((card) => listTransactions({ accountId: card.id })),
   ])
   const cardTransactions = new Map(cards.map((card, index) => [card.id, perCard[index] ?? []]))
-  return { accounts, balances: balancesByAccount(accounts, movements), statement: statement ?? [], cardTransactions }
+  return {
+    accounts,
+    balances: balancesByAccount(accounts, movements),
+    statement: statement ?? [],
+    businessStatement: businessStatement ?? [],
+    cardTransactions,
+  }
 }
 
 export default function Accounts() {
@@ -194,17 +212,20 @@ type BodyProps = {
 }
 
 function AccountsBody({ household, data, sheet, busy, error, open, close, run }: BodyProps) {
+  const money = useMoneyText()
   const checking = data.accounts.find((account) => account.type === 'checking') ?? null
+  const business = data.accounts.find((account) => account.type === 'business') ?? null
   const boxes = data.accounts.filter((account) => account.type === 'savings')
   const cards = data.accounts.filter(isCard)
   const balanceOf = (account: Account) => data.balances.get(account.id) ?? account.openingBalanceCents
   const sheetCard = sheet?.kind === 'edit-card' ? cards.find((card) => card.id === sheet.cardId) : undefined
+  const reconcileAccount = sheet?.kind === 'reconcile' ? data.accounts.find((account) => account.id === sheet.accountId) : undefined
   const sheetAccount =
     sheet && (sheet.kind === 'detail' || sheet.kind === 'move')
       ? data.accounts.find((account) => account.id === sheet.accountId)
       : undefined
 
-  function saveAccount(type: 'checking' | 'savings', values: AccountFormValues) {
+  function saveAccount(type: 'checking' | 'savings' | 'business', values: AccountFormValues) {
     void run(() => createAccount(household.id, { type, ...values }))
   }
 
@@ -234,17 +255,57 @@ function AccountsBody({ household, data, sheet, busy, error, open, close, run }:
 
   return (
     <>
+      {business ? (
+        <Card title={text.business} aside={business.bank}>
+          <p className="stat__label">{text.balance}</p>
+          <p
+            className={balanceOf(business) < 0 ? 'stat__amount stat__amount--negative' : 'stat__amount'}
+            aria-label={`${text.business} · ${text.balance}: ${money(balanceOf(business))}`}
+          >
+            <Money cents={balanceOf(business)} />
+          </p>
+          <div className="account-card__actions">
+            <Button
+              variant="secondary"
+              aria-label={`${text.reconcile} da ${text.business}`}
+              onClick={() => open({ kind: 'reconcile', accountId: business.id })}
+            >
+              {text.reconcile}
+            </Button>
+          </div>
+          <h3 className="block__title account-card__subtitle">{text.statement(monthLabel(month))}</h3>
+          {data.businessStatement.length === 0 ? (
+            <p className="card__empty">{text.noStatement}</p>
+          ) : (
+            <TransactionList
+              transactions={data.businessStatement}
+              accountType="business"
+              label={`${text.business} · ${text.statement(monthLabel(month))}`}
+              onSelect={(transaction) => open({ kind: 'transaction', transaction })}
+            />
+          )}
+        </Card>
+      ) : (
+        <Card title={text.business}>
+          <p className="card__empty">{text.noBusiness}</p>
+          <Button variant="secondary" onClick={() => open({ kind: 'new', type: 'business' })}>
+            <PlusIcon size={20} />
+            {text.createBusiness}
+          </Button>
+        </Card>
+      )}
+
       {checking ? (
         <Card title={text.checking} aside={checking.bank}>
           <p className="stat__label">{text.balance}</p>
           <p
             className={balanceOf(checking) < 0 ? 'stat__amount stat__amount--negative' : 'stat__amount'}
-            aria-label={`${text.balance}: ${formatAmount(balanceOf(checking))}`}
+            aria-label={`${text.balance}: ${money(balanceOf(checking))}`}
           >
-            {formatAmount(balanceOf(checking))}
+            <Money cents={balanceOf(checking)} />
           </p>
           <div className="account-card__actions">
-            <Button variant="secondary" onClick={() => open({ kind: 'reconcile' })}>
+            <Button variant="secondary" onClick={() => open({ kind: 'reconcile', accountId: checking.id })}>
               {text.reconcile}
             </Button>
           </div>
@@ -286,9 +347,9 @@ function AccountsBody({ household, data, sheet, busy, error, open, close, run }:
               <Card key={box.id} title={box.name} aside={box.bank}>
                 <p
                   className={balanceOf(box) < 0 ? 'stat__amount stat__amount--negative' : 'stat__amount'}
-                  aria-label={`${text.balance}: ${formatAmount(balanceOf(box))}`}
+                  aria-label={`${text.balance}: ${money(balanceOf(box))}`}
                 >
-                  {formatAmount(balanceOf(box))}
+                  <Money cents={balanceOf(box)} />
                 </p>
                 {box.goalCents !== null && <GoalBar balanceCents={balanceOf(box)} goalCents={box.goalCents} />}
                 <Button variant="ghost" aria-label={text.open(box.name)} onClick={() => open({ kind: 'detail', accountId: box.id })}>
@@ -331,8 +392,8 @@ function AccountsBody({ household, data, sheet, busy, error, open, close, run }:
                   }
                 >
                   <p className="stat__label">{label}</p>
-                  <p className="stat__amount num" aria-label={`${label}: ${formatAmount(summary.totalCents)}`}>
-                    {formatAmount(summary.totalCents)}
+                  <p className="stat__amount num" aria-label={`${label}: ${money(summary.totalCents)}`}>
+                    <Money cents={summary.totalCents} />
                   </p>
                   <p className="card__note tone-neutral">{text.dates(shortDate(dates.closingDate), shortDate(dates.dueDate))}</p>
                   <Link to={`/contas/cartoes/${card.id}`} className="btn btn--ghost" aria-label={text.openCard(card.name)}>
@@ -377,18 +438,19 @@ function AccountsBody({ household, data, sheet, busy, error, open, close, run }:
           onClose={close}
         />
       )}
-      {sheet?.kind === 'reconcile' && checking && (
+      {reconcileAccount && (
         <ReconcileSheet
-          recordedCents={balanceOf(checking)}
+          recordedCents={balanceOf(reconcileAccount)}
           busy={busy}
           error={error}
-          onSave={(real) => void run(() => reconcile(checking.id, real))}
+          onSave={(real) => void run(() => reconcile(reconcileAccount.id, real))}
           onClose={close}
         />
       )}
       {sheet?.kind === 'transaction' && (
         <TransactionSheet
           transaction={sheet.transaction}
+          accountType={sheet.transaction.accountId === business?.id ? 'business' : 'checking'}
           busy={busy}
           error={error}
           onSave={(edit) => void run(() => updateManualTransaction(sheet.transaction.id, edit))}

@@ -7,6 +7,7 @@ import {
   ownerSalary,
   personalIncome,
   revenueToReceive,
+  suggestedDistribution,
   type IncomeItem,
 } from './business.ts'
 
@@ -67,5 +68,20 @@ describe('business income', () => {
       item('business_cost', 10_000),
     ]
     expect(revenueToReceive(items)).toBe(300_000)
+  })
+})
+
+describe('suggestedDistribution', () => {
+  it('is what is left to distribute, capped at the business balance', () => {
+    // Net profit 7,000, 4,000 already distributed: 3,000 left, the account holds 5,000.
+    expect(suggestedDistribution(500_000, 700_000, 400_000)).toBe(300_000)
+    // A cost above plan left only 2,000 in the account.
+    expect(suggestedDistribution(200_000, 700_000, 400_000)).toBe(200_000)
+  })
+
+  it('is never negative', () => {
+    expect(suggestedDistribution(-10_000, 700_000, 0)).toBe(0)
+    expect(suggestedDistribution(500_000, 300_000, 400_000)).toBe(0)
+    expect(suggestedDistribution(500_000, -100_000, 0)).toBe(0)
   })
 })

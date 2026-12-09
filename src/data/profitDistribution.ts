@@ -1,76 +1,139 @@
-// The month's profit distribution ("saldo final" leaving the business) received into checking
-// (ADR-017). Net profit is computed from the plan, so there is no month entry for it: the
-// income transaction is linked from month_settings.profit_transaction_id (migration 0003).
+// Profit distributions (ADR-031): money the owner takes out of the business account (Conta PJ)
+// into checking. Each one is a transfer business → checking without a month entry, with any
+// amount and date; a month may have any number of them, and its competence is the month it was
+// registered for (Mês → Entradas). The business account holds no other transfer without a month
+// entry, which is what tells a distribution apart (the owner's salary carries its month entry).
 
 import type { Month } from '../domain/month.ts'
-import { requireCheckingAccount } from './accounts.ts'
+import { getBusinessAccount, requireBusinessAccount, requireCheckingAccount, type Account } from './accounts.ts'
 import { getClient } from './client.ts'
 import { assertMonth } from './recurring.ts'
-import { createPlanIncome, deleteTransaction } from './transactions.ts'
-import type { MonthSettingsRow, TransactionRow } from './types.ts'
+import {
+  assertDate,
+  assertPositiveCents,
+  createBusinessTransfer,
+  deleteTransferGroup,
+  getBalance,
+  localDate,
+  TRANSACTION_COLUMNS,
+  toTransaction,
+} from './transactions.ts'
+import type { TransactionRow } from './types.ts'
 
-/** Description of the income transaction, shown as is in the account statement. */
+/** Description of both legs, shown as is in the account statements. */
 export const PROFIT_DESCRIPTION = 'Distribuição de lucro'
 
-export type ProfitDistribution = {
-  transactionId: string
-  /** What was received (the net profit when it was marked). */
+export type Distribution = {
+  /** Identifies the distribution (both legs share it). */
+  transferGroup: string
+  date: string
+  /** Positive cents. */
   amountCents: number
 }
 
-async function getSettings(month: Month): Promise<Pick<MonthSettingsRow, 'id' | 'profit_transaction_id'> | null> {
-  const { data, error } = await getClient()
-    .from('month_settings')
-    .select('id, profit_transaction_id')
-    .eq('month', month)
-    .maybeSingle<Pick<MonthSettingsRow, 'id' | 'profit_transaction_id'>>()
-  if (error) throw new Error(`Failed to load month settings: ${error.message}`)
-  return data
+export type DistributionInput = {
+  /** Positive cents. */
+  amountCents: number
+  /** 'YYYY-MM-DD'; defaults to today. */
+  date?: string
 }
 
-/** The month's received profit distribution, or null when not received. */
-export async function getProfitDistribution(month: Month): Promise<ProfitDistribution | null> {
-  assertMonth(month)
-  const transactionId = (await getSettings(month))?.profit_transaction_id
-  if (!transactionId) return null
+/** Thrown when a distribution is larger than what the business account holds. */
+export class DistributionTooLargeError extends Error {
+  constructor(readonly availableCents: number) {
+    super(`The distribution is larger than the business balance (${availableCents})`)
+    this.name = 'DistributionTooLargeError'
+  }
+}
+
+export type BusinessMonth = {
+  /** Null when the household has no business account yet. */
+  account: Account | null
+  /** The business account's balance now; null without one. */
+  balanceCents: number | null
+  /** The month's distributions, oldest first. */
+  distributions: Distribution[]
+  /** Sum of the month's distributions. */
+  distributedCents: number
+}
+
+async function listDistributions(business: Account, month: Month): Promise<Distribution[]> {
   const { data, error } = await getClient()
     .from('transactions')
-    .select('id, amount_cents')
-    .eq('id', transactionId)
-    .maybeSingle<Pick<TransactionRow, 'id' | 'amount_cents'>>()
-  if (error) throw new Error(`Failed to load profit distribution: ${error.message}`)
-  return data ? { transactionId: data.id, amountCents: Number(data.amount_cents) } : null
+    .select(TRANSACTION_COLUMNS)
+    .eq('account_id', business.id)
+    .eq('type', 'transfer')
+    .eq('competence_month', month)
+    .is('month_entry_id', null)
+    .order('date')
+    .order('created_at')
+  if (error) throw new Error(`Failed to load profit distributions: ${error.message}`)
+  return ((data ?? []) as TransactionRow[])
+    .map(toTransaction)
+    .filter((leg) => leg.amountCents < 0 && leg.transferGroup !== null)
+    .map((leg) => ({ transferGroup: leg.transferGroup!, date: leg.date, amountCents: -leg.amountCents }))
 }
 
-/** Marks the month's net profit received: income in checking, linked from month_settings. */
-export async function receiveProfit(householdId: string, month: Month, amountCents: number): Promise<ProfitDistribution> {
+/** What Mês → Entradas shows about the business account: balance now and the month's distributions. */
+export async function getBusinessMonth(month: Month): Promise<BusinessMonth> {
   assertMonth(month)
-  const existing = await getProfitDistribution(month)
-  if (existing) return existing
-  const account = await requireCheckingAccount()
-  const transaction = await createPlanIncome({ account, amountCents, month, description: PROFIT_DESCRIPTION })
-  const { error } = await getClient()
-    .from('month_settings')
-    .upsert(
-      { household_id: householdId, month, profit_transaction_id: transaction.id },
-      { onConflict: 'household_id,month' },
-    )
-  if (error) {
-    await deleteTransaction(transaction.id).catch(() => undefined)
-    throw new Error(`Failed to save profit distribution: ${error.message}`)
+  const account = await getBusinessAccount()
+  if (!account) return { account: null, balanceCents: null, distributions: [], distributedCents: 0 }
+  const [balanceCents, distributions] = await Promise.all([getBalance(account), listDistributions(account, month)])
+  return {
+    account,
+    balanceCents,
+    distributions,
+    distributedCents: distributions.reduce((total, distribution) => total + distribution.amountCents, 0),
   }
-  return { transactionId: transaction.id, amountCents: transaction.amountCents }
 }
 
-/** Undoes receiveProfit: deletes the income (the database clears the link). */
-export async function undoProfit(month: Month): Promise<void> {
+/** "Registrar distribuição": a transfer business → checking for the month. Refused above the business balance. */
+export async function createDistribution(month: Month, { amountCents, date = localDate() }: DistributionInput): Promise<Distribution> {
   assertMonth(month)
-  const settings = await getSettings(month)
-  if (!settings?.profit_transaction_id) return
-  await deleteTransaction(settings.profit_transaction_id)
-  const { error } = await getClient()
-    .from('month_settings')
-    .update({ profit_transaction_id: null })
-    .eq('id', settings.id)
-  if (error) throw new Error(`Failed to undo profit distribution: ${error.message}`)
+  assertPositiveCents(amountCents)
+  assertDate(date)
+  const business = await requireBusinessAccount()
+  const checking = await requireCheckingAccount()
+  const available = await getBalance(business)
+  if (amountCents > available) throw new DistributionTooLargeError(available)
+  const [out] = await createBusinessTransfer({ business, checking, amountCents, month, description: PROFIT_DESCRIPTION, date })
+  return { transferGroup: out.transferGroup!, date: out.date, amountCents }
+}
+
+async function getLegs(transferGroup: string): Promise<TransactionRow[]> {
+  const { data, error } = await getClient().from('transactions').select(TRANSACTION_COLUMNS).eq('transfer_group', transferGroup)
+  if (error) throw new Error(`Failed to load profit distribution: ${error.message}`)
+  const legs = (data ?? []) as TransactionRow[]
+  if (legs.length !== 2 || legs.some((leg) => leg.type !== 'transfer' || leg.month_entry_id !== null)) {
+    throw new Error('Not a profit distribution')
+  }
+  return legs
+}
+
+/** Changes a distribution's amount and date (its month stays). Refused above what the business holds. */
+export async function updateDistribution(transferGroup: string, { amountCents, date }: Required<DistributionInput>): Promise<void> {
+  assertPositiveCents(amountCents)
+  assertDate(date)
+  const legs = await getLegs(transferGroup)
+  const business = await requireBusinessAccount()
+  const out = legs.find((leg) => leg.account_id === business.id)
+  const into = legs.find((leg) => leg.account_id !== business.id)
+  if (!out || !into) throw new Error('Not a profit distribution')
+  // What the business would hold without this distribution.
+  const available = (await getBalance(business)) - Number(out.amount_cents)
+  if (amountCents > available) throw new DistributionTooLargeError(available)
+  for (const [leg, signed] of [
+    [out, -amountCents],
+    [into, amountCents],
+  ] as const) {
+    const { error } = await getClient().from('transactions').update({ amount_cents: signed, date }).eq('id', leg.id)
+    if (error) throw new Error(`Failed to update profit distribution: ${error.message}`)
+  }
+}
+
+/** Deletes a distribution (both legs). */
+export async function deleteDistribution(transferGroup: string): Promise<void> {
+  await getLegs(transferGroup)
+  await deleteTransferGroup(transferGroup)
 }

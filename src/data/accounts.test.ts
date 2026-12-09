@@ -4,8 +4,16 @@ import { createFakeSupabase, type FakeSupabase } from '../test/fakeSupabase.ts'
 const db = vi.hoisted(() => ({ fake: undefined as unknown as FakeSupabase }))
 vi.mock('./client.ts', () => ({ getClient: () => db.fake.client }))
 
-const { createAccount, getCheckingAccount, listAccounts, NoCheckingAccountError, requireCheckingAccount } =
-  await import('./accounts.ts')
+const {
+  createAccount,
+  getBusinessAccount,
+  getCheckingAccount,
+  listAccounts,
+  NoBusinessAccountError,
+  NoCheckingAccountError,
+  requireBusinessAccount,
+  requireCheckingAccount,
+} = await import('./accounts.ts')
 
 // Fake values only.
 const HOUSEHOLD = 'household-1'
@@ -46,6 +54,17 @@ describe('createAccount', () => {
     )
   })
 
+  it('creates one business account (Conta PJ) with the current bank balance', async () => {
+    const business = await createAccount(HOUSEHOLD, { type: 'business', name: 'Conta PJ', openingBalanceCents: 250_000 })
+    expect(business).toMatchObject({ type: 'business', name: 'Conta PJ', openingBalanceCents: 250_000 })
+    await expect(createAccount(HOUSEHOLD, { type: 'business', name: 'Outra', openingBalanceCents: 0 })).rejects.toThrow(
+      'already has a business account',
+    )
+    await expect(
+      createAccount(HOUSEHOLD, { type: 'business', name: 'X', openingBalanceCents: 0, goalCents: 1 }),
+    ).rejects.toThrow('Only a savings box has a goal')
+  })
+
   it('validates input', async () => {
     await expect(createAccount(HOUSEHOLD, { type: 'savings', name: ' ', openingBalanceCents: 0 })).rejects.toThrow('Name is required')
     await expect(createAccount(HOUSEHOLD, { type: 'savings', name: 'X', openingBalanceCents: 0.5 })).rejects.toThrow('Invalid opening balance')
@@ -80,5 +99,15 @@ describe('listAccounts / getCheckingAccount', () => {
     await expect(requireCheckingAccount()).rejects.toBeInstanceOf(NoCheckingAccountError)
     await createAccount(HOUSEHOLD, { type: 'checking', name: 'Conta', openingBalanceCents: 0 })
     expect(await requireCheckingAccount()).toMatchObject({ type: 'checking', name: 'Conta' })
+  })
+})
+
+describe('getBusinessAccount', () => {
+  it('finds the business account, or null / an error without one', async () => {
+    await createAccount(HOUSEHOLD, { type: 'checking', name: 'Conta', openingBalanceCents: 0 })
+    expect(await getBusinessAccount()).toBeNull()
+    await expect(requireBusinessAccount()).rejects.toBeInstanceOf(NoBusinessAccountError)
+    await createAccount(HOUSEHOLD, { type: 'business', name: 'Conta PJ', openingBalanceCents: 0 })
+    expect(await requireBusinessAccount()).toMatchObject({ type: 'business', name: 'Conta PJ' })
   })
 })

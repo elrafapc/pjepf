@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { QuickExpense } from './components/QuickExpense.tsx'
-import { onAuthChange, type AuthUser } from './data/auth.ts'
+import { onAuthChange, signOut, type AuthUser } from './data/auth.ts'
 import Accounts from './pages/Accounts.tsx'
 import BudgetDefaults from './pages/BudgetDefaults.tsx'
 import Cards from './pages/Cards.tsx'
@@ -12,11 +12,23 @@ import Month from './pages/Month.tsx'
 import More from './pages/More.tsx'
 import Reports from './pages/Reports.tsx'
 import { AppShell } from './ui/AppShell.tsx'
-import { formatAmount } from './ui/format.ts'
+import { useMoneyText } from './ui/useMoneyText.ts'
+import { useIdleLogout } from './ui/useIdleLogout.ts'
 
 const text = {
   loading: 'Carregando…',
+  idleSignedOut: 'Sua sessão foi encerrada por inatividade.',
   expenseSaved: (amount: string, category: string) => `Gasto de ${amount} em ${category} salvo.`,
+}
+
+/** Announces a saved expense to screen readers; the amount follows hide-values. */
+function SavedStatus({ saved }: { saved: { cents: number; category: string } | null }) {
+  const money = useMoneyText()
+  return (
+    <p role="status" className="visually-hidden">
+      {saved ? text.expenseSaved(money(saved.cents), saved.category) : ''}
+    </p>
+  )
 }
 
 type RedirectState = { from?: string } | null
@@ -27,10 +39,10 @@ function RequireAuth({ user, children }: { user: AuthUser | null; children: Reac
   return children
 }
 
-function LoginRoute({ user }: { user: AuthUser | null }) {
+function LoginRoute({ user, notice }: { user: AuthUser | null; notice?: string }) {
   const location = useLocation()
   if (user) return <Navigate to={(location.state as RedirectState)?.from ?? '/'} replace />
-  return <Login />
+  return <Login notice={notice} />
 }
 
 /**
@@ -39,7 +51,7 @@ function LoginRoute({ user }: { user: AuthUser | null }) {
  */
 function ProtectedLayout() {
   const [version, setVersion] = useState(0)
-  const [saved, setSaved] = useState('')
+  const [saved, setSaved] = useState<{ cents: number; category: string } | null>(null)
   return (
     <AppShell
       expenseSheet={({ open, onClose }) => (
@@ -47,15 +59,13 @@ function ProtectedLayout() {
           open={open}
           onClose={onClose}
           onSaved={(expense) => {
-            setSaved(text.expenseSaved(formatAmount(expense.amountCents), expense.categoryName))
+            setSaved({ cents: expense.amountCents, category: expense.categoryName })
             setVersion((value) => value + 1)
           }}
         />
       )}
     >
-      <p role="status" className="visually-hidden">
-        {saved}
-      </p>
+      <SavedStatus saved={saved} />
       <Outlet key={version} />
     </AppShell>
   )
@@ -64,14 +74,34 @@ function ProtectedLayout() {
 export default function App() {
   // undefined = session not resolved yet; null = signed out
   const [user, setUser] = useState<AuthUser | null | undefined>(undefined)
+  // Set when the idle timer ended the session, so Login can say why (ADR-028).
+  const [idleSignedOut, setIdleSignedOut] = useState(false)
 
-  useEffect(() => onAuthChange(setUser), [])
+  useEffect(
+    () =>
+      onAuthChange((next) => {
+        setUser(next)
+        if (next) setIdleSignedOut(false)
+      }),
+    [],
+  )
+
+  useIdleLogout(() => {
+    setIdleSignedOut(true)
+    void (async () => {
+      try {
+        await signOut()
+      } catch {
+        // Offline: the local session is dropped by the next auth event.
+      }
+    })()
+  }, Boolean(user))
 
   if (user === undefined) return <p>{text.loading}</p>
 
   return (
     <Routes>
-      <Route path="/login" element={<LoginRoute user={user} />} />
+      <Route path="/login" element={<LoginRoute user={user} notice={idleSignedOut ? text.idleSignedOut : undefined} />} />
       <Route
         element={
           <RequireAuth user={user}>

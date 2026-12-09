@@ -20,6 +20,7 @@ import {
 } from '../domain/budget.ts'
 import { Button } from '../ui/Button.tsx'
 import { centsFromInput, formatAmount } from '../ui/format.ts'
+import { useMoneyText } from '../ui/useMoneyText.ts'
 import { formatValue } from './budgetFormat.ts'
 
 const text = {
@@ -63,6 +64,7 @@ type BudgetValuesFormProps = {
 }
 
 export function BudgetValuesForm({ label, input, initial, busy, error, onSave, children }: BudgetValuesFormProps) {
+  const money = useMoneyText()
   const [values, setValues] = useState<MonthValue[]>(() => [...initial])
   // What is being typed in a % field, so "30," survives until it parses.
   const [drafts, setDrafts] = useState<Record<string, string>>({})
@@ -125,7 +127,7 @@ export function BudgetValuesForm({ label, input, initial, busy, error, onSave, c
 
       {budget.unallocatedCents > 0 && (
         <div className="budget-unallocated">
-          <p className="t-label">{text.unallocated(formatAmount(budget.unallocatedCents))}</p>
+          <p className="t-label">{text.unallocated(money(budget.unallocatedCents))}</p>
           {savings && (
             <Button variant="ghost" disabled={busy} onClick={() => replaceAll(sendToSavings(budget))}>
               {text.sendToSavings}
@@ -134,7 +136,7 @@ export function BudgetValuesForm({ label, input, initial, busy, error, onSave, c
         </div>
       )}
       {budget.unallocatedCents < 0 && (
-        <p className="t-label tone-alert">{text.overBase(formatAmount(-budget.unallocatedCents))}</p>
+        <p className="t-label tone-alert">{text.overBase(money(-budget.unallocatedCents))}</p>
       )}
       {savings && hasGaps(budget) && (
         <Button variant="ghost" disabled={busy} onClick={() => replaceAll(coverGaps(budget))}>
@@ -143,7 +145,7 @@ export function BudgetValuesForm({ label, input, initial, busy, error, onSave, c
       )}
       {savings?.belowTarget && (
         <p className="t-label tone-estimated" role="status">
-          {text.savingsBelow(savings.group.name, formatValue(savings.group.defaultValue))}
+          {text.savingsBelow(savings.group.name, formatValue(savings.group.defaultValue, money))}
         </p>
       )}
 
@@ -170,6 +172,7 @@ type GroupEditorProps = {
 }
 
 function GroupEditor({ row, baseCents, draft, onPercent, onPercentBlur, onAmount }: GroupEditorProps) {
+  const money = useMoneyText()
   const name = row.group.name
   const percentText = draft ?? tenthNumber(row.value.type === 'percent' ? row.value.value : shareOf(row.allocatedCents, baseCents))
   const invalid = draft !== undefined && parseTenthPercent(draft) === null
@@ -211,7 +214,7 @@ function GroupEditor({ row, baseCents, draft, onPercent, onPercentBlur, onAmount
         </p>
       )}
       <p className={`t-caption num ${row.over ? 'tone-alert' : 'tone-neutral'}`}>
-        {text.figures(formatAmount(row.allocatedCents), formatAmount(row.plannedCents), formatAmount(row.leftoverCents))}
+        {text.figures(money(row.allocatedCents), money(row.plannedCents), money(row.leftoverCents))}
       </p>
       {showGap && (
         <p className={`t-caption num ${gap.short ? 'tone-alert' : 'tone-neutral'}`}>

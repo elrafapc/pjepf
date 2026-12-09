@@ -2,7 +2,8 @@ import type { AccountType } from '../data/types.ts'
 import type { Transaction } from '../data/transactions.ts'
 import { transactionOrigin } from '../domain/balances.ts'
 import { Badge } from '../ui/Badge.tsx'
-import { formatAmount } from '../ui/format.ts'
+import { Money } from '../ui/Money.tsx'
+import { useMoneyText } from '../ui/useMoneyText.ts'
 
 const text = {
   income: 'Entrada',
@@ -65,6 +66,7 @@ type TransactionListProps = {
  * "Resgate" badge and its reason; an adjustment carries the "Não identificado" badge (ADR-009).
  */
 export function TransactionList({ transactions, accountType, label, onSelect }: TransactionListProps) {
+  const money = useMoneyText()
   return (
     <ul className="tx-list" aria-label={label}>
       {transactions.map((transaction) => {
@@ -86,7 +88,7 @@ export function TransactionList({ transactions, accountType, label, onSelect }: 
                 {transaction.type === 'adjustment' && <Badge tone="estimated">{text.unidentified}</Badge>}
               </span>
             </div>
-            <span className="tx-row__amount num">{formatAmount(transaction.amountCents)}</span>
+            <span className="tx-row__amount num"><Money cents={transaction.amountCents} /></span>
           </>
         )
         const rowClass = withdrawal ? 'tx-row tx-row--alert' : 'tx-row'
@@ -102,7 +104,7 @@ export function TransactionList({ transactions, accountType, label, onSelect }: 
             <button
               type="button"
               className="tx-row__open"
-              aria-label={`${origin === 'manual' || origin === 'purchase' ? text.edit(title) : text.view(title)}, ${formatAmount(transaction.amountCents)}`}
+              aria-label={`${origin === 'manual' || origin === 'purchase' ? text.edit(title) : text.view(title)}, ${money(transaction.amountCents)}`}
               onClick={() => onSelect(transaction)}
             >
               {content}

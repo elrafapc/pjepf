@@ -6,7 +6,6 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { getBudgetMonth, resetMonthValues, saveMonthValues, type BudgetMonth } from '../data/budget.ts'
-import type { ProfitDistribution } from '../data/profitDistribution.ts'
 import {
   buildBudget,
   formatShare,
@@ -21,7 +20,8 @@ import type { MonthItem } from '../domain/recurrence.ts'
 import { BottomSheet } from '../ui/BottomSheet.tsx'
 import { Button } from '../ui/Button.tsx'
 import { Card } from '../ui/Card.tsx'
-import { formatAmount } from '../ui/format.ts'
+import { Money } from '../ui/Money.tsx'
+import { useMoneyText } from '../ui/useMoneyText.ts'
 import { InfoTip } from '../ui/InfoTip.tsx'
 import { formatValue } from './budgetFormat.ts'
 import { BudgetValuesForm } from './BudgetValuesForm.tsx'
@@ -63,10 +63,12 @@ export type BudgetSectionProps = {
   month: Month
   householdId: string
   items: readonly MonthItem[]
-  profit: ProfitDistribution | null
+  /** Distributed from the Conta PJ to checking in the month (ADR-031). */
+  profitDistributedCents: number
 }
 
-export default function BudgetSection({ month, householdId, items, profit }: BudgetSectionProps) {
+export default function BudgetSection({ month, householdId, items, profitDistributedCents }: BudgetSectionProps) {
+  const money = useMoneyText()
   // undefined = loading; null = failed
   const [loaded, setLoaded] = useState<{ month: Month; data: BudgetMonth | null } | undefined>(undefined)
   const [version, setVersion] = useState(0)
@@ -140,7 +142,7 @@ export default function BudgetSection({ month, householdId, items, profit }: Bud
       : projectMonthEnd({
           checkingBalanceCents: data.checkingBalanceCents,
           items,
-          profitReceived: profit !== null,
+          profitDistributedCents,
           cardsRemainingCents: data.cards.remainingCents,
           envelopeCents: budget.envelopeCents,
           dailySpentCents: data.dailySpentCents,
@@ -157,7 +159,7 @@ export default function BudgetSection({ month, householdId, items, profit }: Bud
       <Card
         title={text.budget}
         help={<InfoTip title={text.budget} text={text.baseHelp} />}
-        aside={<span className="num">{text.base(formatAmount(budget.baseCents))}</span>}
+        aside={<span className="num">{text.base(money(budget.baseCents))}</span>}
       >
         <p className="t-caption tone-neutral">{budget.hasOwnValues ? text.ownValues : text.defaultValues}</p>
         <div className="budget-legend">
@@ -172,7 +174,7 @@ export default function BudgetSection({ month, householdId, items, profit }: Bud
         </ul>
         {budget.unallocatedCents > 0 && (
           <div className="budget-unallocated">
-            <p className="t-label">{text.unallocated(formatAmount(budget.unallocatedCents))}</p>
+            <p className="t-label">{text.unallocated(money(budget.unallocatedCents))}</p>
             {savings && (
               <Button variant="ghost" disabled={busy} onClick={() => save(sendToSavings(budget))}>
                 {text.sendToSavings}
@@ -181,7 +183,7 @@ export default function BudgetSection({ month, householdId, items, profit }: Bud
           </div>
         )}
         {budget.unallocatedCents < 0 && budget.baseCents > 0 && (
-          <p className="t-label tone-alert">{text.overBase(formatAmount(-budget.unallocatedCents))}</p>
+          <p className="t-label tone-alert">{text.overBase(money(-budget.unallocatedCents))}</p>
         )}
         {error && !adjusting && (
           <p className="field__error" role="alert">
@@ -206,10 +208,10 @@ export default function BudgetSection({ month, householdId, items, profit }: Bud
         aside={
           <span
             className={`num t-heading ${economicNegative ? 'tone-alert' : ''}`}
-            aria-label={`${text.economic}: ${formatAmount(budget.economicBalanceCents)}`}
+            aria-label={`${text.economic}: ${money(budget.economicBalanceCents)}`}
           >
             {economicNegative && '▲ '}
-            {formatAmount(budget.economicBalanceCents)}
+            {money(budget.economicBalanceCents)}
           </span>
         }
       >
@@ -246,6 +248,7 @@ function Legend({ label, help }: { label: string; help: string }) {
 }
 
 function BudgetGroupRow({ row }: { row: BudgetRow }) {
+  const money = useMoneyText()
   const name = row.group.name
   const values: [string, number, boolean][] = [
     [text.allocated, row.allocatedCents, false],
@@ -259,17 +262,19 @@ function BudgetGroupRow({ row }: { row: BudgetRow }) {
         <span className="budget-row__name">
           {text.groupTitle(name, formatShare(row.share))}
           {row.differsFromDefault && (
-            <span className="t-caption tone-neutral">{text.defaultNote(formatValue(row.group.defaultValue))}</span>
+            <span className="t-caption tone-neutral">{text.defaultNote(formatValue(row.group.defaultValue, money))}</span>
           )}
         </span>
-        {row.over && <span className="t-label tone-alert">{text.over(formatAmount(-row.leftoverCents))}</span>}
+        {row.over && <span className="t-label tone-alert">{text.over(money(-row.leftoverCents))}</span>}
         {row.belowTarget && <span className="t-label tone-estimated">{text.belowTarget}</span>}
       </div>
       <dl className="budget-row__grid">
         {values.map(([label, cents, alert]) => (
           <div key={label}>
             <dt className="t-caption tone-neutral">{label}</dt>
-            <dd className={`num t-label${alert ? ' tone-alert' : ''}`}>{formatAmount(cents)}</dd>
+            <dd className="t-label">
+              <Money cents={cents} tone={alert ? 'alert' : 'default'} />
+            </dd>
           </div>
         ))}
       </dl>

@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from 'react'
 import type { BadgeTone } from './Badge.tsx'
-import { formatAmount } from './format.ts'
+import { Money } from './Money.tsx'
 
 type StatCardProps = {
   label: string
@@ -18,7 +18,7 @@ export function StatCard({ label, amount, hint, hintTone = 'neutral' }: StatCard
       <h2 id={labelId} className="stat__label">
         {label}
       </h2>
-      <p className={amount < 0 ? 'stat__amount stat__amount--negative' : 'stat__amount'}>{formatAmount(amount)}</p>
+      <p className={amount < 0 ? 'stat__amount stat__amount--negative' : 'stat__amount'}><Money cents={amount} /></p>
       {hint && <p className={`stat__hint tone-${hintTone}`}>{hint}</p>}
     </section>
   )

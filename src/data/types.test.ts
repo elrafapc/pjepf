@@ -19,6 +19,7 @@ const migration = (name: string) => Object.entries(files).find(([path]) => path.
 const finance = migration('0002_finance.sql')
 const percentItems = migration('0005_percent_items.sql')
 const budgetGroups = migration('0006_budget_groups.sql')
+const businessAccount = migration('0007_business_account.sql')
 
 /** Values of every `check (<column> in (...))` constraint on that column. */
 function checkValues(sql: string, column: string): string[][] {
@@ -42,12 +43,12 @@ describe('finance types mirror the migrations', () => {
     for (const list of found) expect(list).toEqual([...values])
   })
 
-  // accounts.type and transactions.type share the column name.
-  it('type check constraints match accounts and transactions', () => {
+  // accounts.type and transactions.type share the column name; 0007 replaced the accounts one.
+  it('type check constraints match accounts (0007) and transactions', () => {
     const lists = checkValues(finance, 'type')
     expect(lists).toHaveLength(2)
-    expect(lists).toContainEqual([...ACCOUNT_TYPES])
     expect(lists).toContainEqual([...TRANSACTION_TYPES])
+    expect(checkValues(businessAccount, 'type')).toEqual([[...ACCOUNT_TYPES]])
   })
 
   it('percent item columns match (0005)', () => {

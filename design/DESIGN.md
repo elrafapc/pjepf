@@ -53,6 +53,7 @@ Font: Manrope (Google Fonts link in `index.html`, weights 400/500/600/700).
 
 ## Voice (UI copy pt-BR)
 Short and plain: "Falta pagar", "Conferir saldo", "Mover para caixinha". Verb-first buttons, sentence case. No exclamation marks, no emoji. Money `R$ 1.234,56`, negative `−R$ 85,00`, months `dez/2026`.
+Accounts are named "Conta corrente", "Conta PJ" (the business account, ADR-031) and "caixinha"; money leaving the Conta PJ for the owner is a "distribuição de lucro".
 
 ## Icons
 One outline set, 24px, 1.75 stroke (Lucide-style), inline SVG. `ink-muted` by default, status color when carrying status. `aria-hidden` on decorative icons; `aria-label` on icon-only buttons.

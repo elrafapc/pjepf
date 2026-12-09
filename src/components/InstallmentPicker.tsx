@@ -5,7 +5,7 @@ import { useState } from 'react'
 import { installmentPlan, MAX_INSTALLMENTS } from '../domain/installments.ts'
 import { Chip } from '../ui/Chip.tsx'
 import { Field } from '../ui/Field.tsx'
-import { formatAmount } from '../ui/format.ts'
+import { useMoneyText } from '../ui/useMoneyText.ts'
 
 const PRESETS = [1, 2, 3, 6] as const
 
@@ -20,13 +20,13 @@ const text = {
 }
 
 /** "3x de R$ 33,33", "1ª de R$ 33,34 + 2x de R$ 33,33" or "À vista · R$ 45,90". */
-function installmentText(totalCents: number, count: number): string {
-  if (count <= 1) return text.oneTime(formatAmount(totalCents))
+function installmentText(totalCents: number, count: number, money: (cents: number) => string): string {
+  if (count <= 1) return text.oneTime(money(totalCents))
   if (totalCents < count) return `${count}x`
   const plan = installmentPlan(totalCents, count)
   return plan.first === plan.rest
-    ? text.equal(count, formatAmount(plan.rest))
-    : text.unequal(formatAmount(plan.first), count - 1, formatAmount(plan.rest))
+    ? text.equal(count, money(plan.rest))
+    : text.unequal(money(plan.first), count - 1, money(plan.rest))
 }
 
 /** The typed count when it is 2–MAX, else 0. */
@@ -44,6 +44,7 @@ type InstallmentPickerProps = {
 }
 
 export function InstallmentPicker({ value, onChange, totalCents }: InstallmentPickerProps) {
+  const money = useMoneyText()
   const [custom, setCustom] = useState(!PRESETS.includes(value as (typeof PRESETS)[number]))
   const [raw, setRaw] = useState(custom ? String(value) : '')
 
@@ -94,7 +95,7 @@ export function InstallmentPicker({ value, onChange, totalCents }: InstallmentPi
         </Field>
       )}
       <p className="field__help num" aria-live="polite">
-        {value >= 1 ? installmentText(totalCents, value) : ''}
+        {value >= 1 ? installmentText(totalCents, value, money) : ''}
       </p>
     </div>
   )

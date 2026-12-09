@@ -11,7 +11,8 @@ export type Timestamp = string
 /** Integer cents (ADR-005). */
 export type Cents = number
 
-export const ACCOUNT_TYPES = ['checking', 'savings', 'card'] as const
+/** 'business' = the Conta PJ, at most one per household (0007, ADR-031). */
+export const ACCOUNT_TYPES = ['checking', 'savings', 'card', 'business'] as const
 export type AccountType = (typeof ACCOUNT_TYPES)[number]
 
 export const ITEM_KINDS = ['business_revenue', 'business_cost', 'personal_income', 'fixed', 'other_outflow'] as const
@@ -202,7 +203,5 @@ export type MonthSettingsRow = {
   household_id: string
   month: MonthStart
   closed_at: Timestamp | null
-  /** Income transaction of the month's profit distribution; null = not received (0003). */
-  profit_transaction_id: string | null
   created_at: Timestamp
 }

@@ -13,7 +13,7 @@ import { Button } from '../ui/Button.tsx'
 import { Chip } from '../ui/Chip.tsx'
 import { ConfirmDelete } from '../ui/ConfirmDelete.tsx'
 import { Field } from '../ui/Field.tsx'
-import { formatAmount } from '../ui/format.ts'
+import { Money } from '../ui/Money.tsx'
 
 const text = {
   cancel: 'Cancelar',
@@ -37,6 +37,7 @@ const text = {
   date: 'Data',
   save: 'Salvar',
   deleteMessage: 'O lançamento sai do extrato e o saldo da conta corrente é recalculado.',
+  businessDeleteMessage: 'O lançamento sai do extrato e o saldo da Conta PJ é recalculado.',
   loading: 'Carregando categorias…',
   loadError: 'Não foi possível carregar as categorias.',
   errors: {
@@ -60,15 +61,16 @@ function fullDate(date: string): string {
 }
 
 /** Month screen of the transaction's competence month, on the tab its item lives in. */
-function monthLink(transaction: Transaction): string {
-  const tab = transaction.amountCents < 0 ? 'saidas' : 'entradas'
+function monthLink(transaction: Transaction, accountType: TransactionSheetProps['accountType']): string {
+  // Everything on the Conta PJ comes from CNPJ items, which live in Entradas (ADR-031).
+  const tab = accountType !== 'business' && transaction.amountCents < 0 ? 'saidas' : 'entradas'
   return `/mes/${transaction.competenceMonth.slice(0, 7)}?aba=${tab}`
 }
 
 type TransactionSheetProps = {
   transaction: Transaction
   /** Wording for a card statement (adjustments and pre-loaded statements, T12); default checking. */
-  accountType?: 'checking' | 'card'
+  accountType?: 'checking' | 'card' | 'business'
   busy?: boolean
   error?: string | null
   onSave: (edit: TransactionEdit) => void
@@ -80,7 +82,7 @@ export function TransactionSheet(props: TransactionSheetProps) {
   return transactionOrigin(props.transaction) === 'manual' ? <ManualForm {...props} /> : <PlanInfo {...props} />
 }
 
-function PlanInfo({ transaction, onClose }: TransactionSheetProps) {
+function PlanInfo({ transaction, accountType, onClose }: TransactionSheetProps) {
   const name = transaction.description ?? text.planTitle
   return (
     <BottomSheet open title={name} onClose={onClose} action={<CancelButton label={text.close} onClose={onClose} />}>
@@ -88,12 +90,12 @@ function PlanInfo({ transaction, onClose }: TransactionSheetProps) {
         <div>
           <p className="stat__label">{fullDate(transaction.date)}</p>
           <p className={transaction.amountCents < 0 ? 'stat__amount stat__amount--negative' : 'stat__amount'}>
-            {formatAmount(transaction.amountCents)}
+            <Money cents={transaction.amountCents} />
           </p>
         </div>
         <p className="t-body">{text.generatedBy(name)}</p>
         <p className="field__help">{text.planHelp}</p>
-        <Link className="btn btn--secondary btn--block" to={monthLink(transaction)} onClick={onClose}>
+        <Link className="btn btn--secondary btn--block" to={monthLink(transaction, accountType)} onClick={onClose}>
           {text.openMonth}
         </Link>
       </div>
@@ -226,7 +228,8 @@ function ManualForm({ transaction, accountType = 'checking', busy = false, error
         <Button type="submit" block disabled={busy}>
           {text.save}
         </Button>
-        <ConfirmDelete message={card ? text.cardDeleteMessage : text.deleteMessage} busy={busy} onConfirm={onDelete} />
+        <ConfirmDelete
+          message={card ? text.cardDeleteMessage : accountType === 'business' ? text.businessDeleteMessage : text.deleteMessage} busy={busy} onConfirm={onDelete} />
       </form>
     </BottomSheet>
   )

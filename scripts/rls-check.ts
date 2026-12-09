@@ -1,4 +1,4 @@
-// RLS check (T04, T05, T14b): proves a signed-in user outside a household can neither read nor change
+// RLS check (T04, T05, T14b, T09b): proves a signed-in user outside a household can neither read nor change
 // it or any of its finance rows, while members can.
 // Run: npm run rls-check   (needs VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY and
 // SUPABASE_SECRET_KEY in .env.local; migrations already pushed).
@@ -337,11 +337,6 @@ async function checkFinanceTables(
       { label: 'category from a transaction', table: 'transactions', row: { ...expense, category_id: id.category } },
       { label: 'debt from a transaction', table: 'transactions', row: { ...expense, debt_id: id.debt } },
       { label: 'month entry from a transaction', table: 'transactions', row: { ...expense, month_entry_id: id.entry } },
-      {
-        label: 'transaction from month settings (profit distribution)',
-        table: 'month_settings',
-        row: { household_id: neighborHid, month: NEIGHBOR_MONTH, profit_transaction_id: id.transaction },
-      },
     ]
 
     for (const attempt of attempts) {
@@ -372,6 +367,100 @@ async function checkFinanceTables(
     const del = await asInsider.from(t.table).delete().eq('id', rowId).select('id')
     check(`${t.table}: insider deletes`, !del.error && del.data?.length === 1, del)
   }
+}
+
+/**
+ * T09b (ADR-031): the business account ("Conta PJ") is one per household, and its transfers to
+ * checking (owner's salary, profit distributions) stay inside the household.
+ */
+async function checkBusinessAccount(
+  hid: string,
+  asInsider: SupabaseClient,
+  asOutsider: SupabaseClient,
+  asNeighbor: SupabaseClient,
+  neighborHid: string,
+) {
+  const MONTH = '2026-02-01'
+  const account = (household: string, type: string, name: string) => ({ household_id: household, type, name })
+  const business = await asInsider.from('accounts').insert(account(hid, 'business', 'RLS check PJ')).select('id').single()
+  check('business account: insider creates one', !business.error, business)
+  const checking = await asInsider.from('accounts').insert(account(hid, 'checking', 'RLS check PF')).select('id').single()
+  check('business account: insider creates a checking account (fixture)', !checking.error, checking)
+  if (business.error || checking.error) throw new Error('Cannot continue without the business fixtures')
+  const businessId = business.data.id as string
+  const checkingId = checking.data.id as string
+
+  const second = await asInsider.from('accounts').insert(account(hid, 'business', 'RLS check PJ 2'))
+  check('business account: a second one in the household is refused', second.error?.code === UNIQUE_VIOLATION, second)
+
+  // A profit distribution: two transfer legs sharing a group, no month entry.
+  const group = crypto.randomUUID()
+  const leg = (household: string, accountId: string, amount: number, transferGroup = group) => ({
+    household_id: household,
+    account_id: accountId,
+    date: '2026-02-10',
+    competence_month: MONTH,
+    amount_cents: amount,
+    type: 'transfer',
+    description: 'Distribuição de lucro',
+    transfer_group: transferGroup,
+  })
+  const legs = await asInsider
+    .from('transactions')
+    .insert([leg(hid, businessId, -50000), leg(hid, checkingId, 50000)])
+    .select('id')
+  check('distribution: insider records both legs', !legs.error && legs.data?.length === 2, legs)
+
+  const oAccount = await asOutsider.from('accounts').select('id').eq('id', businessId)
+  check('business account: outsider reads nothing', !oAccount.error && oAccount.data?.length === 0, oAccount)
+  const oLegs = await asOutsider.from('transactions').select('id').eq('transfer_group', group)
+  check('distribution: outsider reads no legs', !oLegs.error && oLegs.data?.length === 0, oLegs)
+  const oIns = await asOutsider.from('transactions').insert(leg(hid, businessId, -1, crypto.randomUUID()))
+  check('distribution: outsider cannot add a leg', oIns.error?.code === RLS_DENIED, oIns)
+  const oUpd = await asOutsider.from('transactions').update({ amount_cents: -1 }).eq('transfer_group', group).select('id')
+  check('distribution: outsider cannot change the legs', Boolean(oUpd.error) || oUpd.data?.length === 0, oUpd)
+  const oDel = await asOutsider.from('transactions').delete().eq('transfer_group', group).select('id')
+  check('distribution: outsider cannot delete the legs', Boolean(oDel.error) || oDel.data?.length === 0, oDel)
+
+  // The neighbor has a Conta PJ of its own (one per household, not one overall) ...
+  const nBusiness = await asNeighbor.from('accounts').insert(account(neighborHid, 'business', 'RLS check neighbor PJ')).select('id').single()
+  check("business account: the neighbor's household may have its own", !nBusiness.error, nBusiness)
+  const nChecking = await asNeighbor.from('accounts').insert(account(neighborHid, 'checking', 'RLS check neighbor PF')).select('id').single()
+  check('business account: neighbor creates a checking account (fixture)', !nChecking.error, nChecking)
+  if (nBusiness.error || nChecking.error) throw new Error('Cannot continue without the neighbor business fixtures')
+
+  // ... but cannot move money out of, or into, the insider's accounts.
+  const crossOut = await asNeighbor
+    .from('transactions')
+    .insert(leg(neighborHid, businessId, -1000, crypto.randomUUID()))
+  check(
+    "neighbor cannot record a transfer out of another household's business account",
+    crossOut.error?.code === FK_VIOLATION || crossOut.error?.code === RLS_DENIED,
+    crossOut,
+  )
+  const crossGroup = crypto.randomUUID()
+  const crossIn = await asNeighbor
+    .from('transactions')
+    .insert([leg(neighborHid, nBusiness.data.id as string, -1000, crossGroup), leg(neighborHid, checkingId, 1000, crossGroup)])
+  check(
+    "neighbor cannot distribute into another household's checking account",
+    crossIn.error?.code === FK_VIOLATION || crossIn.error?.code === RLS_DENIED,
+    crossIn,
+  )
+  const saved = await admin.from('transactions').select('id').eq('household_id', neighborHid)
+  check('distribution: no cross-household legs were saved for the neighbor', saved.data?.length === 0, saved)
+  const hijack = await asNeighbor.from('accounts').update({ household_id: neighborHid }).eq('id', businessId).select('id')
+  check("neighbor cannot take over another household's business account", Boolean(hijack.error) || hijack.data?.length === 0, hijack)
+
+  // The insider's legs survived and the insider can delete the distribution as a whole.
+  const still = await admin.from('transactions').select('amount_cents').eq('transfer_group', group)
+  check(
+    'distribution: legs survived outsider and neighbor attempts',
+    still.data?.length === 2 && still.data.every((row) => Math.abs(Number(row.amount_cents)) === 50000),
+    still,
+  )
+  const del = await asInsider.from('transactions').delete().eq('transfer_group', group).select('id')
+  check('distribution: insider deletes both legs', !del.error && del.data?.length === 2, del)
 }
 
 async function run() {
@@ -440,7 +529,9 @@ async function run() {
       check('anonymous reads no household members', Boolean(m.error) || m.data?.length === 0, m)
     }
 
-    await checkFinanceTables(hid, asInsider, asOutsider, anon, await signInAs(neighbor), neighborHid)
+    const asNeighbor = await signInAs(neighbor)
+    await checkFinanceTables(hid, asInsider, asOutsider, anon, asNeighbor, neighborHid)
+    await checkBusinessAccount(hid, asInsider, asOutsider, asNeighbor, neighborHid)
 
     // Nothing actually changed.
     const after = await admin.from('households').select('name').eq('id', hid).single()

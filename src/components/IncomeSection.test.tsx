@@ -1,4 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import type { ReactElement } from 'react'
+import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { addMonths } from '../domain/month.ts'
 import { buildMonth, type MonthItem } from '../domain/recurrence.ts'
@@ -20,12 +22,20 @@ const recurring = vi.hoisted(() => ({
   createRecurringItem: vi.fn(),
   endRecurringItem: vi.fn(),
 }))
-const profitApi = vi.hoisted(() => ({ receiveProfit: vi.fn(), undoProfit: vi.fn() }))
+const profitApi = vi.hoisted(() => ({ createDistribution: vi.fn(), updateDistribution: vi.fn(), deleteDistribution: vi.fn() }))
+const profitErrors = vi.hoisted(() => ({
+  DistributionTooLargeError: class DistributionTooLargeError extends Error {
+    constructor(readonly availableCents: number) {
+      super('too large')
+    }
+  },
+}))
 vi.mock('../data/monthEntries.ts', () => entries)
 vi.mock('../data/recurring.ts', () => recurring)
-vi.mock('../data/profitDistribution.ts', () => profitApi)
+vi.mock('../data/profitDistribution.ts', () => ({ ...profitApi, ...profitErrors }))
 
 const { default: IncomeSection } = await import('./IncomeSection.tsx')
+type BusinessMonth = import('../data/profitDistribution.ts').BusinessMonth
 
 // Fake values only.
 const MONTH = '2026-03-01'
@@ -60,8 +70,14 @@ const rent = item({ recurringItemId: 'item-4', kind: 'fixed', name: 'Aluguel', a
 
 const onChanged = vi.fn()
 
-function renderSection(items: MonthItem[] = [revenue, salary, tax, refund, rent]) {
-  return render(<IncomeSection month={MONTH} householdId={HOUSEHOLD} items={items} onChanged={onChanged} />)
+function renderInRouter(element: ReactElement) {
+  return render(<MemoryRouter>{element}</MemoryRouter>)
+}
+
+function renderSection(items: MonthItem[] = [revenue, salary, tax, refund, rent], business?: BusinessMonth) {
+  return renderInRouter(
+    <IncomeSection month={MONTH} householdId={HOUSEHOLD} items={items} business={business} onChanged={onChanged} />,
+  )
 }
 
 function summary(label: string): string {
@@ -97,17 +113,17 @@ describe('IncomeSection', () => {
 
   it('shows group totals, saldo final and renda pessoal', () => {
     renderSection([revenue, salary, tax])
-    expect(card('Receitas do CNPJ').getByText('R$ 10.000,00', { selector: '.num' })).toBeInTheDocument()
-    expect(card('Custos do CNPJ').getByText('R$ 3.000,00', { selector: '.num' })).toBeInTheDocument()
+    expect(card('Receitas do CNPJ').getByText('R$ 10.000,00', { selector: '.card__aside .num' })).toBeInTheDocument()
+    expect(card('Custos do CNPJ').getByText('R$ 3.000,00', { selector: '.card__aside .num' })).toBeInTheDocument()
     expect(card('Custos do CNPJ').getByText('Pró-labore R$ 1.000,00 incluso nos custos')).toBeInTheDocument()
-    expect(summary('Saldo final')).toBe('R$ 7.000,00')
+    expect(summary('Saldo final previsto')).toBe('R$ 7.000,00')
     expect(summary('Renda pessoal')).toBe('R$ 8.000,00')
   })
 
   it('personal income items change neither saldo final nor renda pessoal (ADR-016)', () => {
     renderSection([revenue, salary, tax, refund])
-    expect(card('Entradas pessoais').getByText('R$ 500,00', { selector: '.num' })).toBeInTheDocument()
-    expect(summary('Saldo final')).toBe('R$ 7.000,00')
+    expect(card('Entradas pessoais').getByText('R$ 500,00', { selector: '.card__aside .num' })).toBeInTheDocument()
+    expect(summary('Saldo final previsto')).toBe('R$ 7.000,00')
     expect(summary('Renda pessoal')).toBe('R$ 8.000,00')
   })
 
@@ -120,7 +136,8 @@ describe('IncomeSection', () => {
         'Entradas pessoais',
         'Dinheiro que cai direto na sua conta, fora da empresa (ex.: reembolsos). Não entra no planejamento nem nos itens em % da renda.',
       ],
-      ['Saldo final', 'Receitas − custos do CNPJ. É o lucro que vai para a sua conta.'],
+      ['Saldo final previsto', 'Receitas − custos do mês.'],
+      ['Saldo da Conta PJ', 'Dinheiro que está na empresa agora. É o máximo que dá para distribuir.'],
       ['Renda pessoal', 'Pró-labore + saldo final. Base do planejamento e dos itens em % da renda.'],
     ]
     for (const [title, body] of help) {
@@ -154,7 +171,11 @@ describe('IncomeSection', () => {
     expect(onChanged).toHaveBeenCalled()
 
     const received = { ...revenue, status: 'done' as const }
-    rerender(<IncomeSection month={MONTH} householdId={HOUSEHOLD} items={[received]} onChanged={onChanged} />)
+    rerender(
+      <MemoryRouter>
+        <IncomeSection month={MONTH} householdId={HOUSEHOLD} items={[received]} onChanged={onChanged} />
+      </MemoryRouter>,
+    )
     fireEvent.click(screen.getByRole('checkbox', { name: 'Recebido: Cliente A' }))
     await waitFor(() => expect(entries.markPending).toHaveBeenCalledWith(received))
   })
@@ -256,38 +277,103 @@ describe('IncomeSection', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Cadastre a conta corrente em Contas')
   })
 
-  describe('profit distribution', () => {
-    it('marks the net profit received into checking', async () => {
-      renderSection()
-      const profit = card('Distribuição de lucro')
-      expect(profit.getByText('R$ 7.000,00')).toBeInTheDocument()
-      const toggle = profit.getByRole('checkbox', { name: 'Recebido: Distribuição de lucro' })
-      expect(toggle).toHaveAttribute('aria-checked', 'false')
-      fireEvent.click(toggle)
-      await waitFor(() => expect(profitApi.receiveProfit).toHaveBeenCalledWith(HOUSEHOLD, MONTH, 700_000))
-      expect(onChanged).toHaveBeenCalled()
+  it('tells to create the Conta PJ when a business item is marked without one', async () => {
+    const { NoBusinessAccountError } = await import('../data/accounts.ts')
+    entries.markDone.mockRejectedValue(new NoBusinessAccountError())
+    renderSection([revenue])
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Recebido: Cliente A' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Cadastre a Conta PJ em Contas')
+  })
+
+  describe('profit distributions (ADR-031)', () => {
+    // Net profit 7,000 (revenue 10,000 − costs 3,000); 4,000 already distributed; Conta PJ holds 5,000.
+    const business: BusinessMonth = {
+      account: {
+        id: 'business-1',
+        householdId: HOUSEHOLD,
+        type: 'business',
+        name: 'Conta PJ',
+        bank: null,
+        openingBalanceCents: 0,
+        openingDate: '2026-01-01',
+        goalCents: null,
+        closingDay: null,
+        dueDay: null,
+        archived: false,
+      },
+      balanceCents: 500_000,
+      distributions: [
+        { transferGroup: 'group-1', date: '2026-03-05', amountCents: 150_000 },
+        { transferGroup: 'group-2', date: '2026-03-12', amountCents: 250_000 },
+      ],
+      distributedCents: 400_000,
+    }
+
+    it('shows saldo final previsto, já distribuído and the Conta PJ balance', () => {
+      renderSection([revenue, salary, tax], business)
+      expect(summary('Saldo final previsto')).toBe('R$ 7.000,00')
+      expect(summary('Já distribuído no mês')).toBe('R$ 4.000,00')
+      expect(summary('Saldo da Conta PJ')).toBe('R$ 5.000,00')
+      const list = card('Distribuições de lucro')
+      expect(list.getByRole('button', { name: 'Editar distribuição de 05/03, R$ 1.500,00' })).toBeInTheDocument()
+      expect(list.getByText('Falta distribuir R$ 3.000,00 do saldo final previsto')).toBeInTheDocument()
     })
 
-    it('undoes a received distribution and shows when the net profit changed since', async () => {
-      render(
-        <IncomeSection
-          month={MONTH}
-          householdId={HOUSEHOLD}
-          items={[revenue, salary, tax]}
-          profit={{ transactionId: 'tx-1', amountCents: 650_000 }}
-          onChanged={onChanged}
-        />,
+    it('registers a distribution prefilled with what is left, capped at the Conta PJ balance', async () => {
+      renderSection([revenue, salary, tax], { ...business, balanceCents: 200_000 })
+      fireEvent.click(card('Distribuições de lucro').getByRole('button', { name: 'Registrar distribuição' }))
+      const sheet = within(screen.getByRole('dialog', { name: 'Registrar distribuição' }))
+      expect(sheet.getByLabelText('Valor')).toHaveValue('R$ 2.000,00')
+      fireEvent.change(sheet.getByLabelText('Data'), { target: { value: '2026-03-20' } })
+      fireEvent.click(sheet.getByRole('button', { name: 'Salvar' }))
+      await waitFor(() =>
+        expect(profitApi.createDistribution).toHaveBeenCalledWith(MONTH, { amountCents: 200_000, date: '2026-03-20' }),
       )
-      const profit = card('Distribuição de lucro')
-      expect(profit.getByText('R$ 6.500,00')).toBeInTheDocument()
-      expect(profit.getByText('Recebido R$ 6.500,00; saldo final atual R$ 7.000,00')).toBeInTheDocument()
-      fireEvent.click(profit.getByRole('checkbox', { name: 'Recebido: Distribuição de lucro' }))
-      await waitFor(() => expect(profitApi.undoProfit).toHaveBeenCalledWith(MONTH))
+      expect(onChanged).toHaveBeenCalled()
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     })
 
-    it('is hidden when there is no profit to distribute', () => {
-      renderSection([tax])
-      expect(screen.queryByRole('region', { name: 'Distribuição de lucro' })).not.toBeInTheDocument()
+    it('prefills what is left when the Conta PJ holds more', () => {
+      renderSection([revenue, salary, tax], business)
+      fireEvent.click(screen.getByRole('button', { name: 'Registrar distribuição' }))
+      expect(within(screen.getByRole('dialog')).getByLabelText('Valor')).toHaveValue('R$ 3.000,00')
+    })
+
+    it('edits and deletes a distribution', async () => {
+      renderSection([revenue, salary, tax], business)
+      fireEvent.click(screen.getByRole('button', { name: 'Editar distribuição de 12/03, R$ 2.500,00' }))
+      let sheet = within(screen.getByRole('dialog', { name: 'Editar distribuição' }))
+      expect(sheet.getByLabelText('Valor')).toHaveValue('R$ 2.500,00')
+      fireEvent.click(sheet.getByRole('button', { name: 'Salvar' }))
+      await waitFor(() =>
+        expect(profitApi.updateDistribution).toHaveBeenCalledWith('group-2', { amountCents: 250_000, date: '2026-03-12' }),
+      )
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+      fireEvent.click(screen.getByRole('button', { name: 'Editar distribuição de 05/03, R$ 1.500,00' }))
+      sheet = within(screen.getByRole('dialog'))
+      fireEvent.click(sheet.getByRole('button', { name: 'Excluir' }))
+      expect(sheet.getByText('A distribuição sai da Conta PJ e da conta corrente.')).toBeInTheDocument()
+      fireEvent.click(within(sheet.getByRole('group', { name: 'Confirmar exclusão' })).getByRole('button', { name: 'Excluir' }))
+      await waitFor(() => expect(profitApi.deleteDistribution).toHaveBeenCalledWith('group-1'))
+    })
+
+    it('keeps the sheet open with a message when the amount is above the Conta PJ balance', async () => {
+      profitApi.createDistribution.mockRejectedValue(new profitErrors.DistributionTooLargeError(500_000))
+      renderSection([revenue, salary, tax], business)
+      fireEvent.click(screen.getByRole('button', { name: 'Registrar distribuição' }))
+      const sheet = within(screen.getByRole('dialog'))
+      fireEvent.click(sheet.getByRole('button', { name: 'Salvar' }))
+      expect(await sheet.findByRole('alert')).toHaveTextContent('não pode passar do saldo da Conta PJ (R$ 5.000,00)')
+    })
+
+    it('points to Contas without a Conta PJ', () => {
+      renderSection([revenue, salary, tax])
+      expect(summary('Saldo da Conta PJ')).toBe('Sem Conta PJ')
+      const list = card('Distribuições de lucro')
+      expect(list.getByText(/Cadastre a Conta PJ em Contas/)).toBeInTheDocument()
+      expect(list.getByRole('link', { name: 'Ir para Contas' })).toHaveAttribute('href', '/contas')
+      expect(list.queryByRole('button', { name: 'Registrar distribuição' })).not.toBeInTheDocument()
     })
   })
 
@@ -395,7 +481,7 @@ describe('IncomeSection', () => {
       percent: 600,
       base: 'gross_revenue',
     })
-    render(<IncomeSection month={MONTH} householdId={HOUSEHOLD} items={[revenue, das]} onChanged={vi.fn()} />)
+    renderInRouter(<IncomeSection month={MONTH} householdId={HOUSEHOLD} items={[revenue, das]} onChanged={vi.fn()} />)
     expect(screen.getByText('6% da receita do CNPJ')).toBeInTheDocument()
   })
 })
