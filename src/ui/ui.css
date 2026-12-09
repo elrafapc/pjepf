@@ -1009,3 +1009,110 @@ a.btn {
 .keypad__key:active {
   background: var(--pine-soft);
 }
+
+/* ---------- Mês → Plano (T14) ---------- */
+/* A card with only its header (e.g. "Saldo econômico"). */
+.card__header:only-child {
+  margin-bottom: 0;
+}
+
+/* Label left, signed amount right: the projection's breakdown. */
+.ledger {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.ledger__line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.ledger__line dd {
+  margin: 0;
+  font: var(--text-body);
+  white-space: nowrap;
+}
+
+.ledger__result {
+  display: grid;
+  justify-items: end;
+  gap: var(--space-1);
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
+  text-align: right;
+}
+
+.ledger__result-label {
+  color: var(--ink-muted);
+  font: var(--text-label);
+}
+
+.ledger__result .t-amount-xl {
+  overflow-wrap: anywhere;
+}
+
+.budget-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+  margin-top: var(--space-2);
+}
+
+.budget-legend__item {
+  display: inline-flex;
+  align-items: center;
+  color: var(--ink-muted);
+  font: var(--text-label);
+}
+
+.budget-row {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.budget-row__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+}
+
+.budget-row__name {
+  font: var(--text-body);
+  font-weight: 600;
+}
+
+.budget-row__grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+}
+
+.budget-row__grid dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.budget-list + .btn {
+  margin-top: var(--space-4);
+}
+
+@media (min-width: 480px) {
+  .budget-row__grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+.percent-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--space-4) var(--space-3);
+}

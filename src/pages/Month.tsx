@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import BudgetSection from '../components/BudgetSection.tsx'
 import CardSection from '../components/CardSection.tsx'
 import ExpenseSection from '../components/ExpenseSection.tsx'
 import IncomeSection from '../components/IncomeSection.tsx'
@@ -24,7 +25,6 @@ const TABS: { value: Tab; label: string }[] = [
 const text = {
   title: (label: string) => `Mês de ${label}`,
   tabs: 'Seções do mês',
-  soon: 'Em breve.',
   loading: 'Carregando…',
   noHousehold: 'Sua conta ainda não faz parte de um domicílio.',
   loadError: 'Não foi possível carregar o mês.',
@@ -120,6 +120,16 @@ export default function Month() {
     content = <ExpenseSection month={month} householdId={household.id} items={ready.items} onChanged={reload} />
   } else if (tab === 'cartoes') {
     content = <CardSection month={month} />
+  } else {
+    content = (
+      <BudgetSection
+        month={month}
+        householdId={household.id}
+        envelopeCents={household.envelopeCents}
+        items={ready.items}
+        profit={ready.profit}
+      />
+    )
   }
 
   return (
@@ -127,7 +137,7 @@ export default function Month() {
       <h1 className="visually-hidden">{text.title(monthLabel(month))}</h1>
       <MonthPicker month={month} onChange={(value) => navigate(monthPath(value))} />
       <Tabs label={text.tabs} tabs={TABS} value={tab} onChange={setTab}>
-        {tab === 'plano' ? <p className="t-body tone-neutral">{text.soon}</p> : content}
+        {content}
       </Tabs>
     </div>
   )

@@ -31,6 +31,14 @@ vi.mock('../components/CardSection.tsx', () => ({
   default: ({ month }: { month: string }) => <p>cards {month}</p>,
 }))
 
+vi.mock('../components/BudgetSection.tsx', () => ({
+  default: ({ month, envelopeCents, items }: { month: string; envelopeCents: number; items: MonthItem[] }) => (
+    <p>
+      plan {month} envelope {envelopeCents}: {items.map((item) => item.name).join(',')}
+    </p>
+  ),
+}))
+
 const { default: Month } = await import('./Month.tsx')
 
 // Fake values only.
@@ -142,7 +150,7 @@ describe('Month', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível carregar o mês.')
   })
 
-  it('has four tabs; Cartões shows the statements due that month, Plano has no content yet', async () => {
+  it('has four tabs; Cartões shows the statements due that month, Plano the budget', async () => {
     renderAt('/mes/2026-03')
     const tabs = screen.getAllByRole('tab').map((tab) => tab.textContent)
     expect(tabs).toEqual(['Entradas', 'Saídas', 'Cartões', 'Plano'])
@@ -150,7 +158,9 @@ describe('Month', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Cartões' }))
     expect(screen.getByRole('tabpanel', { name: 'Cartões' })).toHaveTextContent('cards 2026-03-01')
     fireEvent.click(screen.getByRole('tab', { name: 'Plano' }))
-    expect(screen.getByRole('tabpanel', { name: 'Plano' })).toHaveTextContent('Em breve.')
+    expect(screen.getByRole('tabpanel', { name: 'Plano' })).toHaveTextContent(
+      'plan 2026-03-01 envelope 600000: item-2026-03-01',
+    )
   })
 
   it('opens the Cartões tab from "?aba=cartoes"', async () => {

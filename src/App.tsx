@@ -3,6 +3,7 @@ import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { QuickExpense } from './components/QuickExpense.tsx'
 import { onAuthChange, type AuthUser } from './data/auth.ts'
 import Accounts from './pages/Accounts.tsx'
+import BudgetDefaults from './pages/BudgetDefaults.tsx'
 import Cards from './pages/Cards.tsx'
 import Categories from './pages/Categories.tsx'
 import Dashboard from './pages/Dashboard.tsx'
@@ -86,6 +87,7 @@ export default function App() {
         <Route path="/relatorios" element={<Reports />} />
         <Route path="/mais" element={<More />} />
         <Route path="/mais/categorias" element={<Categories />} />
+        <Route path="/mais/planejamento" element={<BudgetDefaults />} />
         <Route path="/mais/lar" element={<HouseholdSettings />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

@@ -75,7 +75,7 @@ export function createFakeSupabase(defaults: Record<string, Row> = {}) {
       this.op = 'delete'
       return this
     }
-    upsert(values: Row, options: { onConflict: string }) {
+    upsert(values: Row | Row[], options: { onConflict: string }) {
       this.op = 'upsert'
       this.payload = values
       this.conflict = options.onConflict.split(',').map((c) => c.trim())
@@ -183,12 +183,14 @@ export function createFakeSupabase(defaults: Record<string, Row> = {}) {
           return rows
         }
         case 'upsert': {
-          const value = this.payload as Row
-          const existing = all.find((row) => this.conflict.every((column) => row[column] === value[column]))
-          if (existing) return [Object.assign(existing, value)]
-          const row = newRow(this.name, value)
-          all.push(row)
-          return [row]
+          const values = Array.isArray(this.payload) ? (this.payload as Row[]) : [this.payload as Row]
+          return values.map((value) => {
+            const existing = all.find((row) => this.conflict.every((column) => row[column] === value[column]))
+            if (existing) return Object.assign(existing, value)
+            const row = newRow(this.name, value)
+            all.push(row)
+            return row
+          })
         }
       }
     }

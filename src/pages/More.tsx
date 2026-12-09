@@ -3,11 +3,12 @@ import { signOut } from '../data/auth.ts'
 import { Button } from '../ui/Button.tsx'
 import { ChevronRightIcon } from '../ui/icons.tsx'
 
-// Dívidas and Planejamento padrão arrive with their tasks.
+// Dívidas arrives with its task (T16).
 const text = {
   title: 'Mais',
   sections: 'Opções',
   categories: 'Categorias',
+  budget: 'Planejamento padrão',
   household: 'Configurações do lar',
   signOut: 'Sair',
 }
@@ -21,6 +22,12 @@ export default function More() {
           <li>
             <Link to="/mais/categorias" className="category-row">
               <span className="category-row__name">{text.categories}</span>
+              <ChevronRightIcon size={20} />
+            </Link>
+          </li>
+          <li>
+            <Link to="/mais/planejamento" className="category-row">
+              <span className="category-row__name">{text.budget}</span>
               <ChevronRightIcon size={20} />
             </Link>
           </li>
