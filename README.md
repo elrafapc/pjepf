@@ -108,7 +108,23 @@ Personal financial data never goes into the repository. `.gitignore` blocks spre
 
 ## Backup
 
-The Supabase free tier has no backups, so export the data yourself (ADR-034).
+The Supabase free tier has no backups, so export the data yourself (ADR-034). Three ways make the same JSON file; `npm run restore` accepts all of them.
+
+### In the app (Mais → Backup)
+
+- "Fazer backup no Google Drive" saves `backup-YYYY-MM-DD-HHmm.json` into the folder "PJ&PF – Backups" of your Google Drive (created on the first backup). "Baixar no aparelho" saves the file on the device. Both count as the week's backup. "Desconectar Google Drive" revokes access and forgets the folder.
+- On a screen 1024px wide or more, the first time you open the app in an ISO week without a backup, a full-screen "Backup semanal" asks for one. "Agora não" postpones it for the session and leaves a banner on Início. On phones there is no prompt: use Mais → Backup.
+- The file is built in the browser with your session (no secret key). Google access tokens are kept in memory only.
+- Apply migration 0009 first: `npx supabase db push --remote`.
+
+Google Cloud setup (once):
+
+1. In [Google Cloud Console](https://console.cloud.google.com/) create a project and enable the **Google Drive API**.
+2. OAuth consent screen: user type External, add your two Google accounts as test users, add the scope `.../auth/drive.file`.
+3. Credentials → Create credentials → OAuth client ID → **Web application**. Authorized JavaScript origins: `http://127.0.0.1:5173` (and `http://localhost:5173` if you use it). After deploying, add `https://pjepf.com.br` (and the `*.vercel.app` address if you use it). No redirect URI is needed.
+4. Put the client ID in `.env.local` as `VITE_GOOGLE_CLIENT_ID=` (and in the Vercel environment variables). It is public, not a secret.
+
+### On the computer (`npm run backup`)
 
 - Run `npm run backup` once a week. It writes `backups/backup-YYYY-MM-DD-HHmm.json` and prints the row count of each table.
 - Keep a copy outside the computer, e.g. in a private cloud folder. The file holds real financial data: `backups/` is ignored by Git and `npm run validate` fails if anything under it is tracked.

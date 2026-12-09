@@ -7,6 +7,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { describe, expect, it, vi } from 'vitest'
 import { backupFileName, buildBackup, writeBackup } from './export.ts'
 import { RestoreError, restoreBackup, runRestore } from './restore.ts'
+import { SCHEMA_VERSION } from '../../src/domain/backup.ts'
 import { TABLE_NAMES, latestMigration, migrationsDir, validateBackup, type BackupFile, type Row } from './shared.ts'
 
 type Call = { op: string; table: string; rows?: Row[] }
@@ -95,6 +96,18 @@ describe('table list', () => {
       for (const m of sql.matchAll(/drop table (?:if exists )?public\.(\w+)/gi)) created.delete(m[1]!)
     }
     expect([...created].sort()).toEqual([...TABLE_NAMES].sort())
+  })
+})
+
+describe('browser export', () => {
+  it('is written for the latest migration (bump SCHEMA_VERSION in src/domain/backup.ts after reviewing the new migration)', () => {
+    expect(SCHEMA_VERSION).toBe(latestMigration())
+  })
+
+  it('produces a file restore accepts: same shape as the script, validated against the latest migration', async () => {
+    const backup = await sampleBackup()
+    const fromBrowser = { ...backup, schemaVersion: SCHEMA_VERSION }
+    expect(validateBackup(fromBrowser, latestMigration())).toEqual([])
   })
 })
 

@@ -5,21 +5,11 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import { TABLES, formatCounts, latestMigration, type BackupFile, type BackupUser, type Row, type TableSpec } from './shared.ts'
+import { assembleBackup } from '../../src/domain/backup.ts'
+import { readTables } from '../../src/data/backupExport.ts'
+import { backupFileName, formatCounts, latestMigration, type BackupFile, type BackupUser, type Row } from './shared.ts'
 
-const PAGE_SIZE = 1000
-
-async function fetchAll(client: SupabaseClient, spec: TableSpec): Promise<Row[]> {
-  const rows: Row[] = []
-  for (let from = 0; ; from += PAGE_SIZE) {
-    let query = client.from(spec.name).select('*')
-    for (const column of spec.orderBy) query = query.order(column)
-    const { data, error } = await query.range(from, from + PAGE_SIZE - 1)
-    if (error) throw new Error(`Could not read ${spec.name}: ${error.message}`)
-    rows.push(...((data ?? []) as Row[]))
-    if (!data || data.length < PAGE_SIZE) return rows
-  }
-}
+export { backupFileName }
 
 /** Auth users are not exported; only the id → email link of the members, so restore can remap them. */
 async function memberUsers(client: SupabaseClient, members: Row[]): Promise<BackupUser[]> {
@@ -34,17 +24,9 @@ async function memberUsers(client: SupabaseClient, members: Row[]): Promise<Back
 }
 
 export async function buildBackup(client: SupabaseClient, schemaVersion: string, now = new Date()): Promise<BackupFile> {
-  const tables: Record<string, Row[]> = {}
-  for (const spec of TABLES) tables[spec.name] = await fetchAll(client, spec)
-  const counts = Object.fromEntries(Object.entries(tables).map(([name, rows]) => [name, rows.length]))
+  const tables = await readTables(client)
   const users = await memberUsers(client, tables.household_members ?? [])
-  return { exportedAt: now.toISOString(), schemaVersion, users, tables, counts }
-}
-
-export function backupFileName(now: Date): string {
-  const pad = (n: number) => String(n).padStart(2, '0')
-  const date = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
-  return `backup-${date}-${pad(now.getHours())}${pad(now.getMinutes())}.json`
+  return assembleBackup(tables, users, schemaVersion, now)
 }
 
 export function writeBackup(backup: BackupFile, dir: string, now: Date): string {

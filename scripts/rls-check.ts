@@ -514,6 +514,8 @@ async function run() {
       check('is_member() is true for insider', r.data === true, r)
       const join = await asInsider.from('household_members').insert({ household_id: hid, user_id: outsider.id })
       check('insider cannot add members', Boolean(join.error), join)
+      const emails = await asInsider.rpc('backup_member_emails', { target_household_id: hid })
+      check('insider reads its members\' emails for the backup', !emails.error && emails.data?.length === 1, emails)
     }
 
     // Outsider: signed in, but not a member.
@@ -525,6 +527,8 @@ async function run() {
       check('outsider reads no household members', !m.error && m.data?.length === 0, m)
       const r = await asOutsider.rpc('is_member', { target_household_id: hid })
       check('is_member() is false for outsider', r.data === false, r)
+      const emails = await asOutsider.rpc('backup_member_emails', { target_household_id: hid })
+      check('outsider gets no member emails', !emails.error && emails.data?.length === 0, emails)
 
       const upd = await asOutsider.from('households').update({ name: 'hacked' }).eq('id', hid).select()
       check('outsider cannot update the household', Boolean(upd.error) || upd.data?.length === 0, upd)

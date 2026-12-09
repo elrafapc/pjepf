@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { BackupCard } from '../components/BackupCard.tsx'
 import { signOut } from '../data/auth.ts'
 import { Button } from '../ui/Button.tsx'
 import { ChevronRightIcon } from '../ui/icons.tsx'
@@ -38,6 +39,7 @@ export default function More() {
           </li>
         </ul>
       </nav>
+      <BackupCard />
       <Button variant="secondary" block onClick={() => void signOut()}>
         {text.signOut}
       </Button>

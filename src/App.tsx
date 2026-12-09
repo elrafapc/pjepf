@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { QuickExpense } from './components/QuickExpense.tsx'
+import { WeeklyBackupProvider } from './components/WeeklyBackup.tsx'
 import { onAuthChange, signOut, type AuthUser } from './data/auth.ts'
 import Accounts from './pages/Accounts.tsx'
 import BudgetDefaults from './pages/BudgetDefaults.tsx'
@@ -55,21 +56,23 @@ function ProtectedLayout() {
   const [version, setVersion] = useState(0)
   const [saved, setSaved] = useState<{ cents: number; category: string } | null>(null)
   return (
-    <AppShell
-      expenseSheet={({ open, onClose }) => (
-        <QuickExpense
-          open={open}
-          onClose={onClose}
-          onSaved={(expense) => {
-            setSaved({ cents: expense.amountCents, category: expense.categoryName })
-            setVersion((value) => value + 1)
-          }}
-        />
-      )}
-    >
-      <SavedStatus saved={saved} />
-      <Outlet key={version} />
-    </AppShell>
+    <WeeklyBackupProvider>
+      <AppShell
+        expenseSheet={({ open, onClose }) => (
+          <QuickExpense
+            open={open}
+            onClose={onClose}
+            onSaved={(expense) => {
+              setSaved({ cents: expense.amountCents, category: expense.categoryName })
+              setVersion((value) => value + 1)
+            }}
+          />
+        )}
+      >
+        <SavedStatus saved={saved} />
+        <Outlet key={version} />
+      </AppShell>
+    </WeeklyBackupProvider>
   )
 }
 

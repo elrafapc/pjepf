@@ -1,4 +1,5 @@
 // Restore a backup file into an EMPTY project (T24a, ADR-034).
+// Accepts files from every source: `npm run backup`, Mais → Backup (download) and the Google Drive copy.
 // Run: npm run restore -- backups/<file>.json [--dry-run]
 // Needs VITE_SUPABASE_URL and SUPABASE_SECRET_KEY in .env.local. Recreate the auth users (same
 // emails) in the Supabase dashboard first: their ids change, restore remaps them by email.
