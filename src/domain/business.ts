@@ -59,3 +59,12 @@ export function revenueToReceive(items: readonly IncomeItem[]): number {
 export function suggestedDistribution(businessBalanceCents: number, netProfitCents: number, distributedCents: number): number {
   return Math.max(Math.min(businessBalanceCents, netProfitCents - distributedCents), 0)
 }
+
+/**
+ * What is still to come to the owner (Renda pessoal "a receber", ADR-038): the owner's salary not
+ * yet received plus the profit not yet distributed. Business revenue is never part of it.
+ */
+export function personalToReceive(items: readonly IncomeItem[], distributedCents: number): number {
+  const salary = sum(items, (item) => item.kind === 'business_cost' && item.isOwnerSalary && item.status === 'pending')
+  return salary + Math.max(netProfit(items) - distributedCents, 0)
+}

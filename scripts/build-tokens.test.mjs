@@ -63,3 +63,15 @@ describe('no hardcoded hex colors outside tokens.css', () => {
     expect(offenders).toEqual([])
   })
 })
+
+describe('chart palette (ADR-037)', () => {
+  const names = ['chart-1', 'chart-2', 'chart-3', 'chart-4', 'chart-5', 'chart-6']
+
+  it.each(['light', 'dark'])('every chart color reaches 3:1 on the %s surfaces', (theme) => {
+    const tokens = readTokens()
+    for (const name of names) {
+      const ratio = contrastRatio(colorOf(tokens, name, theme), colorOf(tokens, 'surface-raised', theme))
+      expect(ratio, name).toBeGreaterThanOrEqual(3)
+    }
+  })
+})

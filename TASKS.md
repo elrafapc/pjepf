@@ -118,10 +118,17 @@ Legend: [ ] todo · [~] in progress · [x] done · ∥ can run in parallel
   - Done: also `supabase/migrations/0008_debts.sql` (debts get start month and optional installment amount/count; `recurring_items.debt_id` and `month_entries.debt_id` for "Dívida vinculada"), `src/domain/debts.ts` + test (outstanding, % paid, pace), `monthsBetween` in `src/domain/month.ts`, `src/components/BalanceChart.tsx` (inline SVG), `src/components/DebtSheets.tsx`, `src/pages/Debts.tsx` + `src/pages/DebtDetail.tsx` + tests (routes `/mais/dividas`, `/mais/dividas/:id`, link in Mais), "Dívida vinculada" in `ItemFormSheet`, `debtId` on month items and transactions, rls-check extended (ADR-033)
 
 ## Phase 3 — Views
-- [ ] T17 — Monthly dashboard (home screen)
+- [x] T17 — Monthly dashboard (home screen)
   - Files: `src/pages/Dashboard.tsx` + test
   - Depends on: T14, T16
   - Acceptance: personal income; planned × paid per group; checking balance and envelope remaining; savings boxes with goal; unpaid items; month's "unidentified"; economic balance; month navigation; projection card first on Início, "Esta semana" card (T16a) right after it (@design/SCREENS.md)
+  - Done: read-only Início with the card order in SCREENS.md §1; also `src/domain/overview.ts` + test (`buildMonthPlan`, shared with Mês → Plano; unpaid bills; "não identificado"), `src/data/dashboard.ts` (ADR-036); slots left for "Esta semana" (T16a) and goals (T22); no migration
+- [x] T17b — Dashboard v2 (grid on desktop, stacked on phone) + fixes
+  - Files: `design/tokens.json`, `design/DESIGN.md`, `design/SCREENS.md`, `supabase/migrations/0010_due_day.sql`, `src/domain/dashboard.ts` + test, `src/domain/overview.ts`, `src/domain/business.ts`, `src/data/dashboard.ts`, `src/pages/Dashboard.tsx` + test, `src/ui/AppShell.tsx`, `src/ui/TopNav.tsx`, `src/ui/DashCard.tsx`, `src/ui/Donut.tsx`, `src/ui/Sparkline.tsx`, `src/ui/MiniBars.tsx`, `src/ui/PlanBar.tsx`, `src/ui/DueDate.tsx`, `src/ui/ItemFormSheet.tsx`
+  - Depends on: T17 · no new dependencies
+  - Acceptance: Início matches the mockup "Início — computador (v2)" with the blocks in SCREENS.md §1; ≥ 1024px 12-column grid and top header nav, < 1024px the same blocks stacked with the bottom nav; chart colors only in charts (ADR-037); charts are inline SVG and every amount goes through Money; optional due day (1–31) on recurring items and one-offs; "Não identificado" counts only reconciliation adjustments; Renda pessoal "a receber" = owner's salary not yet received + profit not yet distributed; tapping a nav item scrolls to the top; tests: donut grouping, running balance, due status, unidentified excludes pre-loaded, receivable rule, breakpoint 1023/1024, scroll-to-top
+  - Done: also `src/ui/headerSlots.ts` (screens fill the top bar's month and balance slots), `src/ui/useIsDesktop.ts`, `src/ui/scrollToTop.ts`, `personalToReceive` in `src/domain/business.ts`, `DistributionSheet` exported from `IncomeSection`; Dia a dia's "sobra" is allocated − spent (ADR-038); apply migration 0010 with `npx supabase db push --remote`
+  - Follow-up done: "Para onde foi o dinheiro" is spending by category (Dia a dia | Cartões | Tudo, top 6 + "Outras") from `src/domain/reports.ts`; "+ Lançar compra" in Mês → Cartões and the card detail opens "+ Gasto" with the card chosen (ADR-039); no migration
 - [ ] T18 ∥ — Yearly view
   - Files: `src/pages/Year.tsx` + test
   - Depends on: T17

@@ -19,6 +19,11 @@ Look: a calm ledger. Warm paper, dark ink, one brand green; color only when some
 Never hardcode a hex or px value that a token covers. Amounts use `font-variant-numeric: tabular-nums` (`.num`).
 Font: Manrope (Google Fonts link in `index.html`, weights 400/500/600/700).
 
+## Chart palette
+`chart-1` blue, `chart-2` pine, `chart-3` plum, `chart-4` amber, `chart-5` rose, `chart-6` gray; each ≥ 3:1 against `surface-raised` in both themes. **Only in charts** (donut slices and their legend marks, bars, a card's color mark): never for text, buttons, borders or status. Status stays `brass` / `clay`, and a chart color never carries meaning alone: every slice and bar has its name and value written (ADR-037).
+
+Charts are inline SVG, no chart library. Amounts in them (labels, center totals, text alternatives) go through `Money` / `useMoneyText`.
+
 ## Type
 | Class | Size/line/weight | Use |
 |---|---|---|
@@ -33,6 +38,13 @@ Font: Manrope (Google Fonts link in `index.html`, weights 400/500/600/700).
 | Component | Props (summary) | Notes |
 |---|---|---|
 | `AppShell` | `children` | header (hide-values eye toggle) + scroll area + `BottomNav` + `FabGasto`; side margin `space-4` |
+| `DashCard` | `title`, `aside?`, `help?`, `tone: default|dark`, `children` | a block of Início; `dark` = `ink` background with `surface` text |
+| `Donut` | `slices: {key, cents, color}[]`, `label` | SVG ring in chart colors, `label` + total (`Money`) in the center; the legend is the screen's |
+| `Sparkline` | `values` | SVG line with a soft area, no axes; decorative (the balance is written beside it) |
+| `MiniBars` | `bars: {label, cents}[]`, `max`, `color`, `label` | small SVG columns with month labels; amounts in the text alternative |
+| `PlanBar` | `paid`, `planned`, `allocated`, `color`, `label` | SVG bar: fill = paid, tick = planned, end = allocated; fill `brass` when planned > allocated, `clay` when paid > allocated |
+| `DueDate` | `date` ('YYYY-MM-DD' or null), `late?` | 44px chip with day and month ("05 DEZ"); "—" without a date; `clay-soft` when late |
+| `TopNav` | `active` | desktop (≥ 1024px) nav links of the top bar |
 | `Money` | `cents`, `tone?` (`default|muted|alert`) | the only way to render an amount: `.num`, `R$ 1.234,56` / `−R$ 85,00`; shows "R$ •••••" when hide-values is on (per device); never used inside inputs |
 | `BottomNav` | `active` | 5 items: Início, Mês, Contas, Relatórios, Mais; active `pine`, others `ink-muted`; 72px tall |
 | `FabGasto` | `onClick` | floating "+ Gasto", `pine`, `radius-lg`, above nav, bottom-right |

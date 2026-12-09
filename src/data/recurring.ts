@@ -61,6 +61,8 @@ export type NewRecurringItem = {
   budgetGroupId?: string | null
   /** Outflows only; paying the item records a payment on this debt (T16). */
   debtId?: string | null
+  /** Outflows only; day of the month it is due (1–31). */
+  dueDay?: number | null
 }
 
 /**
@@ -74,7 +76,7 @@ export type RecurringItemEdit = {
 }
 
 export const ITEM_COLUMNS =
-  'id, household_id, kind, name, default_amount_cents, start_month, end_month, is_owner_salary, category_id, amount_type, percent, base, budget_group_id, debt_id, created_at'
+  'id, household_id, kind, name, default_amount_cents, start_month, end_month, is_owner_salary, category_id, amount_type, percent, base, budget_group_id, debt_id, due_day, created_at'
 export const AMOUNT_COLUMNS = 'id, household_id, recurring_item_id, from_month, amount_cents, percent, created_at'
 
 /** Database row → buildMonth input: bigint columns as numbers. */
@@ -152,6 +154,12 @@ export function assertDebt(kind: ItemKind, debt: string | null | undefined): voi
   }
 }
 
+export function assertDueDay(kind: ItemKind, day: number | null | undefined): void {
+  if (day == null) return
+  if (kind !== 'fixed' && kind !== 'other_outflow') throw new Error('Only outflows have a due day')
+  if (!Number.isInteger(day) || day < 1 || day > 31) throw new Error(`Invalid due day: ${day}`)
+}
+
 export function assertMonth(value: string): void {
   if (!isMonth(value)) throw new Error(`Invalid month: "${value}" (expected YYYY-MM-01)`)
 }
@@ -198,6 +206,7 @@ export async function createRecurringItem(householdId: string, input: NewRecurri
   }
   assertBudgetGroup(input.kind, input.budgetGroupId)
   assertDebt(input.kind, input.debtId)
+  assertDueDay(input.kind, input.dueDay)
   const { data, error } = await getClient()
     .from('recurring_items')
     .insert({
@@ -214,6 +223,7 @@ export async function createRecurringItem(householdId: string, input: NewRecurri
       base,
       budget_group_id: input.budgetGroupId ?? null,
       debt_id: input.debtId ?? null,
+      ...(input.dueDay != null && { due_day: input.dueDay }),
     })
     .select(ITEM_COLUMNS)
     .single<RecurringItemRow>()

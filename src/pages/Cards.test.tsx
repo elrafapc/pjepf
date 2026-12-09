@@ -6,6 +6,7 @@ import type { Transaction } from '../data/transactions.ts'
 
 const cardsApi = vi.hoisted(() => ({
   getCard: vi.fn(),
+  listCards: vi.fn(),
   getCardPurchase: vi.fn(),
   updateCardPurchase: vi.fn(),
   deleteCardPurchase: vi.fn(),
@@ -29,7 +30,10 @@ const accountsApi = vi.hoisted(() => ({ requireCheckingAccount: vi.fn() }))
 const listCategories = vi.fn()
 vi.mock('../data/cards.ts', () => cardsApi)
 vi.mock('../data/transactions.ts', () => txApi)
-vi.mock('../data/categories.ts', () => ({ listCategories: () => listCategories() }))
+vi.mock('../data/categories.ts', () => ({
+  listCategories: () => listCategories(),
+  getCategoryUsage: () => Promise.resolve(new Map()),
+}))
 vi.mock('../data/accounts.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../data/accounts.ts')>()),
   ...accountsApi,
@@ -123,6 +127,7 @@ beforeEach(() => {
   for (const [name, fn] of Object.entries(cardsApi)) {
     if (name !== 'getCard' && name !== 'PreloadedStatementExistsError') (fn as ReturnType<typeof vi.fn>).mockResolvedValue({})
   }
+  cardsApi.listCards.mockResolvedValue([CARD])
   cardsApi.getCardPurchase.mockResolvedValue({
     purchaseGroup: 'purchase-2',
     accountId: 'card-1',
@@ -136,6 +141,14 @@ beforeEach(() => {
 })
 
 describe('Cards (card statements)', () => {
+  it('"Lançar compra" opens "+ Gasto" with this card chosen', async () => {
+    renderAt()
+    fireEvent.click(await screen.findByRole('button', { name: 'Lançar compra' }))
+    const sheet = within(screen.getByRole('dialog', { name: 'Novo gasto' }))
+    await waitFor(() => expect(sheet.getByRole('button', { name: 'Cartão A' })).toHaveAttribute('aria-pressed', 'true'))
+    expect(sheet.getByRole('group', { name: 'Parcelas' })).toBeInTheDocument()
+  })
+
   it('shows the timeline with committed installments and opens the closed statement still to pay', async () => {
     renderAt()
     expect(await screen.findByRole('heading', { name: 'Cartão A' })).toBeInTheDocument()

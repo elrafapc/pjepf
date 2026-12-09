@@ -27,6 +27,8 @@ export type ItemFormValues = {
   budgetGroupId: string | null
   /** Debt chosen in "Dívida vinculada" (T16); null = none or no debts offered. */
   debtId: string | null
+  /** "Dia do vencimento" of a fixed or other outflow, 1–31; absent = left empty. */
+  dueDay?: number
 }
 
 /** A choice of "Grupo do plano" or "Dívida vinculada". */
@@ -70,6 +72,8 @@ const text = {
   percent: 'Percentual',
   percentHelp: 'Ex.: 10 ou 6,5. O valor é calculado todo mês.',
   base: 'Sobre',
+  dueDay: 'Dia do vencimento (opcional)',
+  dueDayHelp: 'De 1 a 31. Ordena o que falta pagar no Início.',
   group: 'Grupo do plano',
   groupHelp: 'Em qual grupo do planejamento este item conta.',
   debt: 'Dívida vinculada',
@@ -81,6 +85,7 @@ const text = {
     name: 'Informe o nome.',
     endBeforeStart: 'O mês final não pode ser antes do mês inicial.',
     percent: 'Informe um percentual entre 0,01 e 100.',
+    dueDay: 'Informe um dia entre 1 e 31.',
   },
 }
 
@@ -146,6 +151,8 @@ function ItemForm({
     groups[0]?.id ??
     null
   const [debtId, setDebtId] = useState('')
+  const [dueDayText, setDueDayText] = useState('')
+  const [dueDayError, setDueDayError] = useState<string | undefined>()
   const bases = allowedBases(kind)
   const [amountType, setAmountType] = useState<AmountType>('fixed')
   const [percentText, setPercentText] = useState('')
@@ -161,8 +168,9 @@ function ItemForm({
   // Only recurring items may be a percent; a one-off is always a fixed amount.
   const canBePercent = recurring && bases.length > 0
   const isPercent = canBePercent && amountType === 'percent'
-  const showGroups = (kind === 'fixed' || kind === 'other_outflow') && groups.length > 0
-  const showDebts = (kind === 'fixed' || kind === 'other_outflow') && debts.length > 0
+  const isOutflow = kind === 'fixed' || kind === 'other_outflow'
+  const showGroups = isOutflow && groups.length > 0
+  const showDebts = isOutflow && debts.length > 0
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -170,10 +178,14 @@ function ItemForm({
     const badEnd = hasEnd && compareMonths(endMonth, startMonth) < 0 ? text.errors.endBeforeStart : undefined
     const percent = isPercent ? parsePercent(percentText) : null
     const badPercent = isPercent && percent === null ? text.errors.percent : undefined
+    const typedDay = isOutflow ? dueDayText.trim() : ''
+    const dueDay = /^\d{1,2}$/.test(typedDay) ? Number(typedDay) : 0
+    const badDueDay = typedDay && (dueDay < 1 || dueDay > 31) ? text.errors.dueDay : undefined
+    setDueDayError(badDueDay)
     setNameError(missingName)
     setEndError(badEnd)
     setPercentError(badPercent)
-    if (missingName || badEnd || badPercent) return
+    if (missingName || badEnd || badPercent || badDueDay) return
     onSave({
       name: name.trim(),
       amount: isPercent ? 0 : amount,
@@ -186,6 +198,7 @@ function ItemForm({
       isOwnerSalary: showOwnerSalary && isOwnerSalary,
       budgetGroupId: showGroups ? groupId : null,
       debtId: showDebts && debts.some((debt) => debt.id === debtId) ? debtId : null,
+      ...(typedDay && { dueDay }),
     })
   }
 
@@ -320,6 +333,22 @@ function ItemForm({
           />
         )}
 
+        {isOutflow && (
+          <Field label={text.dueDay} help={text.dueDayHelp} error={dueDayError}>
+            {(control) => (
+              <input
+                {...control}
+                className="input num"
+                inputMode="numeric"
+                autoComplete="off"
+                maxLength={2}
+                value={dueDayText}
+                onChange={(event) => setDueDayText(event.target.value)}
+              />
+            )}
+          </Field>
+        )}
+
         {showGroups && (
           <Field label={text.group} help={text.groupHelp}>
             {(control) => (
@@ -377,8 +406,8 @@ function ItemForm({
 /**
  * New item form in a sheet: Nome, Tipo de valor (Fixo / % de… for recurring items whose kind
  * allows a base, ADR-026), Valor or Percentual + Sobre, Frequência, Mês inicial, "Sem data de fim"
- * (on by default → end month null) revealing Mês final, "Grupo do plano" for fixed and other outflows
- * when groups are given (ADR-030), "Dívida vinculada" for the same outflows when debts are given (T16), and "É o pró-labore" for business costs only.
+ * (on by default → end month null) revealing Mês final, "Dia do vencimento" and "Grupo do plano" for fixed
+ * and other outflows, the latter when groups are given (ADR-030), "Dívida vinculada" for the same outflows when debts are given (T16), and "É o pró-labore" for business costs only.
  */
 export function ItemFormSheet({ open, ...props }: ItemFormSheetProps) {
   if (!open) return null

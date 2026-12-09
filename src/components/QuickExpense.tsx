@@ -42,6 +42,7 @@ const text = {
     installments: 'Informe o número de parcelas.',
     split: 'O valor é pequeno demais para tantas parcelas.',
     category: 'Escolha a categoria.',
+    card: 'Não foi possível carregar o cartão. Escolha outra forma de pagamento.',
     noChecking: 'Cadastre a conta corrente em Contas para registrar o gasto.',
     save: 'Não foi possível salvar. Tente novamente.',
   },
@@ -64,6 +65,8 @@ type QuickExpenseProps = {
   onClose: () => void
   /** Called after the expense was saved (the sheet closes itself through onClose). */
   onSaved: (expense: SavedExpense) => void
+  /** Opens with this card chosen in "Pago com" ("Lançar compra"). */
+  initialCardId?: string
 }
 
 export function QuickExpense({ open, ...props }: QuickExpenseProps) {
@@ -71,7 +74,7 @@ export function QuickExpense({ open, ...props }: QuickExpenseProps) {
   return <QuickExpenseForm {...props} />
 }
 
-function QuickExpenseForm({ onClose, onSaved }: Omit<QuickExpenseProps, 'open'>) {
+function QuickExpenseForm({ onClose, onSaved, initialCardId }: Omit<QuickExpenseProps, 'open'>) {
   // undefined = loading; null = failed
   const [categories, setCategories] = useState<Category[] | null | undefined>(undefined)
   const [attempt, setAttempt] = useState(0)
@@ -80,7 +83,7 @@ function QuickExpenseForm({ onClose, onSaved }: Omit<QuickExpenseProps, 'open'>)
   const [description, setDescription] = useState('')
   const [cards, setCards] = useState<Card[]>([])
   // null = debit (checking account)
-  const [cardId, setCardId] = useState<string | null>(null)
+  const [cardId, setCardId] = useState<string | null>(initialCardId ?? null)
   const [installments, setInstallments] = useState(1)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -133,6 +136,8 @@ function QuickExpenseForm({ onClose, onSaved }: Omit<QuickExpenseProps, 'open'>)
     const category = categories?.find((item) => item.id === categoryId)
     if (cents <= 0) return setError(text.errors.amount)
     if (!category) return setError(text.errors.category)
+    // A preselected card that has not loaded must never turn into a debit.
+    if (cardId !== null && !card) return setError(text.errors.card)
     if (card && installments < 1) return setError(text.errors.installments)
     if (card && cents < installments) return setError(text.errors.split)
     setBusy(true)
@@ -233,7 +238,7 @@ function QuickExpenseForm({ onClose, onSaved }: Omit<QuickExpenseProps, 'open'>)
             {text.paidWith}
           </p>
           <div role="group" aria-label={text.paidWith} className="chip-row">
-            <Chip selected={card === null} onClick={() => setCardId(null)}>
+            <Chip selected={cardId === null} onClick={() => setCardId(null)}>
               {text.debit}
             </Chip>
             {cards.map((item) => (

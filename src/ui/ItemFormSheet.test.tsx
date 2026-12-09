@@ -212,6 +212,38 @@ describe('ItemFormSheet', () => {
     })
   })
 
+  describe('"Dia do vencimento" (ADR-038)', () => {
+    const label = 'Dia do vencimento (opcional)'
+
+    it('saves the day of an outflow', () => {
+      const { form, onSave } = renderForm('fixed')
+      fireEvent.change(form.getByLabelText(label), { target: { value: '5' } })
+      fill(form, 'Luz', '100')
+      fireEvent.click(form.getByRole('button', { name: 'Salvar' }))
+      expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ dueDay: 5 }))
+    })
+
+    it('is optional', () => {
+      const { form, onSave } = renderForm('fixed')
+      fill(form, 'Luz', '100')
+      fireEvent.click(form.getByRole('button', { name: 'Salvar' }))
+      expect(onSave.mock.calls[0]![0]).not.toHaveProperty('dueDay')
+    })
+
+    it('refuses a day outside 1–31', () => {
+      const { form, onSave } = renderForm('other_outflow')
+      fireEvent.change(form.getByLabelText(label), { target: { value: '32' } })
+      fill(form, 'Luz', '100')
+      fireEvent.click(form.getByRole('button', { name: 'Salvar' }))
+      expect(form.getByText('Informe um dia entre 1 e 31.')).toBeInTheDocument()
+      expect(onSave).not.toHaveBeenCalled()
+    })
+
+    it('is not offered for income', () => {
+      expect(renderForm('personal_income').form.queryByLabelText(label)).not.toBeInTheDocument()
+    })
+  })
+
   describe('"Dívida vinculada" (T16)', () => {
     const debts = [{ id: 'd-1', name: 'Financiamento' }]
 

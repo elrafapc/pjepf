@@ -1,6 +1,6 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AppShell } from './AppShell.tsx'
 import { BottomSheet } from './BottomSheet.tsx'
 import { Money } from './Money.tsx'
@@ -56,5 +56,48 @@ describe('AppShell', () => {
     expect(screen.queryByText('R$ 45,90')).not.toBeInTheDocument()
     expect(screen.getByText('R$ •••••')).toBeInTheDocument()
     localStorage.clear()
+  })
+})
+
+/** Fake viewport: answers the "(min-width: Npx)" query of the shell. */
+function viewport(width: number) {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: width >= Number(/min-width:\s*(\d+)px/.exec(query)?.[1] ?? Infinity),
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }))
+}
+
+describe('AppShell layout', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('keeps the bottom nav at 1023px', () => {
+    viewport(1023)
+    const { container } = renderAt('/')
+    expect(container.querySelector('.bottom-nav')).toBeInTheDocument()
+    expect(container.querySelector('.top-bar')).not.toBeInTheDocument()
+  })
+
+  it('switches to the top bar at 1024px, with the logo, nav, eye toggle and "+ Gasto"', () => {
+    viewport(1024)
+    const { container } = renderAt('/')
+    expect(container.querySelector('.bottom-nav')).not.toBeInTheDocument()
+    const bar = within(container.querySelector<HTMLElement>('.top-bar')!)
+    expect(bar.getByRole('link', { name: 'PJ&PF' })).toHaveAttribute('href', '/')
+    expect(bar.getByRole('link', { name: 'Início' })).toHaveAttribute('aria-current', 'page')
+    expect(bar.getByRole('button', { name: 'Ocultar valores' })).toBeInTheDocument()
+    fireEvent.click(bar.getByRole('button', { name: 'Gasto' }))
+    expect(screen.getByRole('dialog', { name: 'Novo gasto' })).toBeInTheDocument()
+  })
+
+  it.each([390, 1280])('scrolls to the top on any nav tap, the current tab included (%ipx)', (width) => {
+    viewport(width)
+    const scrollTo = vi.fn()
+    vi.stubGlobal('scrollTo', scrollTo)
+    renderAt('/')
+    fireEvent.click(screen.getByRole('link', { name: 'Início' }))
+    fireEvent.click(screen.getByRole('link', { name: 'Contas' }))
+    expect(scrollTo).toHaveBeenCalledTimes(2)
+    expect(scrollTo).toHaveBeenLastCalledWith({ top: 0 })
   })
 })

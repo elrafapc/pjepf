@@ -1,27 +1,36 @@
 # Screens — PJ&PF
 
-Mobile-first (390px reference). Desktop: same structure, side nav instead of bottom nav, cards in a 2-column grid. All screens use `AppShell` and the UI kit in @design/DESIGN.md. UI copy in pt-BR.
+Mobile-first (390px reference). Desktop (≥ 1024px): a top header nav replaces the bottom nav and the "+ Gasto" button moves into it. All screens use `AppShell` and the UI kit in @design/DESIGN.md. UI copy in pt-BR.
 
 ## Header (every protected screen)
-`AppShell` header, right side: eye toggle (icon button, 44px, `aria-label` "Ocultar valores" / "Mostrar valores", `aria-pressed`). On: every amount shows "R$ •••••" (through `Money`); inputs being edited stay visible. Saved per device. Session ends after 15 min idle or 15 min with the tab hidden → Login (ADR-028).
+Below 1024px: eye toggle on top, bottom nav, floating "+ Gasto". From 1024px: one top bar with the logo "PJ&PF", the month picker (Início), the nav links (current one on `pine-soft`), the "Saldo econômico" pill (Início), the eye toggle and "+ Gasto". Tapping any nav item, in either bar, scrolls the page to the top, including the current one.
+
+`AppShell` header, eye toggle: eye toggle (icon button, 44px, `aria-label` "Ocultar valores" / "Mostrar valores", `aria-pressed`). On: every amount shows "R$ •••••" (through `Money`); inputs being edited stay visible. Saved per device. Session ends after 15 min idle or 15 min with the tab hidden → Login (ADR-028).
 
 ## 0. Login
 Email, password, "Entrar". No sign-up link.
 
 ## 1. Início (home, `/`)
-`MonthPicker` on top, then cards in this order:
-1. Projeção do fim do mês — see "Projeção do fim do mês" below
-2. Esta semana — see "Esta semana" below
-3. Renda pessoal — `StatCard`; hint "R$ X a receber · <fonte>" in `brass` when revenue is pending
-4. Conta corrente — balance + "Conferir saldo" link; envelope `ProgressBar` "Dia a dia: R$ gasto de R$ envelope" + "R$ X restantes · N dias até o fim do mês"
-5. Falta pagar — total + next 3 unpaid items (`ItemRow` compact: dot, name, "Fixa · dia 10", amount) + "Ver os N itens do mês" → Mês
-6. Planejamento — one `ProgressBar` per budget group of the household ("Fixos · 30,6%"), value = planned/allocated; overspend shows "▲ R$ X" in `clay`
-7. Metas — each goal: name, "meta −80% · atual −81%", `Badge` "✓ No caminho" (ok) or "▲ Fora" (alert)
-8. Saldo econômico — plain bordered card, amount right
-Approved mockup: canvas "Finanças — Telas", artboard Início.
+Approved mockup: canvas "Finanças — Telas", artboard "Início — computador (v2)". Every number is the one Mês and Contas show for the same month. Desktop backup banner (ADR-034) above everything.
+
+**Month and economic balance**: from 1024px both live in the top bar. Below it, the `MonthPicker` is first and the pill sits under it. Pill: "Saldo econômico" + `pine` "▲ R$ X" when ≥ 0, `clay` "▼ R$ X" when negative.
+
+**Layout**: from 1024px a 12-column grid, max-width 1360px, gap 20px (span in brackets). Below, the same blocks stacked in the same order.
+
+1. **Conta corrente** [5], dark card (`ink` background, `surface` text): "Conta corrente · <bank>", "Conferir saldo" → Contas; balance; "Projeção no fim do mês: R$ X" → Mês → Plano ("▲ Vai faltar" when negative); `Sparkline` of the daily running balance (up to today; the whole month when past; none for a future month); envelope bar "Dia a dia · R$ gasto de R$ envelope" + "R$ X restantes · N dias até o fim do mês" (or "▲ Passou R$ X do envelope")
+2. **Para onde foi o dinheiro** [7]: spending by category in the month (ADR-039), segmented control "Dia a dia" (default: debit/Pix daily expenses) · "Cartões" (card purchases, each installment in its statement month) · "Tudo". `Donut` with the total in the center ("Gastos"), legend with name, % and R$: the top 6 categories + "Outras" (the rest, neutral color). Fixed bills, statement payments, transfers, adjustments and pre-loaded statements never count. Empty: "Nenhum gasto lançado neste mês"
+3. **A pagar** [7]: header "R$ X · N itens" (`clay` when something is late). One row per unpaid fixed expense, other outflow and card statement due in the month, by due day: `DueDate` chip, name, kind ("Fixa", "Outra saída", "Fatura do cartão"), status "Atrasado" (`clay`), "Vence hoje" or "Vence em N dias" (`brass`); items without a due day come last as "Sem data". Link "Ver no Mês" → Saídas
+4. **A receber** [5]: header "Para você R$ X" = pró-labore not yet received + saldo final not yet distributed (never business revenue). Rows: pending business revenue ("Receita do CNPJ → Conta PJ") and pending pró-labore. Box "Conta PJ · disponível para distribuir" with "Distribuir", which opens the distribution sheet (a closed month links to Entradas instead)
+(T16a "Esta semana" will go after Conta corrente.)
+5. **Cartões** [12]: 3-column grid, one tile per active card: color mark, name, status badge Aberta / Fechada / Paga, "Fatura atual · vence dd/mm" + total, `MiniBars` of that statement and the 5 after it (same scale on every card). Last tile: "Comprometido nos próximos 6 meses" = what is left to pay on those statements, all cards. Tile → card detail; "Ver todas as faturas" → Contas
+6. **Planejamento** [7]: "barra = pago · traço = previsto · fim = destinado". Per budget group a `PlanBar`, "32,0% (padrão 30,6%)" under the name, and on the right "sobra R$ X" (Dia a dia: allocated − spent), "a transferir R$ X" (Poupança) or "—". `brass` "▲ faltam R$ X" only when planned > allocated; `clay` "▲ passou R$ X" when paid > allocated
+7. **Caixinhas** [5]: each box: name, balance, goal bar. Below it **Não identificado no mês**: the month's reconciliation adjustments (checking "Conferir saldo" and card "Informar fatura real" only; pre-loaded statements never count), `brass` card when above 5% of the envelope, hidden when zero
+(T22 goals will go at the end.)
+
+A missing Conta PJ, conta corrente, card or caixinha shows one line with a link to Contas.
 
 ### Projeção do fim do mês (card)
-First card of Início and at the top of Mês → Plano. Cash-based: what the checking account should hold on the last day of the month (ADR-025). For the selected month:
+At the top of Mês → Plano (Início shows its result in the Conta corrente card). Cash-based: what the checking account should hold on the last day of the month (ADR-025). For the selected month:
 - Saldo atual da conta corrente — checking balance now
 - \+ Entradas a receber — income not yet in checking this month: pró-labore not yet paid, entradas pessoais not yet received, and the saldo final previsto not yet distributed (never below 0, ADR-031)
 - − Saídas a pagar — outflows not yet paid: fixas, outras saídas, faturas de cartão com vencimento no mês (what is left to pay), contribuições
@@ -47,7 +56,7 @@ Month pace line `.t-caption`: "No mês: R$ gasto de R$ esperado até hoje" (expe
   Each group is a `Card` with an `InfoTip` next to its title, total, `ItemRow`s (badge Recorrente/Avulso/Estimado, caption "até mmm/aaaa" when it ends, round paid checkbox) and "+ Adicionar", which opens `ItemFormSheet` (never an inline form). A percent item (ADR-026) shows the caption "6% da receita do CNPJ" / "10% da renda pessoal" / "10% do lucro do CNPJ", or "Pulado este mês" when skipped
   Help texts (InfoTip): Receitas do CNPJ "O que a empresa fatura no mês."; Custos do CNPJ "Tudo que a empresa paga, incluindo o pró-labore."; Entradas pessoais "Dinheiro que cai direto na sua conta, fora da empresa (ex.: reembolsos). Não entra no planejamento nem nos itens em % da renda."; Saldo final previsto "Receitas − custos do mês."; Já distribuído no mês "Distribuições de lucro da Conta PJ para a conta corrente neste mês."; Saldo da Conta PJ "Dinheiro que está na empresa agora. É o máximo que dá para distribuir."; Renda pessoal "Pró-labore + saldo final. Base do planejamento e dos itens em % da renda."
 - Saídas: Fixas and Outras saídas, same pattern, planned and paid totals. Each item belongs to a budget group (ADR-030): `ItemFormSheet` has a "Grupo do plano" select (default Fixos for Fixas, Outros for Outras saídas); a row in a group other than its card's default shows the group name in its caption. Business costs may be % of Receita do CNPJ; personal outflows % of Lucro do CNPJ or Renda pessoal
-- Cartões: one card per card with the statement due this month, "Informar fatura real", "Pagar fatura"
+- Cartões: one card per card with the statement due this month, "Informar fatura real", "Pagar fatura", "+ Lançar compra" (opens "+ Gasto" with that card chosen) and "Ver compras"
 - Plano: "Projeção do fim do mês" card first (see Início), then the household's budget groups (destinado · previsto · pago · sobra) and the economic balance; "Fechar mês" button at the end (ADR-030):
   - Row title "<Grupo> · 32,0% (padrão 30,6%)": the month's share of the base with one decimal; the parentheses only when the month's amount differs from the default's (an R$ default shows "padrão R$ 6.000,00"). Dia a dia's amount is the month's envelope. Poupança below its default: "Abaixo da meta" in `brass` (with a dot, never color alone)
   - When the groups add up to less than the base: a "Sem destino: R$ X" line with a ghost "Mandar para a Poupança"; no permanent "Não destinado" row
@@ -58,13 +67,13 @@ One block per group: name, two inputs side by side, % (one decimal) and R$; typi
 Tapping an amount opens `EditAmountSheet` (percent items: "Pular este mês" and "Alterar % a partir deste mês" instead of an amount).
 
 ## 3. "+ Gasto" (bottom sheet from `FabGasto`, any screen)
-Title "Novo gasto" + "Cancelar"; big amount (40px) with "hoje · débito na conta corrente"; category `Chip`s (most used first); "Pago com" Débito | each card (card shows Parcelas 1x 2x 3x 6x and the per-installment value in the subtitle); optional description; numeric keypad (1–9, 00, 0, ⌫); "Salvar gasto". Compact "Esta semana" card (see Início) below the amount, for Débito only. Target: ≤ 3 taps.
+Title "Novo gasto" + "Cancelar"; big amount (40px) with "hoje · débito na conta corrente"; category `Chip`s (most used first); "Pago com" Débito | each card (card shows Parcelas 1x 2x 3x 6x and the per-installment value in the subtitle); optional description; numeric keypad (1–9, 00, 0, ⌫); "Salvar gasto". Compact "Esta semana" card (see Início) below the amount, for Débito only. Opened by "+ Lançar compra" on a card, that card is already chosen in "Pago com". Target: ≤ 3 taps.
 
 ## 4. Contas (`/contas`)
 - Conta PJ (first card, ADR-031): balance, "Conferir saldo" (enter real balance → adjustment "não identificado"), month statement (receitas, custos, pró-labore and distribuições as "Transferência enviada"); without one: "Nenhuma Conta PJ ainda." + "Cadastrar Conta PJ", whose sheet asks for name, bank and "Saldo atual no banco"
 - Conta corrente: balance, "Conferir saldo" (enter real balance → adjustment "não identificado"), month statement
 - Caixinhas: card each (name, bank, balance, goal `ProgressBar`); detail: movements, Depositar · Rendimento · Resgatar (reason required, shown in `clay`)
-- Cartões: card each (current statement, closing/due days); detail: upcoming statements timeline with committed installments, purchases (tap → edit or delete the whole purchase), "Informar fatura real", "Pagar fatura"; "Editar cartão" (name, bank, days; "Excluir" archives a card with history); "Faturas já existentes": one pre-loaded amount per month (month picker + amount), shown in the statement as "Parcelas anteriores" and summed into it
+- Cartões: card each (current statement, closing/due days); detail: "+ Lançar compra" (opens "+ Gasto" with this card chosen; hidden on an archived card), upcoming statements timeline with committed installments, purchases (tap → edit or delete the whole purchase), "Informar fatura real", "Pagar fatura"; "Editar cartão" (name, bank, days; "Excluir" archives a card with history); "Faturas já existentes": one pre-loaded amount per month (month picker + amount), shown in the statement as "Parcelas anteriores" and summed into it
 
 ## 5. Relatórios (`/relatorios`)
 Tabs: Ano (months × groups table, expandable rows, total, average; table scrolls horizontally inside its box) · Categorias (bars per category, top 5, vs previous month and average) · Onde economizar · Metas (evolution since the Jul–Dec/2026 baseline).

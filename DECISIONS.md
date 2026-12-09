@@ -240,3 +240,30 @@
 - Alternatives: keeping "Finanças": generic, not registrable, no domain identity.
 - Consequence: docs and UI use the new name; earlier ADRs keep "Finanças" as history. The design system in `design/tokens.json` keeps its internal name.
 
+## ADR-036 — Início: what "Falta pagar" and "Não identificado" count
+- Date: 2026-12-09
+- Context: T17 puts the month on one read-only screen. Plan items have no due day, so "next unpaid by due date" can't order them; "unidentified" had no definition across accounts.
+- Decision: rules in `src/domain/overview.ts`; the budget and projection come from `buildMonthPlan`, which Mês → Plano uses too. Falta pagar = pending fixed and other outflows plus what is left on the card statements due in the month (the projection's "Saídas a pagar"); statements come first by due date, then plan items in the month's order. Não identificado = the signed sum of checking adjustments dated in the month and card adjustments on the statements due in it (Conta PJ left out); highlighted when its absolute value is above 5% of the envelope, hidden when the sum is zero.
+- Alternatives: a due day on recurring items: a migration and form change outside T17.
+- Consequence: a bill due tomorrow can be listed after one due later, or not among the first 3, until items get a due day. Opposite adjustments in the same month cancel out.
+
+## ADR-037 — A separate chart palette, used only in charts
+- Date: 2026-12-09
+- Context: Início v2 draws a donut, bars and per-card marks that need to tell several series apart. The UI colors carry meaning (`pine` = action, `brass` = look soon, `clay` = problem, DESIGN.md), so reusing them as series colors would make an ordinary slice read as a warning.
+- Decision: six tokens `chart-1`…`chart-6` in `design/tokens.json` (blue, pine, plum, amber, rose, gray), light and dark values, each ≥ 3:1 against `surface-raised` (tested). They are used only in charts: slices, bars, legend and card marks; never for text, controls or status. Every series also has its name and value in text. Charts are inline SVG with no library.
+- Alternatives: shades of `pine` only — five slices become indistinguishable; a chart library — a dependency for four small drawings.
+- Consequence: a seventh series reuses a color; the label still identifies it.
+
+## ADR-038 — Início v2: layout, due days and what each block counts
+- Date: 2026-12-09
+- Context: the first Início (T17, ADR-036) was one long column of cards. The approved mockup uses the width of a computer and asks "where did the money go" and "what is due when".
+- Decision: from 1024px (the breakpoint the weekly backup already uses) the shell shows a top bar instead of the bottom nav, and Início is a 12-column grid; screens fill the bar's month and balance slots through `useHeaderSlots`, so `src/ui` still never reads data. This replaces T23's side nav. Recurring items and one-off entries get an optional `due_day` (1–31, migration 0010); a day past the month's end means its last day; items without one sort last as "Sem data". "Para onde foi o dinheiro" classifies the month's negative checking transactions by date: a transfer whose other leg is on a card statement = Pagamento de fatura, any other transfer = Para caixinhas, an expense with a month entry = its item's budget group, a categorized expense = Dia a dia, a negative adjustment = Não identificado. A card's "current statement" is the one taking purchases today (as Contas), or on the last day of a past month. Renda pessoal "a receber" = owner's salary pending + max(0, planned net profit − distributed), never business revenue. Supersedes ADR-036's ordering of Falta pagar; its "Não identificado" definition stands.
+- Alternatives: a global month shared by every screen so the top bar always has a picker — a refactor of Mês; sorting by a due date typed each month — one more thing to fill in.
+- Consequence: only Início puts a month picker in the top bar. The due day is set when an item is created; changing it on an existing item is not in the app yet.
+
+## ADR-039 — Início shows spending by category, not checking outflows
+- Date: 2026-12-09
+- Context: "Para onde foi o dinheiro" split what left the checking account by motive (ADR-038), so statement payments and fixed bills took most of the ring and nothing said what the money was spent on.
+- Decision: supersedes ADR-038's donut. Rules in `src/domain/reports.ts`: spending = categorized expenses only, in one of three views: "Dia a dia" (default; daily expenses, ADR-020, by competence month), "Cartões" (purchase installments by statement month, ADR-008, archived cards included) and "Tudo". The top 6 categories are named; the rest are "Outras". Fixed bills, statement payments, transfers, adjustments and pre-loaded statements never count.
+- Alternatives: keeping both donuts: two similar rings answering different questions on one screen.
+- Consequence: the Cartões view shows less than the statement total when part of it is pre-loaded or unidentified. Balances, projection and budget are unchanged.

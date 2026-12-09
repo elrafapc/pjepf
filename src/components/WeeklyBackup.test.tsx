@@ -20,6 +20,9 @@ vi.mock('../data/backup.ts', async () => {
   return { ...actual, ...api, isDriveConfigured: () => false, loadGoogleScript: () => Promise.resolve() }
 })
 
+// Início's own data is not under test here: it stays loading.
+vi.mock('../data/dashboard.ts', () => ({ getDashboard: () => new Promise(() => {}) }))
+
 const { BackupError } = await import('../data/backup.ts')
 const { WeeklyBackupProvider } = await import('./WeeklyBackup.tsx')
 const { default: Dashboard } = await import('../pages/Dashboard.tsx')

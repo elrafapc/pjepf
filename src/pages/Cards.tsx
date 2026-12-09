@@ -15,6 +15,7 @@ import {
   StatementPanel,
   StatementReconcileSheet,
 } from '../components/CardSheets.tsx'
+import { QuickExpense } from '../components/QuickExpense.tsx'
 import { TransactionList } from '../components/TransactionList.tsx'
 import { TransactionSheet } from '../components/TransactionSheet.tsx'
 import { NoCheckingAccountError, requireCheckingAccount } from '../data/accounts.ts'
@@ -67,6 +68,7 @@ const text = {
   preloadedHelp: 'Parcelas de compras de antes do app, pelo total de cada fatura. Compras novas somam a elas.',
   noPreloaded: 'Nenhuma fatura já existente.',
   addPreloaded: 'Adicionar fatura',
+  addPurchase: 'Lançar compra',
   preloadedRow: (month: string) => `Fatura de ${month}`,
   editPreloaded: (month: string, amount: string) => `Editar fatura já existente de ${month}, ${amount}`,
 }
@@ -77,6 +79,7 @@ const PRELOAD_MONTHS_AROUND = 12
 type Sheet =
   | { kind: 'reconcile' }
   | { kind: 'pay' }
+  | { kind: 'new-purchase' }
   | { kind: 'edit-card' }
   | { kind: 'preload'; transaction?: Transaction }
   | { kind: 'purchase'; purchase: CardPurchase }
@@ -236,6 +239,13 @@ export default function Cards() {
         {card.archived && <p className="card__note tone-neutral">{text.archived}</p>}
       </div>
 
+      {!card.archived && (
+        <Button variant="secondary" onClick={() => open({ kind: 'new-purchase' })}>
+          <PlusIcon size={20} />
+          {text.addPurchase}
+        </Button>
+      )}
+
       <section className="block" aria-label={text.statements}>
         <h2 className="block__title">{text.statements}</h2>
         <div role="group" aria-label={text.statements} className="chip-row">
@@ -310,6 +320,9 @@ export default function Cards() {
         )}
       </CardBox>
 
+      {sheet?.kind === 'new-purchase' && (
+        <QuickExpense open initialCardId={card.id} onClose={() => setSheet(null)} onSaved={reload} />
+      )}
       {sheet?.kind === 'reconcile' && (
         <StatementReconcileSheet
           invoiceMonth={month}

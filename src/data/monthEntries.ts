@@ -20,6 +20,7 @@ import {
   assertBudgetGroup,
   assertCents,
   assertDebt,
+  assertDueDay,
   assertMonth,
   getRecurringItem,
   ITEM_COLUMNS,
@@ -64,13 +65,15 @@ export type NewOneOff = {
   budgetGroupId?: string | null
   /** Outflows only; omitted = not a debt payment (T16). */
   debtId?: string | null
+  /** Outflows only; day of the month it is due (1–31). */
+  dueDay?: number | null
 }
 
 /** Identifies an item of a month, as getMonth returns it. */
 export type MonthItemRef = Pick<MonthItem, 'month' | 'recurringItemId' | 'entryId'>
 
 const ENTRY_COLUMNS =
-  'id, household_id, month, recurring_item_id, kind, name, amount_cents, status, transaction_id, budget_group_id, debt_id, created_at'
+  'id, household_id, month, recurring_item_id, kind, name, amount_cents, status, transaction_id, budget_group_id, debt_id, due_day, created_at'
 
 function toMonthEntry(row: MonthEntryRow): MonthEntry {
   return {
@@ -171,6 +174,7 @@ export async function createOneOff(householdId: string, input: NewOneOff): Promi
   if (!name) throw new Error('Name is required')
   assertBudgetGroup(input.kind, input.budgetGroupId)
   assertDebt(input.kind, input.debtId)
+  assertDueDay(input.kind, input.dueDay)
   const { data, error } = await getClient()
     .from('month_entries')
     .insert({
@@ -183,6 +187,7 @@ export async function createOneOff(householdId: string, input: NewOneOff): Promi
       status: 'pending',
       budget_group_id: input.budgetGroupId ?? null,
       debt_id: input.debtId ?? null,
+      ...(input.dueDay != null && { due_day: input.dueDay }),
     })
     .select(ENTRY_COLUMNS)
     .single<MonthEntryRow>()

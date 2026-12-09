@@ -148,6 +148,31 @@ describe('QuickExpense', () => {
       fireEvent.click(await paidWith.findByRole('button', { name: 'Cartão A' }))
     }
 
+    it('opens with the given card chosen, installments available', async () => {
+      render(
+        <MemoryRouter>
+          <QuickExpense open initialCardId={CARD.id} onClose={onClose} onSaved={onSaved} />
+        </MemoryRouter>,
+      )
+      expect(await sheet().findByRole('button', { name: 'Cartão A' })).toHaveAttribute('aria-pressed', 'true')
+      expect(sheet().getByRole('button', { name: 'Débito' })).toHaveAttribute('aria-pressed', 'false')
+      expect(sheet().getByRole('group', { name: 'Parcelas' })).toBeInTheDocument()
+    })
+
+    it('never saves as debit when the given card did not load', async () => {
+      cardsApi.listCards.mockRejectedValue(new Error('offline'))
+      render(
+        <MemoryRouter>
+          <QuickExpense open initialCardId={CARD.id} onClose={onClose} onSaved={onSaved} />
+        </MemoryRouter>,
+      )
+      typeAmount('500')
+      fireEvent.click(await sheet().findByRole('button', { name: 'Lazer' }))
+      fireEvent.click(sheet().getByRole('button', { name: 'Salvar gasto' }))
+      expect(sheet().getByRole('alert')).toHaveTextContent('Não foi possível carregar o cartão.')
+      expect(transactions.createDailyExpense).not.toHaveBeenCalled()
+    })
+
     it('lists Débito and each card; a card shows its statement and Parcelas', async () => {
       renderSheet()
       await pickCard()

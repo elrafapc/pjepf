@@ -100,6 +100,8 @@ export type RecurringItemRow = {
   budget_group_id: string | null
   /** Outflows only: paying the item records a payment on this debt (0008). */
   debt_id: string | null
+  /** Outflows only: day of the month it is due, 1–31; null = no due day (0010). */
+  due_day?: number | null
   created_at: Timestamp
 }
 
@@ -131,6 +133,8 @@ export type MonthEntryRow = {
   budget_group_id: string | null
   /** One-off outflows only: paying it records a payment on this debt (0008). */
   debt_id: string | null
+  /** One-off outflows only: day of the month it is due, 1–31 (0010). */
+  due_day?: number | null
   created_at: Timestamp
 }
 

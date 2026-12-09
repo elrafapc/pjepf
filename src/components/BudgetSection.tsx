@@ -7,7 +7,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { getBudgetMonth, resetMonthValues, saveMonthValues, type BudgetMonth } from '../data/budget.ts'
 import {
-  buildBudget,
   formatShare,
   monthValuesOf,
   sendToSavings,
@@ -15,7 +14,7 @@ import {
   type MonthValue,
 } from '../domain/budget.ts'
 import type { Month } from '../domain/month.ts'
-import { projectMonthEnd } from '../domain/projection.ts'
+import { buildMonthPlan } from '../domain/overview.ts'
 import type { MonthItem } from '../domain/recurrence.ts'
 import { BottomSheet } from '../ui/BottomSheet.tsx'
 import { Button } from '../ui/Button.tsx'
@@ -149,21 +148,12 @@ export default function BudgetSection({
     cards: data.cards,
     savingsTransferredCents: data.savingsTransferredCents,
   }
-  const budget = buildBudget({ ...input, monthValues: data.monthValues })
-  const savings = budget.rows.find((row) => row.group.kind === 'savings')
-  const projection =
-    data.checkingBalanceCents === null
-      ? null
-      : projectMonthEnd({
-          checkingBalanceCents: data.checkingBalanceCents,
-          items,
-          profitDistributedCents,
-          cardsRemainingCents: data.cards.remainingCents,
-          envelopeCents: budget.envelopeCents,
-          dailySpentCents: data.dailySpentCents,
-          savingsPlannedCents: savings?.plannedCents ?? 0,
-          savingsTransferredCents: data.savingsTransferredCents,
-        })
+  const { budget, savings, projection } = buildMonthPlan({
+    ...input,
+    monthValues: data.monthValues,
+    checkingBalanceCents: data.checkingBalanceCents,
+    profitDistributedCents,
+  })
   const economicNegative = budget.economicBalanceCents < 0
   const save = (values: MonthValue[]) => void run(() => saveMonthValues(householdId, month, values))
 

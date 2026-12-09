@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { NAV_ITEMS, type NavTab } from './nav.tsx'
+import { scrollToTop } from './scrollToTop.ts'
 
 export function BottomNav({ active }: { active?: NavTab }) {
   return (
@@ -10,6 +11,7 @@ export function BottomNav({ active }: { active?: NavTab }) {
           to={item.to}
           className="bottom-nav__item"
           aria-current={item.tab === active ? 'page' : undefined}
+          onClick={scrollToTop}
         >
           {item.icon}
           {item.label}

@@ -53,6 +53,23 @@ describe('createRecurringItem', () => {
     expect(db.fake.tables.recurring_items).toHaveLength(1)
   })
 
+  it('saves the due day of an outflow, and the month shows it', async () => {
+    await createRecurringItem(HOUSEHOLD, {
+      kind: 'fixed',
+      name: 'Luz',
+      defaultAmountCents: 10000,
+      startMonth: '2026-01-01',
+      dueDay: 15,
+    })
+    expect(db.fake.tables.recurring_items![0]).toMatchObject({ due_day: 15 })
+    expect((await getMonth('2026-02-01'))[0]).toMatchObject({ dueDay: 15 })
+  })
+
+  it('refuses a due day outside 1–31', async () => {
+    const input = { kind: 'fixed' as const, name: 'Luz', defaultAmountCents: 1, startMonth: '2026-01-01', dueDay: 32 }
+    await expect(createRecurringItem(HOUSEHOLD, input)).rejects.toThrow('Invalid due day')
+  })
+
   it('accepts an end month, an owner-salary business cost and a category', async () => {
     const item = await createRecurringItem(HOUSEHOLD, {
       kind: 'business_cost',

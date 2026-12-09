@@ -151,6 +151,11 @@ describe('statementSummary', () => {
     expect(summary.totalCents).toBe(79_500)
   })
 
+  it('adds a new purchase on top of a statement adjusted to the real amount', () => {
+    const adjusted = [tx('2026-12-01', -5_000), tx('2026-12-01', -1_000, 'adjustment')]
+    expect(statementSummary([...adjusted, tx('2026-12-01', -2_500)], '2026-12-01').totalCents).toBe(8_500)
+  })
+
   it('subtracts payments: partial, then paid', () => {
     const partial = statementSummary([...transactions, tx('2026-12-01', 4_000, 'transfer')], '2026-12-01')
     expect(partial).toMatchObject({ paidCents: 4_000, remainingCents: 5_334, status: 'partial' })

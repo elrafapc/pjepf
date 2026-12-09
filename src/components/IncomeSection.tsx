@@ -455,7 +455,7 @@ type DistributionSheetProps = {
 }
 
 /** "Registrar distribuição" / "Editar distribuição": amount and date; several per month allowed. */
-function DistributionSheet({ distribution, suggestedCents, busy, error, onSave, onDelete, onClose }: DistributionSheetProps) {
+export function DistributionSheet({ distribution, suggestedCents, busy, error, onSave, onDelete, onClose }: DistributionSheetProps) {
   const money = useMoneyText()
   const title = distribution ? text.editDistribution : text.distribute
   const [amount, setAmount] = useState(distribution?.amountCents ?? suggestedCents)

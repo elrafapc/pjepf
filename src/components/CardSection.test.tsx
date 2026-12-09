@@ -19,6 +19,10 @@ vi.mock('../data/transactions.ts', async (importOriginal) => ({
   listTransactions,
 }))
 vi.mock('../data/cards.ts', () => cardsApi)
+vi.mock('../data/categories.ts', () => ({
+  listCategories: () => Promise.resolve([]),
+  getCategoryUsage: () => Promise.resolve(new Map()),
+}))
 vi.mock('../data/accounts.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../data/accounts.ts')>()),
   ...accountsApi,
@@ -114,6 +118,14 @@ describe('CardSection (Mês → Cartões)', () => {
     const summary = within(screen.getByRole('group', { name: 'Faturas de dez/2026' }))
     expect(summary.getByLabelText('Faturas de dez/2026: R$ 183,34')).toBeInTheDocument()
     expect(summary.getByLabelText('Falta pagar: R$ 133,34')).toBeInTheDocument()
+  })
+
+  it('"Lançar compra" opens "+ Gasto" with that card chosen', async () => {
+    renderSection()
+    fireEvent.click(await screen.findByRole('button', { name: 'Lançar compra em Cartão B' }))
+    const sheet = within(screen.getByRole('dialog', { name: 'Novo gasto' }))
+    await waitFor(() => expect(sheet.getByRole('button', { name: 'Cartão B' })).toHaveAttribute('aria-pressed', 'true'))
+    expect(sheet.getByRole('group', { name: 'Parcelas' })).toBeInTheDocument()
   })
 
   it('"Pagar fatura" pays what is left from checking', async () => {

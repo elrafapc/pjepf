@@ -1306,3 +1306,601 @@ a.btn {
   background: var(--brass-soft);
   color: var(--ink);
 }
+
+/* ---------- Top bar (desktop shell) ---------- */
+.top-bar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  min-height: 72px;
+  padding: var(--space-2) var(--space-8);
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-raised);
+}
+
+.top-bar__group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+.top-bar__logo {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--ink);
+  font: var(--text-title);
+  text-decoration: none;
+}
+
+.top-bar__logo span {
+  color: var(--pine);
+}
+
+.top-bar__expense {
+  min-height: 44px;
+}
+
+.top-nav {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.top-nav__item {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-sm);
+  color: var(--ink-muted);
+  font: var(--text-label);
+  text-decoration: none;
+}
+
+.top-nav__item[aria-current='page'] {
+  background: var(--pine-soft);
+  color: var(--pine);
+  font-weight: 700;
+}
+
+.app-shell--desktop .app-shell__main {
+  padding-bottom: var(--space-8);
+}
+
+/* ---------- Início ---------- */
+.dash {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-4);
+}
+
+.dash > * {
+  min-width: 0;
+}
+
+/* 1024px = DESKTOP_MIN_WIDTH. 20px and 1360px come from the mockup; no token covers them. */
+@media (min-width: 1024px) {
+  .app-shell--desktop .app-shell__main:has(.dash) {
+    max-width: 1360px;
+    padding-inline: var(--space-8);
+  }
+
+  .dash {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 20px;
+  }
+
+  .dash > .span-5 {
+    grid-column: span 5;
+  }
+
+  .dash > .span-7 {
+    grid-column: span 7;
+  }
+
+  .dash > .span-12 {
+    grid-column: span 12;
+  }
+}
+
+.economic-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-self: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: var(--space-1) var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--pine-soft);
+  color: var(--pine);
+  font: var(--text-label);
+}
+
+.economic-pill strong {
+  font: var(--text-heading);
+}
+
+.economic-pill--negative {
+  background: var(--clay-soft);
+  color: var(--clay);
+}
+
+.dash-card {
+  padding: var(--space-4);
+  background: var(--surface-raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+
+/* On the ink background the soft tokens are the readable accents, in both themes. */
+.dash-card--dark {
+  --on-dark-muted: color-mix(in srgb, var(--surface) 72%, var(--ink));
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--surface);
+}
+
+.dash-card--dark .tone-neutral,
+.dash-card--dark .dash-card__title {
+  color: var(--on-dark-muted);
+}
+
+.dash-card--dark a {
+  color: var(--pine-soft);
+}
+
+.dash-card--dark .tone-alert {
+  color: var(--clay-soft);
+}
+
+.dash-card__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+  margin-bottom: var(--space-2);
+}
+
+.dash-card__heading {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.dash-card__title {
+  font: var(--text-heading);
+}
+
+.dash-card--dark .dash-card__title {
+  font: var(--text-label);
+}
+
+.dash-card__aside {
+  color: var(--ink-muted);
+  font: var(--text-label);
+}
+
+.dash-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--pine);
+  font: var(--text-label);
+  text-decoration: none;
+}
+
+.dash-account {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.dash-account > * {
+  align-self: stretch;
+}
+
+.dash-account__balance {
+  font: var(--text-amount-xl);
+  overflow-wrap: anywhere;
+}
+
+.sparkline {
+  display: block;
+  width: 100%;
+  height: 70px;
+  margin: var(--space-2) 0 var(--space-4);
+}
+
+.sparkline__line {
+  fill: none;
+  stroke: var(--pine-soft);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.sparkline__area {
+  fill: var(--pine-soft);
+  opacity: 0.12;
+}
+
+.dash-envelope__head {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+  font: var(--text-label);
+}
+
+.dash-envelope__track {
+  display: block;
+  width: 100%;
+  height: 8px;
+  margin-bottom: var(--space-2);
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--surface) 18%, var(--ink));
+}
+
+.dash-envelope__track rect {
+  fill: var(--pine-soft);
+}
+
+.dash-envelope__track[data-tone='warn'] rect {
+  fill: var(--brass-soft);
+}
+
+.dash-envelope__track[data-tone='over'] rect {
+  fill: var(--clay-soft);
+}
+
+.flow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-6);
+}
+
+.donut {
+  position: relative;
+  flex: none;
+  width: 210px;
+  height: 210px;
+}
+
+.donut__ring {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.donut__center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.donut__total {
+  font: var(--text-title);
+}
+
+.legend {
+  flex: 1 1 240px;
+  padding: 0;
+  list-style: none;
+}
+
+.legend__row,
+.dash-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  border-top: 1px solid var(--line);
+}
+
+.legend__row {
+  min-height: 40px;
+}
+
+.swatch {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.legend__name,
+.dash-row__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.dash-row {
+  flex-wrap: wrap;
+  min-height: 52px;
+  padding: var(--space-1) 0;
+}
+
+.dash-rows {
+  padding: 0;
+  list-style: none;
+}
+
+/* A bill on a phone: date, name and amount on one line, the status under the name. */
+.dash-row--bill {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  column-gap: var(--space-3);
+}
+
+.dash-row--bill > .due-date {
+  grid-row: span 2;
+}
+
+.dash-row--bill > .badge {
+  grid-column: 2;
+  grid-row: 2;
+  justify-self: start;
+}
+
+.dash-row--bill > .num {
+  grid-column: 3;
+  grid-row: 1;
+}
+
+@media (min-width: 600px) {
+  .dash-row--bill {
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+  }
+
+  .dash-row--bill > .due-date,
+  .dash-row--bill > .badge,
+  .dash-row--bill > .num {
+    grid-column: auto;
+    grid-row: auto;
+  }
+}
+
+.dash-row__body {
+  display: grid;
+}
+
+.dash-row__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.due-date {
+  display: inline-flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  min-height: 44px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.due-date__day {
+  font: var(--text-heading);
+}
+
+.due-date__month {
+  font: var(--text-caption);
+}
+
+.due-date--late {
+  background: var(--clay-soft);
+  color: var(--clay);
+}
+
+.pj-mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-sm);
+  background: var(--pine-soft);
+  color: var(--pine);
+  font: var(--text-label);
+}
+
+.distribute-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.card-tiles__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.card-tiles {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+@media (min-width: 1024px) {
+  .card-tiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+  }
+}
+
+.card-tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  color: inherit;
+  text-decoration: none;
+}
+
+.card-tile__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.card-tile__mark {
+  flex: none;
+  width: 34px;
+  height: 24px;
+  border-radius: 5px;
+}
+
+.card-tile__name {
+  flex: 1;
+  min-width: 0;
+  font: var(--text-heading);
+}
+
+.card-tile__amount {
+  font: var(--text-amount-xl);
+  overflow-wrap: anywhere;
+}
+
+.card-tile--total {
+  align-items: center;
+  justify-content: center;
+  min-height: 160px;
+  border: 2px dashed var(--line);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+  text-align: center;
+}
+
+.mini-bars svg {
+  display: block;
+  width: 100%;
+  height: 48px;
+}
+
+.mini-bars__labels {
+  display: flex;
+  margin-top: var(--space-1);
+  color: var(--ink-muted);
+  font: var(--text-caption);
+}
+
+.mini-bars__labels span {
+  flex: 1;
+  text-align: center;
+}
+
+.plan-list {
+  display: grid;
+  gap: var(--space-4);
+  padding: 0;
+  list-style: none;
+}
+
+.plan-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+}
+
+.plan-row .plan-bar {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+
+@media (min-width: 1024px) {
+  .plan-row {
+    grid-template-columns: 170px minmax(0, 1fr) 150px;
+  }
+
+  .plan-row .plan-bar {
+    grid-column: auto;
+    grid-row: auto;
+  }
+}
+
+.plan-row__name {
+  display: grid;
+}
+
+.plan-row__left {
+  text-align: right;
+  font: var(--text-label);
+}
+
+.plan-bar {
+  position: relative;
+  height: 12px;
+}
+
+.plan-bar__track {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--line);
+}
+
+.plan-bar__tick {
+  position: absolute;
+  top: -4px;
+  width: 2px;
+  height: 20px;
+  margin-left: -1px;
+  background: var(--ink);
+}
+
+.dash-stack {
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+}
+
+@media (min-width: 1024px) {
+  .dash-stack {
+    gap: 20px;
+  }
+}
+
+.dashboard-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: 0;
+  list-style: none;
+}
+
+.dash-card--attention {
+  background: var(--brass-soft);
+  border-color: var(--brass-soft);
+}
+
+.dash-card--attention .dash-card__title,
+.dash-card--attention .dash-card__aside {
+  color: var(--brass);
+}

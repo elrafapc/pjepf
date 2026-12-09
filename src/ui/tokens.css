@@ -14,6 +14,12 @@
   --brass-soft: #F3E6CC;
   --clay: #A83A2A;
   --clay-soft: #F6DDD8;
+  --chart-1: #3D6FA8;
+  --chart-2: #1E5B48;
+  --chart-3: #8C5E9E;
+  --chart-4: #C27C2C;
+  --chart-5: #B0567A;
+  --chart-6: #7D8590;
   --font-sans: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
   --text-amount-xl: 700 32px/36px var(--font-sans);
   --text-title: 700 20px/26px var(--font-sans);
@@ -46,6 +52,12 @@
     --brass-soft: #3A2E17;
     --clay: #F08A78;
     --clay-soft: #3D1F1A;
+    --chart-1: #7FA9DB;
+    --chart-2: #6FC3A4;
+    --chart-3: #BC93CC;
+    --chart-4: #E3A55A;
+    --chart-5: #DB8CAB;
+    --chart-6: #9BA3AE;
   }
 }
 

@@ -37,6 +37,8 @@ export type RecurringItemInput = {
   budget_group_id?: string | null
   /** Outflows only: paying the item is a payment on this debt (T16). */
   debt_id?: string | null
+  /** Outflows only: day of the month it is due (1–31). */
+  due_day?: number | null
 }
 
 /** A change carries an amount (fixed items) or a percent (percent items). */
@@ -60,6 +62,8 @@ export type MonthEntryInput = {
   budget_group_id?: string | null
   /** One-off outflows only: paying it is a payment on this debt (T16). */
   debt_id?: string | null
+  /** One-off outflows only: day of the month it is due (1–31). */
+  due_day?: number | null
 }
 
 /** Where a month item's amount came from. */
@@ -87,6 +91,8 @@ export type MonthItem = {
   budgetGroupId: string | null
   /** The debt a payment of this outflow reduces (T16); null = none. */
   debtId: string | null
+  /** Day of the month the outflow is due (1–31); absent = no due day. */
+  dueDay?: number
 }
 
 /** A percent item set to 0 for its month ("Pular este mês"). */
@@ -173,6 +179,7 @@ export function buildMonth(
       base: amountType === 'percent' ? (item.base ?? null) : null,
       budgetGroupId: item.budget_group_id ?? null,
       debtId: item.debt_id ?? null,
+      ...(item.due_day != null && { dueDay: item.due_day }),
     })
   }
 
@@ -198,6 +205,7 @@ export function buildMonth(
       base: null,
       budgetGroupId: entry.budget_group_id ?? null,
       debtId: entry.debt_id ?? null,
+      ...(entry.due_day != null && { dueDay: entry.due_day }),
     })
   }
 

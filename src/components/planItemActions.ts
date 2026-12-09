@@ -77,6 +77,7 @@ export async function saveItemEdit(item: MonthItem, scope: EditScope, value: num
 export function createPlanItem(householdId: string, kind: ItemKind, values: ItemFormValues): Promise<unknown> {
   const budgetGroupId = values.budgetGroupId
   const debtId = values.debtId
+  const dueDay = values.dueDay
   if (!values.recurring) {
     return createOneOff(householdId, {
       month: values.startMonth,
@@ -85,6 +86,7 @@ export function createPlanItem(householdId: string, kind: ItemKind, values: Item
       amountCents: values.amount,
       ...(budgetGroupId && { budgetGroupId }),
       ...(debtId && { debtId }),
+      ...(dueDay && { dueDay }),
     })
   }
   return createRecurringItem(householdId, {
@@ -97,5 +99,6 @@ export function createPlanItem(householdId: string, kind: ItemKind, values: Item
     ...(values.amountType === 'percent' && { amountType: 'percent', percent: values.percent, base: values.base }),
     ...(budgetGroupId && { budgetGroupId }),
     ...(debtId && { debtId }),
+    ...(dueDay && { dueDay }),
   })
 }
