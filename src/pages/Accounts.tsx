@@ -1,8 +1,10 @@
-// Contas (SCREENS.md §4): the checking account and the savings boxes. Cards come in T12.
+// Contas (SCREENS.md §4): the checking account, the savings boxes and the cards (T12; a card's
+// statements open in src/pages/Cards.tsx).
 // Every balance is opening balance + transactions (ADR-007); nothing here edits a balance.
 // Daily expenses and adjustments in the statement open to be edited or deleted (T11a).
 
 import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import {
   AccountFormSheet,
   GoalBar,
@@ -13,15 +15,18 @@ import {
   type MovementAction,
   type MovementValues,
 } from '../components/AccountSheets.tsx'
+import { CardEditButton, CardFormSheet } from '../components/CardSheets.tsx'
 import { TransactionList } from '../components/TransactionList.tsx'
 import { TransactionSheet } from '../components/TransactionSheet.tsx'
 import { createAccount, listAccounts, type Account } from '../data/accounts.ts'
+import { createCard, isCard, removeCard, updateCard, type Card as CreditCard } from '../data/cards.ts'
 import { getCurrentHousehold, type Household } from '../data/household.ts'
 import {
   deleteManualTransaction,
   deposit,
   listMovements,
   listTransactions,
+  localDate,
   reconcile,
   recordYield,
   updateManualTransaction,
@@ -29,10 +34,11 @@ import {
   type Transaction,
 } from '../data/transactions.ts'
 import { balancesByAccount } from '../domain/balances.ts'
+import { openInvoiceMonth, statementDates, statementSummary } from '../domain/installments.ts'
 import { addMonths, currentMonth, monthLabel } from '../domain/month.ts'
 import { Button } from '../ui/Button.tsx'
 import { Card } from '../ui/Card.tsx'
-import { formatAmount } from '../ui/format.ts'
+import { formatAmount, shortDate } from '../ui/format.ts'
 import { PlusIcon } from '../ui/icons.tsx'
 
 const text = {
@@ -56,12 +62,28 @@ const text = {
   open: (name: string) => `Ver movimentos de ${name}`,
   openLabel: 'Ver movimentos',
   needsChecking: 'Cadastre a conta corrente antes de movimentar a caixinha.',
+  cards: 'Cartões',
+  noCards: 'Nenhum cartão ainda.',
+  createCard: 'Cadastrar cartão',
+  newCard: 'Novo cartão',
+  currentStatement: (month: string) => `Fatura atual · ${month}`,
+  dates: (closing: string, due: string) => `fecha ${closing} · vence ${due}`,
+  openCard: (name: string) => `Ver faturas de ${name}`,
+  openCardLabel: 'Ver faturas',
 }
 
-type Data = { accounts: Account[]; balances: Map<string, number>; statement: Transaction[] }
+type Data = {
+  accounts: Account[]
+  balances: Map<string, number>
+  statement: Transaction[]
+  /** Every transaction of each card, by card id. */
+  cardTransactions: Map<string, Transaction[]>
+}
 
 type Sheet =
   | { kind: 'new'; type: 'checking' | 'savings' }
+  | { kind: 'new-card' }
+  | { kind: 'edit-card'; cardId: string }
   | { kind: 'reconcile' }
   | { kind: 'detail'; accountId: string }
   | { kind: 'move'; accountId: string; action: MovementAction }
@@ -71,10 +93,13 @@ async function loadData(): Promise<Data> {
   const [accounts, movements] = await Promise.all([listAccounts(), listMovements()])
   const checking = accounts.find((account) => account.type === 'checking')
   const month = currentMonth()
-  const statement = checking
-    ? await listTransactions({ accountId: checking.id, from: month, before: addMonths(month, 1) })
-    : []
-  return { accounts, balances: balancesByAccount(accounts, movements), statement }
+  const cards = accounts.filter(isCard)
+  const [statement, ...perCard] = await Promise.all([
+    checking ? listTransactions({ accountId: checking.id, from: month, before: addMonths(month, 1) }) : [],
+    ...cards.map((card) => listTransactions({ accountId: card.id })),
+  ])
+  const cardTransactions = new Map(cards.map((card, index) => [card.id, perCard[index] ?? []]))
+  return { accounts, balances: balancesByAccount(accounts, movements), statement: statement ?? [], cardTransactions }
 }
 
 export default function Accounts() {
@@ -171,7 +196,9 @@ type BodyProps = {
 function AccountsBody({ household, data, sheet, busy, error, open, close, run }: BodyProps) {
   const checking = data.accounts.find((account) => account.type === 'checking') ?? null
   const boxes = data.accounts.filter((account) => account.type === 'savings')
+  const cards = data.accounts.filter(isCard)
   const balanceOf = (account: Account) => data.balances.get(account.id) ?? account.openingBalanceCents
+  const sheetCard = sheet?.kind === 'edit-card' ? cards.find((card) => card.id === sheet.cardId) : undefined
   const sheetAccount =
     sheet && (sheet.kind === 'detail' || sheet.kind === 'move')
       ? data.accounts.find((account) => account.id === sheet.accountId)
@@ -195,6 +222,15 @@ function AccountsBody({ household, data, sheet, busy, error, open, close, run }:
   }
 
   const month = currentMonth()
+  const today = localDate()
+
+  function currentStatement(card: CreditCard) {
+    const invoiceMonth = openInvoiceMonth(today, card)
+    return {
+      summary: statementSummary(data.cardTransactions.get(card.id) ?? [], invoiceMonth),
+      dates: statementDates(invoiceMonth, card),
+    }
+  }
 
   return (
     <>
@@ -268,6 +304,70 @@ function AccountsBody({ household, data, sheet, busy, error, open, close, run }:
         )}
       </section>
 
+      <section className="block" aria-label={text.cards}>
+        <h2 className="block__title">{text.cards}</h2>
+        {cards.length === 0 ? (
+          <Card>
+            <p className="card__empty">{text.noCards}</p>
+            <Button variant="secondary" onClick={() => open({ kind: 'new-card' })}>
+              <PlusIcon size={20} />
+              {text.createCard}
+            </Button>
+          </Card>
+        ) : (
+          <>
+            {cards.map((card) => {
+              const { summary, dates } = currentStatement(card)
+              const label = text.currentStatement(monthLabel(summary.invoiceMonth))
+              return (
+                <Card
+                  key={card.id}
+                  title={card.name}
+                  aside={
+                    <>
+                      {card.bank && <span>{card.bank}</span>}
+                      <CardEditButton card={card} onClick={() => open({ kind: 'edit-card', cardId: card.id })} />
+                    </>
+                  }
+                >
+                  <p className="stat__label">{label}</p>
+                  <p className="stat__amount num" aria-label={`${label}: ${formatAmount(summary.totalCents)}`}>
+                    {formatAmount(summary.totalCents)}
+                  </p>
+                  <p className="card__note tone-neutral">{text.dates(shortDate(dates.closingDate), shortDate(dates.dueDate))}</p>
+                  <Link to={`/contas/cartoes/${card.id}`} className="btn btn--ghost" aria-label={text.openCard(card.name)}>
+                    {text.openCardLabel}
+                  </Link>
+                </Card>
+              )
+            })}
+            <Button variant="ghost" onClick={() => open({ kind: 'new-card' })}>
+              <PlusIcon size={20} />
+              {text.newCard}
+            </Button>
+          </>
+        )}
+      </section>
+
+      {sheet?.kind === 'new-card' && (
+        <CardFormSheet
+          busy={busy}
+          error={error}
+          onSave={(values) => void run(() => createCard(household.id, values))}
+          onClose={close}
+        />
+      )}
+      {sheetCard && (
+        <CardFormSheet
+          card={sheetCard}
+          hasHistory={(data.cardTransactions.get(sheetCard.id)?.length ?? 0) > 0}
+          busy={busy}
+          error={error}
+          onSave={(values) => void run(() => updateCard(sheetCard, values))}
+          onDelete={() => void run(() => removeCard(sheetCard))}
+          onClose={close}
+        />
+      )}
       {sheet?.kind === 'new' && (
         <AccountFormSheet
           type={sheet.type}

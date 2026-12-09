@@ -126,13 +126,18 @@ describe('transactionOrigin', () => {
     expect(transactionOrigin({ type: 'income', monthEntryId: null })).toBe('plan')
   })
 
-  it('daily expenses and adjustments are manual', () => {
+  it('daily expenses, adjustments and pre-loaded statements are manual', () => {
     expect(transactionOrigin({ type: 'expense', monthEntryId: null })).toBe('manual')
     expect(transactionOrigin({ type: 'adjustment', monthEntryId: null })).toBe('manual')
+    expect(transactionOrigin({ type: 'preloaded_statement', monthEntryId: null, purchaseGroup: null })).toBe('manual')
+  })
+
+  it('a card installment belongs to its purchase', () => {
+    expect(transactionOrigin({ type: 'expense', monthEntryId: null, purchaseGroup: 'purchase-1' })).toBe('purchase')
   })
 
   it('transfers, yields and withdrawals are neither', () => {
-    for (const type of ['transfer', 'yield', 'withdrawal', 'preloaded_statement']) {
+    for (const type of ['transfer', 'yield', 'withdrawal']) {
       expect(transactionOrigin({ type, monthEntryId: null })).toBe('other')
     }
   })

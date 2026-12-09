@@ -68,7 +68,21 @@ describe('getCategoryUsage', () => {
       { type: 'income', category_id: 'd', date: '2026-12-05' },
     ])
     expect(await getCategoryUsage('2026-09-10')).toEqual(new Map([['a', 2], ['b', 1]]))
-    expect(db.fake.calls.at(-1)?.filters).toEqual(['type=expense', 'date>=2026-09-10'])
+    expect(db.fake.calls.at(-1)?.filters).toEqual([
+      'type=expense',
+      'date>=2026-09-10',
+      'or(installment_number.is.null,installment_number.eq.1)',
+    ])
+  })
+
+  it('counts a card purchase once, not once per installment', async () => {
+    db.fake.seed('transactions', [
+      { type: 'expense', category_id: 'a', date: '2026-12-06', installment_number: 1 },
+      { type: 'expense', category_id: 'a', date: '2026-12-06', installment_number: 2 },
+      { type: 'expense', category_id: 'a', date: '2026-12-06', installment_number: 3 },
+      { type: 'expense', category_id: 'b', date: '2026-12-06', installment_number: null },
+    ])
+    expect(await getCategoryUsage('2026-12-01')).toEqual(new Map([['a', 1], ['b', 1]]))
   })
 
   it('reports errors', async () => {

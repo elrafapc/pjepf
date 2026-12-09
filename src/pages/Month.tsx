@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import CardSection from '../components/CardSection.tsx'
 import ExpenseSection from '../components/ExpenseSection.tsx'
 import IncomeSection from '../components/IncomeSection.tsx'
 import { getCurrentHousehold, type Household } from '../data/household.ts'
@@ -117,6 +118,8 @@ export default function Month() {
     )
   } else if (tab === 'saidas') {
     content = <ExpenseSection month={month} householdId={household.id} items={ready.items} onChanged={reload} />
+  } else if (tab === 'cartoes') {
+    content = <CardSection month={month} />
   }
 
   return (
@@ -124,7 +127,7 @@ export default function Month() {
       <h1 className="visually-hidden">{text.title(monthLabel(month))}</h1>
       <MonthPicker month={month} onChange={(value) => navigate(monthPath(value))} />
       <Tabs label={text.tabs} tabs={TABS} value={tab} onChange={setTab}>
-        {tab === 'entradas' || tab === 'saidas' ? content : <p className="t-body tone-neutral">{text.soon}</p>}
+        {tab === 'plano' ? <p className="t-body tone-neutral">{text.soon}</p> : content}
       </Tabs>
     </div>
   )

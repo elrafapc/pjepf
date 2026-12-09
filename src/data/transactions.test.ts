@@ -283,8 +283,8 @@ describe('updateManualTransaction / deleteManualTransaction (T11a)', () => {
     const profit = await createPlanIncome({ account: checking, amountCents: 1_000, month: '2026-12-01', description: 'Distribuição de lucro' })
     const [transferOut] = await deposit(checking, box, { amountCents: 1_000, date: DATE })
     for (const transaction of [paid, profit, transferOut!]) {
-      await expect(updateManualTransaction(transaction.id, { amountCents: 5 })).rejects.toThrow('Only daily expenses and adjustments')
-      await expect(deleteManualTransaction(transaction.id)).rejects.toThrow('Only daily expenses and adjustments')
+      await expect(updateManualTransaction(transaction.id, { amountCents: 5 })).rejects.toThrow('Only daily expenses, adjustments and pre-loaded statements')
+      await expect(deleteManualTransaction(transaction.id)).rejects.toThrow('Only daily expenses, adjustments and pre-loaded statements')
     }
     expect(db.fake.tables.transactions).toHaveLength(4)
   })

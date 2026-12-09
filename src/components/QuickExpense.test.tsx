@@ -5,6 +5,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const accounts = vi.hoisted(() => ({ requireCheckingAccount: vi.fn() }))
 const categoriesApi = vi.hoisted(() => ({ listCategories: vi.fn(), getCategoryUsage: vi.fn() }))
 const transactions = vi.hoisted(() => ({ createDailyExpense: vi.fn() }))
+const cardsApi = vi.hoisted(() => ({ listCards: vi.fn(), createCardPurchase: vi.fn() }))
+vi.mock('../data/cards.ts', () => cardsApi)
 vi.mock('../data/accounts.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../data/accounts.ts')>()),
   ...accounts,
@@ -17,6 +19,9 @@ vi.mock('../data/transactions.ts', async (importOriginal) => ({
 
 const { QuickExpense } = await import('./QuickExpense.tsx')
 const { NoCheckingAccountError } = await import('../data/accounts.ts')
+const { localDate } = await import('../data/transactions.ts')
+const { invoiceMonthFor } = await import('../domain/installments.ts')
+const { monthLabel } = await import('../domain/month.ts')
 
 // Fake values only.
 const CHECKING = { id: 'checking-1', householdId: 'household-1', type: 'checking' }
@@ -25,6 +30,20 @@ const CATEGORIES = [
   { id: 'pharmacy', householdId: 'household-1', name: 'Farmácia', icon: null, archived: false },
   { id: 'leisure', householdId: 'household-1', name: 'Lazer', icon: null, archived: false },
 ]
+
+const CARD = {
+  id: 'card-1',
+  householdId: 'household-1',
+  type: 'card' as const,
+  name: 'Cartão A',
+  bank: null,
+  openingBalanceCents: 0,
+  openingDate: '2026-12-01',
+  goalCents: null,
+  closingDay: 5,
+  dueDay: 12,
+  archived: false,
+}
 
 const onClose = vi.fn()
 const onSaved = vi.fn()
@@ -51,6 +70,8 @@ beforeEach(() => {
   categoriesApi.listCategories.mockResolvedValue(CATEGORIES)
   categoriesApi.getCategoryUsage.mockResolvedValue(new Map())
   transactions.createDailyExpense.mockResolvedValue({})
+  cardsApi.listCards.mockResolvedValue([])
+  cardsApi.createCardPurchase.mockResolvedValue([])
 })
 
 describe('QuickExpense', () => {
@@ -106,7 +127,7 @@ describe('QuickExpense', () => {
     expect(Math.round(days)).toBeLessThanOrEqual(91)
   })
 
-  it('marks the chosen category and pays only by debit for now', async () => {
+  it('marks the chosen category; without cards it pays only by debit', async () => {
     renderSheet()
     const chip = await sheet().findByRole('button', { name: 'Lazer' })
     fireEvent.click(chip)
@@ -114,6 +135,85 @@ describe('QuickExpense', () => {
     const paidWith = within(sheet().getByRole('group', { name: 'Pago com' }))
     expect(paidWith.getAllByRole('button').map((button) => button.textContent)).toEqual(['Débito'])
     expect(paidWith.getByRole('button', { name: 'Débito' })).toHaveAttribute('aria-pressed', 'true')
+    expect(sheet().queryByRole('group', { name: 'Parcelas' })).not.toBeInTheDocument()
+  })
+
+  describe('paid with a card', () => {
+    beforeEach(() => {
+      cardsApi.listCards.mockResolvedValue([CARD])
+    })
+
+    async function pickCard() {
+      const paidWith = within(sheet().getByRole('group', { name: 'Pago com' }))
+      fireEvent.click(await paidWith.findByRole('button', { name: 'Cartão A' }))
+    }
+
+    it('lists Débito and each card; a card shows its statement and Parcelas', async () => {
+      renderSheet()
+      await pickCard()
+      const paidWith = within(sheet().getByRole('group', { name: 'Pago com' }))
+      expect(paidWith.getAllByRole('button').map((button) => button.textContent)).toEqual(['Débito', 'Cartão A'])
+      expect(paidWith.getByRole('button', { name: 'Cartão A' })).toHaveAttribute('aria-pressed', 'true')
+      const invoice = monthLabel(invoiceMonthFor(localDate(), CARD))
+      expect(sheet().getByText(`hoje · Cartão A · fatura de ${invoice}`)).toBeInTheDocument()
+      const installments = within(sheet().getByRole('group', { name: 'Parcelas' }))
+      expect(installments.getAllByRole('button').map((button) => button.textContent)).toEqual(['1x', '2x', '3x', '6x', 'Outro'])
+      expect(installments.getByRole('button', { name: '1x' })).toHaveAttribute('aria-pressed', 'true')
+    })
+
+    it('shows the value of each installment and saves a 3× purchase', async () => {
+      renderSheet()
+      typeAmount('10000')
+      await pickCard()
+      expect(sheet().getByText('À vista · R$ 100,00')).toBeInTheDocument()
+      fireEvent.click(within(sheet().getByRole('group', { name: 'Parcelas' })).getByRole('button', { name: '3x' }))
+      expect(sheet().getByText('1ª de R$ 33,34 + 2x de R$ 33,33')).toBeInTheDocument()
+      fireEvent.click(within(sheet().getByRole('group', { name: 'Parcelas' })).getByRole('button', { name: '2x' }))
+      expect(sheet().getByText('2x de R$ 50,00')).toBeInTheDocument()
+      fireEvent.click(within(sheet().getByRole('group', { name: 'Parcelas' })).getByRole('button', { name: '3x' }))
+      fireEvent.click(sheet().getByRole('button', { name: 'Supermercado' }))
+      fireEvent.click(sheet().getByRole('button', { name: 'Salvar gasto' }))
+
+      await waitFor(() =>
+        expect(cardsApi.createCardPurchase).toHaveBeenCalledWith(CARD, {
+          amountCents: 10_000,
+          installments: 3,
+          categoryId: 'market',
+          description: 'Supermercado',
+        }),
+      )
+      expect(transactions.createDailyExpense).not.toHaveBeenCalled()
+      expect(accounts.requireCheckingAccount).not.toHaveBeenCalled()
+      expect(onSaved).toHaveBeenCalledWith({ amountCents: 10_000, categoryName: 'Supermercado' })
+    })
+
+    it('"Outro" takes another count and asks for it when missing', async () => {
+      renderSheet()
+      typeAmount('12000')
+      await pickCard()
+      fireEvent.click(sheet().getByRole('button', { name: 'Lazer' }))
+      fireEvent.click(within(sheet().getByRole('group', { name: 'Parcelas' })).getByRole('button', { name: 'Outro' }))
+      fireEvent.click(sheet().getByRole('button', { name: 'Salvar gasto' }))
+      expect(sheet().getByRole('alert')).toHaveTextContent('Informe o número de parcelas.')
+      fireEvent.change(sheet().getByLabelText('Número de parcelas'), { target: { value: '12' } })
+      expect(sheet().getByText('12x de R$ 10,00')).toBeInTheDocument()
+      fireEvent.click(sheet().getByRole('button', { name: 'Salvar gasto' }))
+      await waitFor(() =>
+        expect(cardsApi.createCardPurchase).toHaveBeenCalledWith(CARD, expect.objectContaining({ installments: 12 })),
+      )
+    })
+
+    it('back to Débito saves from checking', async () => {
+      renderSheet()
+      typeAmount('500')
+      await pickCard()
+      fireEvent.click(sheet().getByRole('button', { name: 'Débito' }))
+      expect(sheet().queryByRole('group', { name: 'Parcelas' })).not.toBeInTheDocument()
+      fireEvent.click(sheet().getByRole('button', { name: 'Lazer' }))
+      fireEvent.click(sheet().getByRole('button', { name: 'Salvar gasto' }))
+      await waitFor(() => expect(transactions.createDailyExpense).toHaveBeenCalled())
+      expect(cardsApi.createCardPurchase).not.toHaveBeenCalled()
+    })
   })
 
   it('erases with ⌫ and adds 00', () => {

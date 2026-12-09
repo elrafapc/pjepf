@@ -71,10 +71,13 @@ Legend: [ ] todo · [~] in progress · [x] done · ∥ can run in parallel
   - Depends on: T11
   - Acceptance: checking statement (Contas): tapping a manual transaction (daily expense, adjustment) opens a BottomSheet to edit amount, category, description, date; "Excluir" with confirmation; balance updates; transactions created from the month plan (paid/received items) are not edited there: the sheet says "Gerado pelo item <nome> do Mês" with a link to it; EditAmountSheet gets a "Nome" field: renaming updates the recurring item (all months) or the one-off entry; one-off entries: "Excluir" with confirmation, deleting its linked transaction too when paid; recurring items keep "Encerrar a partir deste mês" (no hard delete); tests for edit, delete and rename, including the balance after deleting a paid one-off
   - Done: also `transactionOrigin` in `src/domain/balances.ts`, `updateManualTransaction`/`deleteManualTransaction` in `src/data/transactions.ts`, `renameItem`/`deleteOneOff` in `src/data/monthEntries.ts`, `src/ui/ConfirmDelete.tsx` + test, `?aba=` opens a Mês tab (ADR-021); no migration
-- [ ] T12 — Credit cards and installments
+- [x] T12 — Credit cards and installments
   - Files: `src/domain/installments.ts` + test, `src/data/cards.ts` + test, `src/pages/Cards.tsx`
   - Depends on: T09, T11
   - Acceptance: card with closing and due day; one-time or N-installment purchase, with category; test (closes on 5th, due on 12th): purchase on 12/03 → Dec statement; purchase on 12/06 in 3× of R$ 100.00 → Jan 33.34, Feb 33.33, Mar 33.33; pre-loaded statement per month; entering the real statement amount creates an "unidentified on card" adjustment; paying a statement = transfer checking → card; multiple cards
+  - Done: also `src/domain/spending.ts` + test (statement payment is not category spending), `src/components/CardSheets.tsx`, `src/components/InstallmentPicker.tsx`, `src/components/CardSection.tsx` + test (Mês → Cartões), "Pago com" a card + Parcelas in `QuickExpense`, Cartões section in Contas, route `/contas/cartoes/:id` (`?fatura=YYYY-MM`), `transactionOrigin` → `purchase` (ADR-022); no migration
+  - Pre-loaded statements entered manually (card detail → "Faturas já existentes"), not imported (ADR-023)
+  - T12 follow-up done: BottomSheet centered dialog from 600px; card form wording; "Editar cartão" with delete or archive (`updateCard`, `removeCard`); "Faturas já existentes" add/edit/delete, one per card per month (`updatePreloadedStatement`, `deletePreloadedStatement`), shown as "Parcelas anteriores"; new "Pagar fatura" text (ADR-024); no migration
 - [ ] T13 — Tithe and offering
   - Files: `src/domain/tithe.ts` + test, `src/components/TitheSection.tsx`
   - Depends on: T08
@@ -110,11 +113,13 @@ Legend: [ ] todo · [~] in progress · [x] done · ∥ can run in parallel
 - [ ] T20 ∥ — Spreadsheet parser → CSV
   - Files: `scripts/import/parse.ts` + test, `scripts/import/fixtures/sample.xlsx` (fake), `scripts/import/README.md`
   - Depends on: T05 · allowed dependency: xlsx (SheetJS)
-  - Acceptance: reads sheets 2024, 2025, 2026 (and future statements from 2027); finds each month and block by label (ENTRADAS, FIXAS, VARIÁVEIS, OUTRAS, RETIRADA, POUPANÇA, RIPC); writes `data/import.csv` (year, month, block, name, amount_cents, paid); reconciliation report in `data/import-report.txt` (CSV totals × spreadsheet totals per month); RETIRADA items become other outflows; VARIÁVEIS items become card statements; savings balance becomes a monthly adjustment; tests use only the fake fixture (3 layouts); nothing outside `data/` contains real values
+  - Scope: history Jan/2024–Nov/2026 only; Dec/2026 onward lives in the app; no 2027 statements (ADR-023)
+  - Acceptance: reads sheets 2024, 2025 and 2026 up to Nov/2026; finds each month and block by label (ENTRADAS, FIXAS, VARIÁVEIS, OUTRAS, RETIRADA, POUPANÇA, RIPC); writes `data/import.csv` (year, month, block, name, amount_cents, paid); reconciliation report in `data/import-report.txt` (CSV totals × spreadsheet totals per month); RETIRADA items become other outflows; VARIÁVEIS items become card statements; savings balance becomes a monthly adjustment; tests use only the fake fixture (3 layouts); nothing outside `data/` contains real values
 - [ ] T21 — History load
   - Files: `scripts/import/load.ts` + test
   - Depends on: T20 · uses local `SUPABASE_SECRET_KEY`
-  - Acceptance: writes one-off entries per month into the household; card statements as pre-loaded statements per card; history "uncategorized"; idempotent (running twice does not duplicate, by import_batch); `--dry-run` shows what it would do; manual check: Dec/2026 in the app matches the spreadsheet
+  - Scope: Jan/2024–Nov/2026 only (ADR-023); refuses rows from Dec/2026 on
+  - Acceptance: writes one-off entries per month into the household; card statements up to Nov/2026 as pre-loaded statements per card; history "uncategorized"; idempotent (running twice does not duplicate, by import_batch); `--dry-run` shows what it would do; manual check: Nov/2026 in the app matches the spreadsheet
 - [ ] T22 — Success-metric panel
   - Files: `src/domain/goals.ts` + test, `src/components/GoalPanel.tsx` + test, `supabase/migrations/0005_goals.sql`
   - Depends on: T17, T21

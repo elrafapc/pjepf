@@ -83,17 +83,24 @@ export function checkingMovement(item: PlanItem): number {
   return checkingIncome(item) - checkingOutflow(item)
 }
 
-export type TransactionOrigin = 'manual' | 'plan' | 'other'
+export type TransactionOrigin = 'manual' | 'plan' | 'purchase' | 'other'
 
 /**
- * Where a checking transaction came from, which decides whether the statement may edit it:
+ * Where a transaction came from, which decides whether a statement may edit it:
  * - plan: created by marking a month item done (it carries the month entry), or the profit
  *   distribution (the only income without one, ADR-017); edited from the Mês screen only
- * - manual: a daily expense ("+ Gasto") or a reconciliation adjustment; editable and deletable
+ * - purchase: one installment of a card purchase; edited or deleted as a whole purchase (ADR-022)
+ * - manual: a daily expense ("+ Gasto"), a reconciliation adjustment (account or card) or a
+ *   pre-loaded card statement; editable and deletable one by one
  * - other: transfers, yields and withdrawals, which move two accounts or belong to a savings box
  */
-export function transactionOrigin(transaction: { type: string; monthEntryId: string | null }): TransactionOrigin {
+export function transactionOrigin(transaction: {
+  type: string
+  monthEntryId: string | null
+  purchaseGroup?: string | null
+}): TransactionOrigin {
   if (transaction.monthEntryId !== null || transaction.type === 'income') return 'plan'
-  if (transaction.type === 'expense' || transaction.type === 'adjustment') return 'manual'
+  if (transaction.purchaseGroup) return 'purchase'
+  if (['expense', 'adjustment', 'preloaded_statement'].includes(transaction.type)) return 'manual'
   return 'other'
 }

@@ -20,6 +20,10 @@ const text = {
   close: 'Fechar',
   editExpense: 'Editar gasto',
   editAdjustment: 'Editar não identificado',
+  editPreloaded: 'Editar fatura sem detalhe',
+  cardRaises: 'Aumenta a fatura.',
+  cardLowers: 'Diminui a fatura.',
+  cardDeleteMessage: 'O lançamento sai da fatura do cartão.',
   planTitle: 'Lançamento do Mês',
   generatedBy: (name: string) => `Gerado pelo item ${name} do Mês.`,
   planHelp: 'Para mudar o valor ou desfazer, use o item no Mês.',
@@ -63,6 +67,8 @@ function monthLink(transaction: Transaction): string {
 
 type TransactionSheetProps = {
   transaction: Transaction
+  /** Wording for a card statement (adjustments and pre-loaded statements, T12); default checking. */
+  accountType?: 'checking' | 'card'
   busy?: boolean
   error?: string | null
   onSave: (edit: TransactionEdit) => void
@@ -95,9 +101,17 @@ function PlanInfo({ transaction, onClose }: TransactionSheetProps) {
   )
 }
 
-function ManualForm({ transaction, busy = false, error, onSave, onDelete, onClose }: TransactionSheetProps) {
+function ManualForm({ transaction, accountType = 'checking', busy = false, error, onSave, onDelete, onClose }: TransactionSheetProps) {
   const expense = transaction.type === 'expense'
-  const title = expense ? text.editExpense : text.editAdjustment
+  const card = accountType === 'card'
+  const title = expense ? text.editExpense : transaction.type === 'preloaded_statement' ? text.editPreloaded : text.editAdjustment
+  const signHelp = card
+    ? transaction.amountCents < 0
+      ? text.cardRaises
+      : text.cardLowers
+    : transaction.amountCents < 0
+      ? text.adjustmentOut
+      : text.adjustmentIn
   const [amount, setAmount] = useState(Math.abs(transaction.amountCents))
   const [categoryId, setCategoryId] = useState(transaction.categoryId)
   const [description, setDescription] = useState(transaction.description ?? '')
@@ -173,9 +187,7 @@ function ManualForm({ transaction, busy = false, error, onSave, onDelete, onClos
               {errors.amount}
             </p>
           )}
-          {!expense && (
-            <p className="field__help">{transaction.amountCents < 0 ? text.adjustmentOut : text.adjustmentIn}</p>
-          )}
+          {!expense && <p className="field__help">{signHelp}</p>}
         </div>
         {expense && (
           <div>
@@ -214,7 +226,7 @@ function ManualForm({ transaction, busy = false, error, onSave, onDelete, onClos
         <Button type="submit" block disabled={busy}>
           {text.save}
         </Button>
-        <ConfirmDelete message={text.deleteMessage} busy={busy} onConfirm={onDelete} />
+        <ConfirmDelete message={card ? text.cardDeleteMessage : text.deleteMessage} busy={busy} onConfirm={onDelete} />
       </form>
     </BottomSheet>
   )

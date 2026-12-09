@@ -1,24 +1,30 @@
-// "+ Gasto" (SCREENS.md §3): daily spending in three steps (amount, category, Salvar). The
-// expense comes out of the checking account today, with its category (T11, ADR-020).
-// Cards ("Pago com" a card, installments) come in T12; for now only "Débito".
+// "+ Gasto" (SCREENS.md §3): daily spending in three steps (amount, category, Salvar). Paid by
+// debit, the expense comes out of the checking account today, with its category (T11, ADR-020).
+// Paid with a card, it is a card purchase, one-time or in installments, on the statements it
+// falls in (T12, ADR-008).
 
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { NoCheckingAccountError, requireCheckingAccount } from '../data/accounts.ts'
 import { getCategoryUsage, listCategories, type Category } from '../data/categories.ts'
+import { createCardPurchase, listCards, type Card } from '../data/cards.ts'
 import { createDailyExpense, localDate } from '../data/transactions.ts'
 import { sortByUsage } from '../domain/daily.ts'
+import { invoiceMonthFor } from '../domain/installments.ts'
+import { monthLabel } from '../domain/month.ts'
 import { BottomSheet } from '../ui/BottomSheet.tsx'
 import { Button } from '../ui/Button.tsx'
 import { Chip } from '../ui/Chip.tsx'
 import { Field } from '../ui/Field.tsx'
 import { formatAmount, pressKey } from '../ui/format.ts'
+import { InstallmentPicker } from './InstallmentPicker.tsx'
 
 const text = {
   title: 'Novo gasto',
   cancel: 'Cancelar',
   amount: 'Valor',
   where: 'hoje · débito na conta corrente',
+  whereCard: (card: string, month: string) => `hoje · ${card} · fatura de ${month}`,
   category: 'Categoria',
   paidWith: 'Pago com',
   debit: 'Débito',
@@ -33,6 +39,8 @@ const text = {
   manageCategories: 'Criar em Categorias',
   errors: {
     amount: 'Informe o valor.',
+    installments: 'Informe o número de parcelas.',
+    split: 'O valor é pequeno demais para tantas parcelas.',
     category: 'Escolha a categoria.',
     noChecking: 'Cadastre a conta corrente em Contas para registrar o gasto.',
     save: 'Não foi possível salvar. Tente novamente.',
@@ -70,6 +78,10 @@ function QuickExpenseForm({ onClose, onSaved }: Omit<QuickExpenseProps, 'open'>)
   const [cents, setCents] = useState(0)
   const [categoryId, setCategoryId] = useState<string | null>(null)
   const [description, setDescription] = useState('')
+  const [cards, setCards] = useState<Card[]>([])
+  // null = debit (checking account)
+  const [cardId, setCardId] = useState<string | null>(null)
+  const [installments, setInstallments] = useState(1)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -83,6 +95,18 @@ function QuickExpenseForm({ onClose, onSaved }: Omit<QuickExpenseProps, 'open'>)
       active = false
     }
   }, [attempt])
+
+  // Without cards (or if they fail to load) only "Débito" is offered.
+  useEffect(() => {
+    let active = true
+    listCards().then(
+      (list) => active && setCards(list),
+      () => undefined,
+    )
+    return () => {
+      active = false
+    }
+  }, [])
 
   // A physical keyboard types into the amount too, unless the description has focus.
   useEffect(() => {
@@ -103,21 +127,25 @@ function QuickExpenseForm({ onClose, onSaved }: Omit<QuickExpenseProps, 'open'>)
     setCents((value) => pressKey(value, key))
   }
 
+  const card = cards.find((item) => item.id === cardId) ?? null
+
   async function save() {
     const category = categories?.find((item) => item.id === categoryId)
     if (cents <= 0) return setError(text.errors.amount)
     if (!category) return setError(text.errors.category)
+    if (card && installments < 1) return setError(text.errors.installments)
+    if (card && cents < installments) return setError(text.errors.split)
     setBusy(true)
     setError(null)
+    // Without a description, the statement shows the category.
+    const label = description.trim() || category.name
     try {
-      const account = await requireCheckingAccount()
-      // Without a description, the statement shows the category.
-      await createDailyExpense({
-        account,
-        amountCents: cents,
-        categoryId: category.id,
-        description: description.trim() || category.name,
-      })
+      if (card) {
+        await createCardPurchase(card, { amountCents: cents, installments, categoryId: category.id, description: label })
+      } else {
+        const account = await requireCheckingAccount()
+        await createDailyExpense({ account, amountCents: cents, categoryId: category.id, description: label })
+      }
       onSaved({ amountCents: cents, categoryName: category.name })
       onClose()
     } catch (failure) {
@@ -188,7 +216,9 @@ function QuickExpenseForm({ onClose, onSaved }: Omit<QuickExpenseProps, 'open'>)
           <output className="quick-expense__amount" aria-label={`${text.amount}: ${formatAmount(cents)}`}>
             {formatAmount(cents)}
           </output>
-          <p className="quick-expense__where">{text.where}</p>
+          <p className="quick-expense__where">
+            {card ? text.whereCard(card.name, monthLabel(invoiceMonthFor(localDate(), card))) : text.where}
+          </p>
         </div>
 
         <div>
@@ -203,11 +233,25 @@ function QuickExpenseForm({ onClose, onSaved }: Omit<QuickExpenseProps, 'open'>)
             {text.paidWith}
           </p>
           <div role="group" aria-label={text.paidWith} className="chip-row">
-            <Chip selected onClick={() => undefined}>
+            <Chip selected={card === null} onClick={() => setCardId(null)}>
               {text.debit}
             </Chip>
+            {cards.map((item) => (
+              <Chip
+                key={item.id}
+                selected={item.id === cardId}
+                onClick={() => {
+                  setError(null)
+                  setCardId(item.id)
+                }}
+              >
+                {item.name}
+              </Chip>
+            ))}
           </div>
         </div>
+
+        {card && <InstallmentPicker value={installments} onChange={setInstallments} totalCents={cents} />}
 
         <Field label={text.description}>
           {(control) => (

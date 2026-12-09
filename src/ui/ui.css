@@ -234,6 +234,26 @@ a {
   font: var(--text-label);
 }
 
+/* A card header holding the card's "Editar" button (CardEditButton). */
+.card__header:has(.card-edit) {
+  align-items: center;
+}
+
+.card__aside:has(.card-edit),
+.card-title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.card-title-row {
+  justify-content: space-between;
+}
+
+.card-edit {
+  padding: 0 var(--space-2);
+}
+
 .stat__label {
   color: var(--ink-muted);
   font: var(--text-label);
@@ -424,6 +444,19 @@ a {
   padding: var(--space-2) var(--space-4) calc(var(--space-6) + env(safe-area-inset-bottom));
   background: var(--surface-raised);
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+
+/* From 600px wide (DIALOG_QUERY in BottomSheet.tsx): a centered dialog. */
+.sheet-backdrop--center {
+  align-items: center;
+  padding: var(--space-4);
+}
+
+.sheet--center {
+  max-width: 480px;
+  max-height: 90vh;
+  padding: var(--space-4) var(--space-4) var(--space-6);
+  border-radius: var(--radius-lg);
 }
 
 .sheet__handle {
@@ -898,6 +931,31 @@ a.btn {
   min-height: 44px;
   font: var(--text-label);
   text-decoration: none;
+}
+
+/* ---------- Card statements (T12) ---------- */
+.statement {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.statement__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.statement__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+
+.statement__actions .btn {
+  flex: 1 1 auto;
 }
 
 /* ---------- "+ Gasto" (QuickExpense) ---------- */

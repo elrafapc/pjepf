@@ -87,13 +87,17 @@ export async function unarchiveCategory(id: string): Promise<Category> {
   return updateCategory(id, { archived: false })
 }
 
-/** How many expenses used each category since a date ('YYYY-MM-DD'), for "most used first". */
+/**
+ * How many expenses used each category since a date ('YYYY-MM-DD'), for "most used first". A card
+ * purchase counts once, by its first installment.
+ */
 export async function getCategoryUsage(since: string): Promise<Map<string, number>> {
   const { data, error } = await getClient()
     .from('transactions')
     .select('category_id')
     .eq('type', 'expense')
     .gte('date', since)
+    .or('installment_number.is.null,installment_number.eq.1')
   if (error) fail('load category usage', error)
   return countUsage(((data ?? []) as { category_id: string | null }[]).map((row) => row.category_id))
 }

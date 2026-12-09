@@ -13,7 +13,10 @@ const text = {
   yield: 'Rendimento',
   withdrawal: 'Resgate',
   unidentified: 'Não identificado',
-  statement: 'Fatura',
+  statement: 'Parcelas anteriores',
+  statementPayment: 'Pagamento da fatura',
+  unidentifiedCard: 'Não identificado no cartão',
+  installment: (number: number, count: number) => `parcela ${number}/${count}`,
   edit: (title: string) => `Editar ${title}`,
   view: (title: string) => `Ver ${title}`,
 }
@@ -31,6 +34,7 @@ function labelFor(transaction: Transaction, accountType: AccountType): string {
     case 'expense':
       return transaction.description ?? text.expense
     case 'transfer':
+      if (accountType === 'card') return text.statementPayment
       if (accountType === 'savings' && transaction.amountCents > 0) return text.deposit
       return transaction.amountCents < 0 ? text.transferOut : text.transferIn
     case 'yield':
@@ -38,7 +42,7 @@ function labelFor(transaction: Transaction, accountType: AccountType): string {
     case 'withdrawal':
       return text.withdrawal
     case 'adjustment':
-      return text.unidentified
+      return accountType === 'card' ? text.unidentifiedCard : text.unidentified
     case 'preloaded_statement':
       return text.statement
   }
@@ -50,8 +54,8 @@ type TransactionListProps = {
   /** Accessible name of the list, e.g. "Extrato de dez/2026". */
   label: string
   /**
-   * When given, daily expenses, adjustments and plan transactions open on tap (T11a);
-   * transfers, yields and withdrawals stay plain rows.
+   * When given, daily expenses, adjustments, card purchases and plan transactions open on tap
+   * (T11a, T12); transfers, yields and withdrawals stay plain rows.
    */
   onSelect?: (transaction: Transaction) => void
 }
@@ -74,6 +78,9 @@ export function TransactionList({ transactions, accountType, label, onSelect }: 
               <span className="tx-row__name">{title}</span>
               <span className="tx-row__meta">
                 {shortDate(transaction.date)}
+                {transaction.installmentCount !== null && transaction.installmentCount > 1 && (
+                  <span>· {text.installment(transaction.installmentNumber ?? 1, transaction.installmentCount)}</span>
+                )}
                 {note && <span className="tx-row__note">· {note}</span>}
                 {withdrawal && <Badge tone="alert">{text.withdrawal}</Badge>}
                 {transaction.type === 'adjustment' && <Badge tone="estimated">{text.unidentified}</Badge>}
@@ -95,7 +102,7 @@ export function TransactionList({ transactions, accountType, label, onSelect }: 
             <button
               type="button"
               className="tx-row__open"
-              aria-label={`${origin === 'manual' ? text.edit(title) : text.view(title)}, ${formatAmount(transaction.amountCents)}`}
+              aria-label={`${origin === 'manual' || origin === 'purchase' ? text.edit(title) : text.view(title)}, ${formatAmount(transaction.amountCents)}`}
               onClick={() => onSelect(transaction)}
             >
               {content}

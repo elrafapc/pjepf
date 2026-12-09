@@ -23,6 +23,10 @@ function transaction(overrides: Partial<Transaction>): Transaction {
     description: 'Padaria',
     transferGroup: null,
     monthEntryId: null,
+    invoiceMonth: null,
+    installmentNumber: null,
+    installmentCount: null,
+    purchaseGroup: null,
     createdAt: '2026-12-05T10:00:00Z',
     ...overrides,
   }

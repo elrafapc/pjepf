@@ -23,3 +23,8 @@ export function pressKey(cents: number, key: string): number {
   const next = key === '00' ? cents * 100 : cents * 10 + Number(key)
   return next > KEYPAD_MAX_CENTS ? cents : next
 }
+
+/** "2026-12-05" → "05/12". */
+export function shortDate(date: string): string {
+  return `${date.slice(8, 10)}/${date.slice(5, 7)}`
+}

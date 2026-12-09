@@ -43,7 +43,7 @@ Font: Manrope (Google Fonts link in `index.html`, weights 400/500/600/700).
 | `ProgressBar` | `value`, `max`, `label?` | 8px; track `pine-soft`; fill `pine`, `brass` > 80%, `clay` > 100%; % also written |
 | `Button` | `variant: primary|secondary|ghost` | primary `pine`/`on-pine`, `radius-md`, height 48 |
 | `Chip` | `selected`, `onClick` | selected `pine-soft` + `pine` border/text |
-| `BottomSheet` | `open`, `title`, `onClose`, `children` | `surface-raised`, top radius `radius-lg`, grab handle, dim backdrop, focus trapped, Esc closes |
+| `BottomSheet` | `open`, `title`, `onClose`, `children` | below 600px: from the bottom, top radius `radius-lg`, grab handle; from 600px: centered dialog, max-width 480px, max-height 90vh with internal scroll, `radius-lg` on all corners, no handle. Both: `surface-raised`, dim backdrop, focus trapped, Esc and backdrop close |
 | `AmountInput` | `value` (cents), `onChange` | BRL mask from digits; numeric keypad on mobile |
 | `InfoTip` | `text` | small ⓘ icon button (44px hit area) that opens a short popover/sheet with the help text; `aria-label="Ajuda: <title>"` |
 | `ItemFormSheet` | `kind`, `onSave` | BottomSheet form: Nome, Valor (AmountInput), Frequência (Todo mês / Só uma vez as a segmented control), Mês inicial (month select in pt-BR, never the browser's English date picker), "Sem data de fim" checkbox (default on) revealing Mês final, "É o pró-labore" only for business costs; one primary "Salvar" |

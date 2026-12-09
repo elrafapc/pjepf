@@ -1,4 +1,4 @@
-// Checking account and savings boxes ("caixinhas"). Cards come in T12.
+// Checking account and savings boxes ("caixinhas"). Cards are created in src/data/cards.ts.
 // The balance is never a column: the opening balance is set once, at creation, and every
 // later change is a transaction (ADR-007). So there is no way to edit it here.
 
@@ -16,6 +16,10 @@ export type Account = {
   openingBalanceCents: number
   openingDate: string
   goalCents: number | null
+  /** Cards only. */
+  closingDay: number | null
+  /** Cards only. */
+  dueDay: number | null
   archived: boolean
 }
 
@@ -42,7 +46,7 @@ export class NoCheckingAccountError extends Error {
 export const ACCOUNT_COLUMNS =
   'id, household_id, type, name, bank, opening_balance_cents, opening_date, goal_cents, closing_day, due_day, archived, created_at'
 
-function toAccount(row: AccountRow): Account {
+export function toAccount(row: AccountRow): Account {
   return {
     id: row.id,
     householdId: row.household_id,
@@ -52,6 +56,8 @@ function toAccount(row: AccountRow): Account {
     openingBalanceCents: Number(row.opening_balance_cents),
     openingDate: row.opening_date,
     goalCents: row.goal_cents === null ? null : Number(row.goal_cents),
+    closingDay: row.closing_day ?? null,
+    dueDay: row.due_day ?? null,
     archived: row.archived,
   }
 }

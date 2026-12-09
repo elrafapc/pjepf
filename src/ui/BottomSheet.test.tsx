@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
-import { describe, expect, it, vi } from 'vitest'
-import { BottomSheet } from './BottomSheet.tsx'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { BottomSheet, DIALOG_QUERY } from './BottomSheet.tsx'
 
 function Harness({ onClose = () => {} }: { onClose?: () => void }) {
   const [open, setOpen] = useState(false)
@@ -80,5 +80,44 @@ describe('BottomSheet', () => {
     expect(onClose).not.toHaveBeenCalled()
     fireEvent.click(screen.getByTestId('sheet-backdrop'))
     expect(onClose).toHaveBeenCalledOnce()
+  })
+
+  describe('layout by width', () => {
+    afterEach(() => {
+      vi.unstubAllGlobals()
+    })
+
+    function stubWidth(width: number) {
+      vi.stubGlobal('matchMedia', (query: string) => ({
+        matches: query === DIALOG_QUERY && width >= 600,
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }))
+    }
+
+    it('below 600px it stays a bottom sheet with a grab handle', () => {
+      stubWidth(390)
+      render(<BottomSheet open title="Novo gasto" onClose={() => {}}>conteúdo</BottomSheet>)
+      const dialog = screen.getByRole('dialog', { name: 'Novo gasto' })
+      expect(dialog).toHaveAttribute('data-layout', 'bottom')
+      expect(dialog).not.toHaveClass('sheet--center')
+      expect(dialog.querySelector('.sheet__handle')).not.toBeNull()
+      expect(screen.getByTestId('sheet-backdrop')).not.toHaveClass('sheet-backdrop--center')
+    })
+
+    it('from 600px it opens as a centered dialog, still modal and closing on Esc', () => {
+      stubWidth(1024)
+      const onClose = vi.fn()
+      render(<BottomSheet open title="Novo gasto" onClose={onClose}>conteúdo</BottomSheet>)
+      const dialog = screen.getByRole('dialog', { name: 'Novo gasto' })
+      expect(dialog).toHaveAttribute('data-layout', 'dialog')
+      expect(dialog).toHaveClass('sheet--center')
+      expect(dialog).toHaveAttribute('aria-modal', 'true')
+      expect(dialog.querySelector('.sheet__handle')).toBeNull()
+      expect(screen.getByTestId('sheet-backdrop')).toHaveClass('sheet-backdrop--center')
+      fireEvent.keyDown(document, { key: 'Escape' })
+      expect(onClose).toHaveBeenCalledOnce()
+    })
   })
 })

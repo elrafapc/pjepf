@@ -28,6 +28,12 @@ export type Transaction = {
   description: string | null
   transferGroup: string | null
   monthEntryId: string | null
+  /** Card only: the statement (by due month) it belongs to. */
+  invoiceMonth: Month | null
+  installmentNumber: number | null
+  installmentCount: number | null
+  /** Card only: shared by the installments of one purchase. */
+  purchaseGroup: string | null
   createdAt: string
 }
 
@@ -47,9 +53,9 @@ export type Movement = {
 }
 
 export const TRANSACTION_COLUMNS =
-  'id, household_id, account_id, date, competence_month, amount_cents, type, category_id, description, transfer_group, month_entry_id, created_at'
+  'id, household_id, account_id, date, competence_month, amount_cents, type, category_id, description, transfer_group, invoice_month, installment_number, installment_count, purchase_group, month_entry_id, created_at'
 
-function toTransaction(row: TransactionRow): Transaction {
+export function toTransaction(row: TransactionRow): Transaction {
   return {
     id: row.id,
     householdId: row.household_id,
@@ -62,6 +68,10 @@ function toTransaction(row: TransactionRow): Transaction {
     description: row.description,
     transferGroup: row.transfer_group,
     monthEntryId: row.month_entry_id,
+    invoiceMonth: row.invoice_month ?? null,
+    installmentNumber: row.installment_number ?? null,
+    installmentCount: row.installment_count ?? null,
+    purchaseGroup: row.purchase_group ?? null,
     createdAt: row.created_at,
   }
 }
@@ -72,17 +82,17 @@ export function localDate(now: Date = new Date()): string {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
 }
 
-function assertPositiveCents(value: number): void {
+export function assertPositiveCents(value: number): void {
   if (!Number.isSafeInteger(value) || value <= 0) {
     throw new Error(`Invalid amount: ${value} (expected positive integer cents)`)
   }
 }
 
-function assertDate(value: string): void {
+export function assertDate(value: string): void {
   monthOf(value)
 }
 
-type NewRow = Omit<Partial<TransactionRow>, 'id' | 'created_at'> & {
+export type NewRow = Omit<Partial<TransactionRow>, 'id' | 'created_at'> & {
   household_id: string
   account_id: string
   date: string
@@ -91,7 +101,7 @@ type NewRow = Omit<Partial<TransactionRow>, 'id' | 'created_at'> & {
   type: TransactionType
 }
 
-async function insertRows(rows: NewRow[]): Promise<Transaction[]> {
+export async function insertRows(rows: NewRow[]): Promise<Transaction[]> {
   const { data, error } = await getClient().from('transactions').insert(rows).select(TRANSACTION_COLUMNS)
   if (error) throw new Error(`Failed to save transaction: ${error.message}`)
   return ((data ?? []) as TransactionRow[]).map(toTransaction)
@@ -150,11 +160,14 @@ export async function getTransaction(id: string): Promise<Transaction> {
   return toTransaction(data)
 }
 
-/** Loads the transaction and throws unless the statement may change it (transactionOrigin). */
+/**
+ * Loads the transaction and throws unless the statement may change it (transactionOrigin): card
+ * installments change as a whole purchase (src/data/cards.ts), plan transactions from the month.
+ */
 async function getManualTransaction(id: string): Promise<Transaction> {
   const transaction = await getTransaction(id)
   if (transactionOrigin(transaction) !== 'manual') {
-    throw new Error('Only daily expenses and adjustments can be edited here; plan items change from the month')
+    throw new Error('Only daily expenses, adjustments and pre-loaded statements can be edited here; plan items change from the month, card purchases as a whole')
   }
   return transaction
 }
@@ -203,7 +216,7 @@ export async function updateManualTransaction(id: string, edit: TransactionEdit)
   return toTransaction(data)
 }
 
-/** Deletes a daily expense or an adjustment; plan transactions are undone from the month. */
+/** Deletes a daily expense, an adjustment or a pre-loaded statement; plan transactions are undone from the month. */
 export async function deleteManualTransaction(id: string): Promise<void> {
   await getManualTransaction(id)
   await deleteTransaction(id)

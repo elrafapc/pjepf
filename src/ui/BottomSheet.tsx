@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useSyncExternalStore, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 
 type BottomSheetProps = {
@@ -13,9 +13,27 @@ type BottomSheetProps = {
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
-/** Modal sheet from the bottom: focus trapped inside, Esc or backdrop closes, focus returns to the opener. */
+/** From this width the sheet opens as a centered dialog instead of from the bottom. */
+export const DIALOG_QUERY = '(min-width: 600px)'
+
+function subscribe(onChange: () => void): () => void {
+  if (typeof window.matchMedia !== 'function') return () => {}
+  const query = window.matchMedia(DIALOG_QUERY)
+  query.addEventListener('change', onChange)
+  return () => query.removeEventListener('change', onChange)
+}
+
+function isWide(): boolean {
+  return typeof window.matchMedia === 'function' && window.matchMedia(DIALOG_QUERY).matches
+}
+
+/**
+ * Modal sheet: from the bottom on a phone, a centered dialog from 600px wide. Focus trapped
+ * inside, Esc or backdrop closes, focus returns to the opener.
+ */
 export function BottomSheet({ open, title, onClose, children, action }: BottomSheetProps) {
   const titleId = useId()
+  const centered = useSyncExternalStore(subscribe, isWide, () => false)
   const sheetRef = useRef<HTMLDivElement>(null)
   const onCloseRef = useRef(onClose)
 
@@ -63,14 +81,22 @@ export function BottomSheet({ open, title, onClose, children, action }: BottomSh
 
   return createPortal(
     <div
-      className="sheet-backdrop"
+      className={centered ? 'sheet-backdrop sheet-backdrop--center' : 'sheet-backdrop'}
       data-testid="sheet-backdrop"
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose()
       }}
     >
-      <div ref={sheetRef} className="sheet" role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
-        <div className="sheet__handle" aria-hidden="true" />
+      <div
+        ref={sheetRef}
+        className={centered ? 'sheet sheet--center' : 'sheet'}
+        data-layout={centered ? 'dialog' : 'bottom'}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+      >
+        {!centered && <div className="sheet__handle" aria-hidden="true" />}
         <div className="sheet__header">
           <h2 id={titleId} className="sheet__title">
             {title}

@@ -33,7 +33,7 @@ Title "Novo gasto" + "Cancelar"; big amount (40px) with "hoje · débito na cont
 ## 4. Contas (`/contas`)
 - Conta corrente: balance, "Conferir saldo" (enter real balance → adjustment "não identificado"), month statement
 - Caixinhas: card each (name, bank, balance, goal `ProgressBar`); detail: movements, Depositar · Rendimento · Resgatar (reason required, shown in `clay`)
-- Cartões: card each (current statement, closing/due days); detail: upcoming statements timeline with committed installments, purchases, "Informar fatura real", "Pagar fatura"
+- Cartões: card each (current statement, closing/due days); detail: upcoming statements timeline with committed installments, purchases (tap → edit or delete the whole purchase), "Informar fatura real", "Pagar fatura"; "Editar cartão" (name, bank, days; "Excluir" archives a card with history); "Faturas já existentes": one pre-loaded amount per month (month picker + amount), shown in the statement as "Parcelas anteriores" and summed into it
 
 ## 5. Relatórios (`/relatorios`)
 Tabs: Ano (months × groups table, expandable rows, total, average; table scrolls horizontally inside its box) · Categorias (bars per category, top 5, vs previous month and average) · Metas (evolution since the Jul–Dec/2026 baseline).

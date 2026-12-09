@@ -15,7 +15,16 @@ const txApi = vi.hoisted(() => ({
   reconcile: vi.fn(),
   updateManualTransaction: vi.fn(),
   deleteManualTransaction: vi.fn(),
+  localDate: () => '2026-12-09',
 }))
+const cardsApi = vi.hoisted(() => ({
+  createCard: vi.fn(),
+  updateCard: vi.fn(),
+  removeCard: vi.fn(),
+  isCard: (account: { type: string; closingDay: number | null; dueDay: number | null }) =>
+    account.type === 'card' && account.closingDay !== null && account.dueDay !== null,
+}))
+vi.mock('../data/cards.ts', () => cardsApi)
 const getCurrentHousehold = vi.fn()
 const listCategories = vi.fn()
 vi.mock('../data/categories.ts', () => ({ listCategories: () => listCategories() }))
@@ -38,6 +47,8 @@ function account(overrides: Partial<Account>): Account {
     openingBalanceCents: 100_000,
     openingDate: '2026-12-01',
     goalCents: null,
+    closingDay: null,
+    dueDay: null,
     archived: false,
     ...overrides,
   }
@@ -56,6 +67,10 @@ function transaction(overrides: Partial<Transaction>): Transaction {
     description: 'Pró-labore',
     transferGroup: null,
     monthEntryId: 'entry-1',
+    invoiceMonth: null,
+    installmentNumber: null,
+    installmentCount: null,
+    purchaseGroup: null,
     createdAt: '2026-12-05T10:00:00Z',
     ...overrides,
   }
@@ -81,6 +96,7 @@ beforeEach(() => {
   ])
   for (const fn of [
     accountsApi.createAccount,
+    cardsApi.createCard,
     txApi.deposit,
     txApi.recordYield,
     txApi.withdraw,
@@ -352,6 +368,84 @@ describe('Accounts', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Excluir' }))
       fireEvent.click(within(screen.getByRole('group', { name: 'Confirmar exclusão' })).getByRole('button', { name: 'Excluir' }))
       expect(await within(screen.getByRole('dialog')).findByText('Não foi possível salvar. Tente novamente.')).toBeInTheDocument()
+    })
+  })
+
+  describe('cards (T12)', () => {
+    // Closes on the 5th, due on the 12th; "today" is 2026-12-09, so the Jan/2027 statement is open.
+    const card = account({ id: 'card-1', type: 'card', name: 'Cartão A', bank: 'Banco Z', openingBalanceCents: 0, closingDay: 5, dueDay: 12 })
+
+    function renderPage() {
+      return render(
+        <MemoryRouter>
+          <Accounts />
+        </MemoryRouter>,
+      )
+    }
+
+    it("lists each card with its current statement and a link to its statements", async () => {
+      setData([checking, card])
+      txApi.listTransactions.mockImplementation(async (filter: { accountId: string; from?: string }) =>
+        filter.accountId === 'card-1'
+          ? [
+              transaction({ id: 'p1', accountId: 'card-1', type: 'expense', amountCents: -3_334, invoiceMonth: '2027-01-01', monthEntryId: null }),
+              transaction({ id: 'p2', accountId: 'card-1', type: 'expense', amountCents: -9_999, invoiceMonth: '2026-12-01', monthEntryId: null }),
+            ]
+          : [],
+      )
+      renderPage()
+      const region = within(await screen.findByRole('region', { name: 'Cartão A' }))
+      expect(region.getByText('Banco Z')).toBeInTheDocument()
+      expect(region.getByLabelText('Fatura atual · jan/2027: R$ 33,34')).toBeInTheDocument()
+      expect(region.getByText('fecha 05/01 · vence 12/01')).toBeInTheDocument()
+      expect(region.getByRole('link', { name: 'Ver faturas de Cartão A' })).toHaveAttribute('href', '/contas/cartoes/card-1')
+      expect(txApi.listTransactions).toHaveBeenCalledWith({ accountId: 'card-1' })
+      // A card is not a savings box nor the checking account.
+      expect(screen.queryByText('Nenhuma caixinha ainda.')).toBeInTheDocument()
+    })
+
+    it('"Editar" on a card opens the form prefilled, and saves or archives it', async () => {
+      setData([checking, card])
+      txApi.listTransactions.mockImplementation(async (filter: { accountId: string }) =>
+        filter.accountId === 'card-1'
+          ? [transaction({ id: 'p1', accountId: 'card-1', type: 'expense', amountCents: -3_334, invoiceMonth: '2027-01-01', monthEntryId: null })]
+          : [],
+      )
+      cardsApi.updateCard.mockResolvedValue({})
+      cardsApi.removeCard.mockResolvedValue('archived')
+      renderPage()
+      const region = within(await screen.findByRole('region', { name: 'Cartão A' }))
+      fireEvent.click(region.getByRole('button', { name: 'Editar Cartão A' }))
+      const sheet = within(screen.getByRole('dialog', { name: 'Editar cartão' }))
+      expect(sheet.getByLabelText('Nome do cartão')).toHaveValue('Cartão A')
+      expect(sheet.getByLabelText('Banco')).toHaveValue('Banco Z')
+      expect(sheet.getByLabelText('Dia do fechamento')).toHaveValue('5')
+      expect(sheet.getByLabelText('Dia do vencimento')).toHaveValue('12')
+      fireEvent.click(sheet.getByRole('button', { name: 'Excluir' }))
+      expect(sheet.getByText(/O cartão tem lançamentos, então é arquivado/)).toBeInTheDocument()
+      fireEvent.click(within(sheet.getByRole('group', { name: 'Confirmar exclusão' })).getByRole('button', { name: 'Excluir' }))
+      await waitFor(() => expect(cardsApi.removeCard).toHaveBeenCalledWith(card))
+    })
+
+    it('creates a card with closing and due days', async () => {
+      setData([checking])
+      renderPage()
+      const section = within(await screen.findByRole('region', { name: 'Cartões' }))
+      expect(section.getByText('Nenhum cartão ainda.')).toBeInTheDocument()
+      fireEvent.click(section.getByRole('button', { name: 'Cadastrar cartão' }))
+      const sheet = within(screen.getByRole('dialog', { name: 'Novo cartão' }))
+      fireEvent.click(sheet.getByRole('button', { name: 'Salvar' }))
+      expect(sheet.getByText('Informe o nome.')).toBeInTheDocument()
+      expect(sheet.getAllByText('Escolha o dia.')).toHaveLength(2)
+      fireEvent.change(sheet.getByLabelText('Nome do cartão'), { target: { value: 'Cartão A' } })
+      fireEvent.change(sheet.getByLabelText('Banco'), { target: { value: 'Banco Z' } })
+      fireEvent.change(sheet.getByLabelText('Dia do fechamento'), { target: { value: '5' } })
+      fireEvent.change(sheet.getByLabelText('Dia do vencimento'), { target: { value: '12' } })
+      fireEvent.click(sheet.getByRole('button', { name: 'Salvar' }))
+      await waitFor(() =>
+        expect(cardsApi.createCard).toHaveBeenCalledWith(household.id, { name: 'Cartão A', bank: 'Banco Z', closingDay: 5, dueDay: 12 }),
+      )
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     })
   })
 })
