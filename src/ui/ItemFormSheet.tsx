@@ -23,7 +23,12 @@ export type ItemFormValues = {
   endMonth: Month | null
   /** Only ever true for a recurring business cost. */
   isOwnerSalary: boolean
+  /** Budget group chosen in "Grupo do plano" (ADR-030); null when the form offers no groups. */
+  budgetGroupId: string | null
 }
+
+/** A choice of "Grupo do plano". */
+export type ItemFormGroup = { id: string; name: string }
 
 type ItemFormSheetProps = {
   open: boolean
@@ -37,6 +42,10 @@ type ItemFormSheetProps = {
   error?: string | null
   onSave: (values: ItemFormValues) => void
   onClose: () => void
+  /** Budget groups for "Grupo do plano" (fixed and other outflows); omitted or empty = no select. */
+  groups?: readonly ItemFormGroup[]
+  /** Group selected when the form opens; defaults to the first one. */
+  defaultGroupId?: string | null
 }
 
 const text = {
@@ -57,6 +66,8 @@ const text = {
   percent: 'Percentual',
   percentHelp: 'Ex.: 10 ou 6,5. O valor é calculado todo mês.',
   base: 'Sobre',
+  group: 'Grupo do plano',
+  groupHelp: 'Em qual grupo do planejamento este item conta.',
   save: 'Salvar',
   cancel: 'Cancelar',
   errors: {
@@ -101,7 +112,17 @@ function MonthSelect({ label, value, options, onChange, error, help }: MonthSele
   )
 }
 
-function ItemForm({ kind, title, month, busy = false, error, onSave, onClose }: Omit<ItemFormSheetProps, 'open'>) {
+function ItemForm({
+  kind,
+  title,
+  month,
+  busy = false,
+  error,
+  onSave,
+  onClose,
+  groups = [],
+  defaultGroupId,
+}: Omit<ItemFormSheetProps, 'open'>) {
   const [name, setName] = useState('')
   const [amount, setAmount] = useState(0)
   const [recurring, setRecurring] = useState(true)
@@ -109,6 +130,13 @@ function ItemForm({ kind, title, month, busy = false, error, onSave, onClose }: 
   const [noEnd, setNoEnd] = useState(true)
   const [endMonth, setEndMonth] = useState(month)
   const [isOwnerSalary, setIsOwnerSalary] = useState(false)
+  // Null until the user picks one, so groups that arrive after the form opened still get the default.
+  const [pickedGroupId, setGroupId] = useState<string | null>(null)
+  const groupId =
+    groups.find((group) => group.id === pickedGroupId)?.id ??
+    groups.find((group) => group.id === defaultGroupId)?.id ??
+    groups[0]?.id ??
+    null
   const bases = allowedBases(kind)
   const [amountType, setAmountType] = useState<AmountType>('fixed')
   const [percentText, setPercentText] = useState('')
@@ -124,6 +152,7 @@ function ItemForm({ kind, title, month, busy = false, error, onSave, onClose }: 
   // Only recurring items may be a percent; a one-off is always a fixed amount.
   const canBePercent = recurring && bases.length > 0
   const isPercent = canBePercent && amountType === 'percent'
+  const showGroups = (kind === 'fixed' || kind === 'other_outflow') && groups.length > 0
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -145,6 +174,7 @@ function ItemForm({ kind, title, month, busy = false, error, onSave, onClose }: 
       startMonth,
       endMonth: hasEnd ? endMonth : null,
       isOwnerSalary: showOwnerSalary && isOwnerSalary,
+      budgetGroupId: showGroups ? groupId : null,
     })
   }
 
@@ -279,6 +309,25 @@ function ItemForm({ kind, title, month, busy = false, error, onSave, onClose }: 
           />
         )}
 
+        {showGroups && (
+          <Field label={text.group} help={text.groupHelp}>
+            {(control) => (
+              <select
+                {...control}
+                className="input"
+                value={groupId ?? ''}
+                onChange={(event) => setGroupId(event.target.value)}
+              >
+                {groups.map((group) => (
+                  <option key={group.id} value={group.id}>
+                    {group.name}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
+        )}
+
         {showOwnerSalary && (
           <label className="check">
             <input type="checkbox" checked={isOwnerSalary} onChange={(event) => setIsOwnerSalary(event.target.checked)} />
@@ -302,7 +351,8 @@ function ItemForm({ kind, title, month, busy = false, error, onSave, onClose }: 
 /**
  * New item form in a sheet: Nome, Tipo de valor (Fixo / % de… for recurring items whose kind
  * allows a base, ADR-026), Valor or Percentual + Sobre, Frequência, Mês inicial, "Sem data de fim"
- * (on by default → end month null) revealing Mês final, and "É o pró-labore" for business costs only.
+ * (on by default → end month null) revealing Mês final, "Grupo do plano" for fixed and other outflows
+ * when groups are given (ADR-030), and "É o pró-labore" for business costs only.
  */
 export function ItemFormSheet({ open, ...props }: ItemFormSheetProps) {
   if (!open) return null

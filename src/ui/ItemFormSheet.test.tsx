@@ -6,7 +6,9 @@ import { ItemFormSheet } from './ItemFormSheet.tsx'
 // Fake values only.
 const MONTH = '2026-03-01'
 
-function renderForm(kind: ItemKind = 'business_revenue', extra: { error?: string } = {}) {
+type Extra = { error?: string; groups?: { id: string; name: string }[]; defaultGroupId?: string }
+
+function renderForm(kind: ItemKind = 'business_revenue', extra: Extra = {}) {
   const onSave = vi.fn()
   const onClose = vi.fn()
   render(
@@ -43,6 +45,7 @@ describe('ItemFormSheet', () => {
       startMonth: MONTH,
       endMonth: null,
       isOwnerSalary: false,
+      budgetGroupId: null,
     })
   })
 
@@ -88,6 +91,7 @@ describe('ItemFormSheet', () => {
       startMonth: '2026-05-01',
       endMonth: null,
       isOwnerSalary: false,
+      budgetGroupId: null,
     })
   })
 
@@ -169,6 +173,35 @@ describe('ItemFormSheet', () => {
       fill(form, 'Oferta', '5000')
       fireEvent.click(form.getByRole('button', { name: 'Salvar' }))
       expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ amount: 5000, amountType: 'fixed', percent: null, base: null }))
+    })
+  })
+
+  describe('"Grupo do plano" (ADR-030)', () => {
+    const groups = [
+      { id: 'g-fixos', name: 'Fixos' },
+      { id: 'g-outros', name: 'Outros' },
+    ]
+
+    it('offers the groups for outflows, starting on the default, and saves the choice', () => {
+      const { form, onSave } = renderForm('other_outflow', { groups, defaultGroupId: 'g-outros' })
+      const select = form.getByLabelText('Grupo do plano')
+      expect(select).toHaveValue('g-outros')
+      fireEvent.change(select, { target: { value: 'g-fixos' } })
+      fill(form, 'Dízimo', '5000')
+      fireEvent.click(form.getByRole('button', { name: 'Salvar' }))
+      expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ name: 'Dízimo', budgetGroupId: 'g-fixos' }))
+    })
+
+    it('is not offered for income or without groups', () => {
+      expect(renderForm('personal_income', { groups }).form.queryByLabelText('Grupo do plano')).not.toBeInTheDocument()
+    })
+
+    it('without groups saves no group', () => {
+      const { form, onSave } = renderForm('fixed')
+      expect(form.queryByLabelText('Grupo do plano')).not.toBeInTheDocument()
+      fill(form, 'Luz', '100')
+      fireEvent.click(form.getByRole('button', { name: 'Salvar' }))
+      expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ budgetGroupId: null }))
     })
   })
 })

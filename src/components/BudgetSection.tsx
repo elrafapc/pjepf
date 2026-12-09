@@ -1,20 +1,21 @@
-// Mês → Plano (SCREENS.md §2, T14): the month-end projection (ADR-025), then the budget groups
-// (destinado · previsto · pago · sobra) with overspend alerts, the unallocated contributions %,
-// the economic balance and "Ajustar % deste mês". Everything is computed on render from the
-// month's items and what getBudgetMonth reads; a change anywhere in the month (items reloaded)
-// or a "+ Gasto" (the screen remounts) reads it again.
+// Mês → Plano (SCREENS.md §2, T14, T14b): the month-end projection (ADR-025), then the
+// household's budget groups (destinado · previsto · pago · sobra) with overspend alerts, the
+// "Sem destino" line, the economic balance and "Ajustar este mês" (ADR-030). Everything is
+// computed on render from the month's items and what getBudgetMonth reads; a change anywhere in
+// the month (items reloaded) or a "+ Gasto" (the screen remounts) reads it again.
 
 import { useEffect, useRef, useState } from 'react'
-import {
-  getBudgetMonth,
-  resetMonthPercentages,
-  saveMonthPercentages,
-  type BudgetMonth,
-} from '../data/budget.ts'
+import { getBudgetMonth, resetMonthValues, saveMonthValues, type BudgetMonth } from '../data/budget.ts'
 import type { ProfitDistribution } from '../data/profitDistribution.ts'
-import { buildBudget, type BudgetRow, type Percentages } from '../domain/budget.ts'
+import {
+  buildBudget,
+  formatShare,
+  monthValuesOf,
+  sendToSavings,
+  type BudgetRow,
+  type MonthValue,
+} from '../domain/budget.ts'
 import type { Month } from '../domain/month.ts'
-import { formatPercent } from '../domain/percent.ts'
 import { projectMonthEnd } from '../domain/projection.ts'
 import type { MonthItem } from '../domain/recurrence.ts'
 import { BottomSheet } from '../ui/BottomSheet.tsx'
@@ -22,8 +23,8 @@ import { Button } from '../ui/Button.tsx'
 import { Card } from '../ui/Card.tsx'
 import { formatAmount } from '../ui/format.ts'
 import { InfoTip } from '../ui/InfoTip.tsx'
-import { BudgetPercentagesForm } from './BudgetPercentagesForm.tsx'
-import { GROUP_LABELS } from './budgetLabels.ts'
+import { formatValue } from './budgetFormat.ts'
+import { BudgetValuesForm } from './BudgetValuesForm.tsx'
 import { ProjectionCard } from './ProjectionCard.tsx'
 
 const text = {
@@ -34,21 +35,24 @@ const text = {
   budget: 'Planejamento',
   base: (amount: string) => `Base ${amount}`,
   baseHelp: 'Renda pessoal planejada do mês (pró-labore + saldo final).',
-  ownPercent: 'Este mês usa % próprios.',
-  defaultPercent: 'Este mês usa o planejamento padrão.',
+  ownValues: 'Este mês usa valores próprios.',
+  defaultValues: 'Este mês usa o planejamento padrão.',
   allocated: 'Destinado',
-  allocatedHelp: '% da renda pessoal reservado para o grupo.',
+  allocatedHelp: 'Parte da renda pessoal reservada para o grupo, em % ou em R$.',
   planned: 'Previsto',
   plannedHelp: 'O que você tem a pagar no mês.',
   paid: 'Pago',
   leftover: 'Sobra',
   leftoverHelp: 'Destinado − previsto.',
-  groupTitle: (label: string, percent: string) => `${label} · ${percent}`,
+  groupTitle: (name: string, share: string) => `${name} · ${share}`,
+  defaultNote: (value: string) => ` (padrão ${value})`,
   over: (amount: string) => `▲ ${amount} acima do destinado`,
-  unallocated: 'Não destinado',
-  unallocatedNote: 'O % de Contribuições, enquanto o mês não tem contribuições.',
-  adjust: 'Ajustar % deste mês',
-  adjustForm: 'Percentuais deste mês',
+  belowTarget: '● Abaixo da meta',
+  unallocated: (amount: string) => `Sem destino: ${amount}`,
+  overBase: (amount: string) => `▲ Destinado passa da renda pessoal em ${amount}`,
+  sendToSavings: 'Mandar para a Poupança',
+  adjust: 'Ajustar este mês',
+  adjustForm: 'Valores deste mês',
   useDefault: 'Usar o planejamento padrão',
   saveError: 'Não foi possível salvar. Tente novamente.',
   economic: 'Saldo econômico',
@@ -58,13 +62,11 @@ const text = {
 export type BudgetSectionProps = {
   month: Month
   householdId: string
-  /** The household's default envelope. */
-  envelopeCents: number
   items: readonly MonthItem[]
   profit: ProfitDistribution | null
 }
 
-export default function BudgetSection({ month, householdId, envelopeCents, items, profit }: BudgetSectionProps) {
+export default function BudgetSection({ month, householdId, items, profit }: BudgetSectionProps) {
   // undefined = loading; null = failed
   const [loaded, setLoaded] = useState<{ month: Month; data: BudgetMonth | null } | undefined>(undefined)
   const [version, setVersion] = useState(0)
@@ -75,7 +77,7 @@ export default function BudgetSection({ month, householdId, envelopeCents, items
 
   useEffect(() => {
     let active = true
-    getBudgetMonth(month, envelopeCents).then(
+    getBudgetMonth(month).then(
       (data) => active && setLoaded({ month, data }),
       () => active && setLoaded({ month, data: null }),
     )
@@ -83,7 +85,7 @@ export default function BudgetSection({ month, householdId, envelopeCents, items
       active = false
     }
     // items: a new list means the month changed (an item paid, received, edited), so balances did too.
-  }, [month, envelopeCents, items, version])
+  }, [month, items, version])
 
   const reload = () => setVersion((value) => value + 1)
 
@@ -123,15 +125,15 @@ export default function BudgetSection({ month, householdId, envelopeCents, items
     )
   }
 
-  const budget = buildBudget({
+  const input = {
+    groups: data.groups,
     items,
-    percentages: data.percentages,
-    envelopeCents: data.envelopeCents,
     dailySpentCents: data.dailySpentCents,
     cards: data.cards,
     savingsTransferredCents: data.savingsTransferredCents,
-  })
-  const savings = budget.rows.find((row) => row.group === 'savings')
+  }
+  const budget = buildBudget({ ...input, monthValues: data.monthValues })
+  const savings = budget.rows.find((row) => row.group.kind === 'savings')
   const projection =
     data.checkingBalanceCents === null
       ? null
@@ -140,12 +142,13 @@ export default function BudgetSection({ month, householdId, envelopeCents, items
           items,
           profitReceived: profit !== null,
           cardsRemainingCents: data.cards.remainingCents,
-          envelopeCents: data.envelopeCents,
+          envelopeCents: budget.envelopeCents,
           dailySpentCents: data.dailySpentCents,
           savingsPlannedCents: savings?.plannedCents ?? 0,
           savingsTransferredCents: data.savingsTransferredCents,
         })
   const economicNegative = budget.economicBalanceCents < 0
+  const save = (values: MonthValue[]) => void run(() => saveMonthValues(householdId, month, values))
 
   return (
     <section aria-label={text.section} className="month-screen">
@@ -156,7 +159,7 @@ export default function BudgetSection({ month, householdId, envelopeCents, items
         help={<InfoTip title={text.budget} text={text.baseHelp} />}
         aside={<span className="num">{text.base(formatAmount(budget.baseCents))}</span>}
       >
-        <p className="t-caption tone-neutral">{data.source === 'month' ? text.ownPercent : text.defaultPercent}</p>
+        <p className="t-caption tone-neutral">{budget.hasOwnValues ? text.ownValues : text.defaultValues}</p>
         <div className="budget-legend">
           <Legend label={text.allocated} help={text.allocatedHelp} />
           <Legend label={text.planned} help={text.plannedHelp} />
@@ -164,25 +167,27 @@ export default function BudgetSection({ month, householdId, envelopeCents, items
         </div>
         <ul className="item-list budget-list">
           {budget.rows.map((row) => (
-            <BudgetGroupRow key={row.group} row={row} />
+            <BudgetGroupRow key={row.group.id} row={row} />
           ))}
-          {budget.unallocated && (
-            <li className="budget-row">
-              <div className="budget-row__head">
-                <span className="budget-row__name">
-                  {text.groupTitle(text.unallocated, formatPercent(budget.unallocated.percent))}
-                </span>
-                <span
-                  className="num t-heading"
-                  aria-label={`${text.unallocated}: ${formatAmount(budget.unallocated.cents)}`}
-                >
-                  {formatAmount(budget.unallocated.cents)}
-                </span>
-              </div>
-              <p className="t-caption tone-neutral">{text.unallocatedNote}</p>
-            </li>
-          )}
         </ul>
+        {budget.unallocatedCents > 0 && (
+          <div className="budget-unallocated">
+            <p className="t-label">{text.unallocated(formatAmount(budget.unallocatedCents))}</p>
+            {savings && (
+              <Button variant="ghost" disabled={busy} onClick={() => save(sendToSavings(budget))}>
+                {text.sendToSavings}
+              </Button>
+            )}
+          </div>
+        )}
+        {budget.unallocatedCents < 0 && budget.baseCents > 0 && (
+          <p className="t-label tone-alert">{text.overBase(formatAmount(-budget.unallocatedCents))}</p>
+        )}
+        {error && !adjusting && (
+          <p className="field__error" role="alert">
+            {error}
+          </p>
+        )}
         <Button
           variant="secondary"
           block
@@ -212,19 +217,20 @@ export default function BudgetSection({ month, householdId, envelopeCents, items
       </Card>
 
       <BottomSheet open={adjusting} title={text.adjust} onClose={() => setAdjusting(false)}>
-        <BudgetPercentagesForm
+        <BudgetValuesForm
           label={text.adjustForm}
-          initial={data.percentages}
+          input={input}
+          initial={monthValuesOf(budget)}
           busy={busy}
           error={error}
-          onSave={(percentages: Percentages) => void run(() => saveMonthPercentages(householdId, month, percentages))}
+          onSave={save}
         >
-          {data.source === 'month' && (
-            <Button variant="ghost" block disabled={busy} onClick={() => void run(() => resetMonthPercentages(month))}>
+          {budget.hasOwnValues && (
+            <Button variant="ghost" block disabled={busy} onClick={() => void run(() => resetMonthValues(month))}>
               {text.useDefault}
             </Button>
           )}
-        </BudgetPercentagesForm>
+        </BudgetValuesForm>
       </BottomSheet>
     </section>
   )
@@ -240,7 +246,7 @@ function Legend({ label, help }: { label: string; help: string }) {
 }
 
 function BudgetGroupRow({ row }: { row: BudgetRow }) {
-  const label = GROUP_LABELS[row.group]
+  const name = row.group.name
   const values: [string, number, boolean][] = [
     [text.allocated, row.allocatedCents, false],
     [text.planned, row.plannedCents, false],
@@ -248,15 +254,21 @@ function BudgetGroupRow({ row }: { row: BudgetRow }) {
     [text.leftover, row.leftoverCents, row.over],
   ]
   return (
-    <li className="budget-row" aria-label={label}>
+    <li className="budget-row" aria-label={name}>
       <div className="budget-row__head">
-        <span className="budget-row__name">{text.groupTitle(label, formatPercent(row.percent))}</span>
+        <span className="budget-row__name">
+          {text.groupTitle(name, formatShare(row.share))}
+          {row.differsFromDefault && (
+            <span className="t-caption tone-neutral">{text.defaultNote(formatValue(row.group.defaultValue))}</span>
+          )}
+        </span>
         {row.over && <span className="t-label tone-alert">{text.over(formatAmount(-row.leftoverCents))}</span>}
+        {row.belowTarget && <span className="t-label tone-estimated">{text.belowTarget}</span>}
       </div>
       <dl className="budget-row__grid">
-        {values.map(([name, cents, alert]) => (
-          <div key={name}>
-            <dt className="t-caption tone-neutral">{name}</dt>
+        {values.map(([label, cents, alert]) => (
+          <div key={label}>
+            <dt className="t-caption tone-neutral">{label}</dt>
             <dd className={`num t-label${alert ? ' tone-alert' : ''}`}>{formatAmount(cents)}</dd>
           </div>
         ))}

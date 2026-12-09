@@ -124,7 +124,7 @@ describe('overrideAmount', () => {
       amountCents: 120000,
       status: 'pending',
       transactionId: null,
-      budgetGroup: null,
+      budgetGroupId: null,
     })
     const second = await overrideAmount(rent.id, '2026-03-01', 125000)
     expect(second.id).toBe(first.id)
@@ -556,7 +556,7 @@ describe('percent items (ADR-026)', () => {
       amountType: 'percent',
       percent: 1000,
       base: 'personal_income',
-      budgetGroup: 'contributions',
+      budgetGroupId: 'group-fixos',
     })
     return { revenue, tithe }
   }
@@ -565,9 +565,9 @@ describe('percent items (ADR-026)', () => {
     return (await getMonth(month)).find((item) => item.recurringItemId === id)
   }
 
-  it('10% of personal income 8,000.00 → 800.00, in the contributions group', async () => {
+  it('10% of personal income 8,000.00 → 800.00, in its budget group', async () => {
     const { tithe } = await setupTithe()
-    expect(await titheIn(MAR, tithe.id)).toMatchObject({ amountCents: 80000, budgetGroup: 'contributions', percent: 1000 })
+    expect(await titheIn(MAR, tithe.id)).toMatchObject({ amountCents: 80000, budgetGroupId: 'group-fixos', percent: 1000 })
   })
 
   it('recalculates when its base changes in that month', async () => {
@@ -606,11 +606,11 @@ describe('percent items (ADR-026)', () => {
     expect(await titheIn(MAR, tithe.id)).toMatchObject({ status: 'done', amountCents: 80000 })
   })
 
-  it('a one-off contribution keeps its group', async () => {
-    await createOneOff(HOUSEHOLD, { month: MAR, kind: 'other_outflow', name: 'Oferta', amountCents: 5000, budgetGroup: 'contributions' })
-    expect((await getMonth(MAR))[0]).toMatchObject({ name: 'Oferta', budgetGroup: 'contributions' })
+  it('a one-off outflow keeps its group', async () => {
+    await createOneOff(HOUSEHOLD, { month: MAR, kind: 'other_outflow', name: 'Oferta', amountCents: 5000, budgetGroupId: 'group-fixos' })
+    expect((await getMonth(MAR))[0]).toMatchObject({ name: 'Oferta', budgetGroupId: 'group-fixos' })
     await expect(
-      createOneOff(HOUSEHOLD, { month: MAR, kind: 'personal_income', name: 'X', amountCents: 1, budgetGroup: 'other' }),
+      createOneOff(HOUSEHOLD, { month: MAR, kind: 'personal_income', name: 'X', amountCents: 1, budgetGroupId: 'group-outros' }),
     ).rejects.toThrow('Only outflows')
   })
 })

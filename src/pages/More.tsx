@@ -9,7 +9,6 @@ const text = {
   sections: 'Opções',
   categories: 'Categorias',
   budget: 'Planejamento padrão',
-  household: 'Configurações do lar',
   signOut: 'Sair',
 }
 
@@ -28,12 +27,6 @@ export default function More() {
           <li>
             <Link to="/mais/planejamento" className="category-row">
               <span className="category-row__name">{text.budget}</span>
-              <ChevronRightIcon size={20} />
-            </Link>
-          </li>
-          <li>
-            <Link to="/mais/lar" className="category-row">
-              <span className="category-row__name">{text.household}</span>
               <ChevronRightIcon size={20} />
             </Link>
           </li>

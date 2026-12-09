@@ -1,39 +1,56 @@
 import { describe, expect, it } from 'vitest'
 import {
-  BUDGET_GROUPS,
-  DEFAULT_PERCENTAGES,
+  activeGroups,
+  allocatedCents,
   buildBudget,
   cardsDue,
-  hasContributions,
-  isValidPercentages,
-  parseBudgetPercent,
-  percentagesTotal,
-  resolvePercentages,
+  coverGaps,
+  defaultItemGroupId,
+  formatShare,
+  hasGaps,
+  itemGroupId,
+  parseTenthPercent,
+  plannedGap,
   savingsTransferred,
+  sendToSavings,
+  shareOf,
+  tenthNumber,
+  totalShare,
+  type BudgetGroup,
   type BudgetInput,
   type BudgetItem,
-  type Percentages,
+  type MonthValue,
 } from './budget.ts'
 
 // Fake values only.
 const MONTH = '2026-12-01'
 
 function item(overrides: Partial<BudgetItem>): BudgetItem {
-  return { kind: 'fixed', amountCents: 0, status: 'pending', isOwnerSalary: false, budgetGroup: null, ...overrides }
+  return { kind: 'fixed', amountCents: 0, status: 'pending', isOwnerSalary: false, budgetGroupId: null, ...overrides }
 }
 
-// Revenue 10,000.00, costs 3,000.00 (owner's salary 1,000.00) → personal income 8,000.00.
-const INCOME: BudgetItem[] = [
-  item({ kind: 'business_revenue', amountCents: 1_000_000 }),
-  item({ kind: 'business_cost', amountCents: 200_000 }),
-  item({ kind: 'business_cost', amountCents: 100_000, isOwnerSalary: true }),
-]
+/** Items whose planned personal income is exactly baseCents. */
+function income(baseCents: number): BudgetItem[] {
+  return [item({ kind: 'business_revenue', amountCents: baseCents })]
+}
+
+function group(overrides: Partial<BudgetGroup> & Pick<BudgetGroup, 'id' | 'name' | 'kind'>): BudgetGroup {
+  return { defaultValue: { type: 'percent', value: 0 }, sort: 0, archived: false, ...overrides }
+}
+
+// The seeded groups (migration 0006).
+const FIXOS = group({ id: 'g-fixos', name: 'Fixos', kind: 'items', defaultValue: { type: 'percent', value: 3060 }, sort: 1 })
+const CARTOES = group({ id: 'g-cartoes', name: 'Cartões', kind: 'cards', defaultValue: { type: 'percent', value: 1260 }, sort: 2 })
+const DIA = group({ id: 'g-dia', name: 'Dia a dia', kind: 'daily', defaultValue: { type: 'amount', value: 600_000 }, sort: 3 })
+const POUPANCA = group({ id: 'g-poupanca', name: 'Poupança', kind: 'savings', defaultValue: { type: 'percent', value: 3520 }, sort: 4 })
+const OUTROS = group({ id: 'g-outros', name: 'Outros', kind: 'items', defaultValue: { type: 'percent', value: 0 }, sort: 5 })
+const GROUPS = [FIXOS, CARTOES, DIA, POUPANCA, OUTROS]
 
 function input(overrides: Partial<BudgetInput> = {}): BudgetInput {
   return {
-    items: INCOME,
-    percentages: { ...DEFAULT_PERCENTAGES },
-    envelopeCents: 0,
+    groups: GROUPS,
+    monthValues: [],
+    items: income(1_000_000),
     dailySpentCents: 0,
     cards: { totalCents: 0, paidCents: 0 },
     savingsTransferredCents: 0,
@@ -41,67 +58,50 @@ function input(overrides: Partial<BudgetInput> = {}): BudgetInput {
   }
 }
 
-function row(budget: ReturnType<typeof buildBudget>, group: string) {
-  return budget.rows.find((entry) => entry.group === group)
-}
+const allocations = (budget: ReturnType<typeof buildBudget>) =>
+  Object.fromEntries(budget.rows.map((row) => [row.group.name, row.allocatedCents]))
 
-describe('percentages', () => {
-  it('defaults add up to 100%', () => {
-    expect(DEFAULT_PERCENTAGES).toEqual({ fixed: 2800, cards: 2500, daily: 2200, contributions: 1000, savings: 1500, other: 0 })
-    expect(percentagesTotal(DEFAULT_PERCENTAGES)).toBe(10_000)
-    expect(isValidPercentages(DEFAULT_PERCENTAGES)).toBe(true)
+describe('one-decimal percents', () => {
+  it('parses at most one decimal, 0 to 100', () => {
+    expect(parseTenthPercent('30,6')).toBe(3060)
+    expect(parseTenthPercent('30')).toBe(3000)
+    expect(parseTenthPercent('12.5%')).toBe(1250)
+    expect(parseTenthPercent('0')).toBe(0)
+    expect(parseTenthPercent('100')).toBe(10_000)
+    expect(parseTenthPercent('30,')).toBe(3000)
+    expect(parseTenthPercent('30,65')).toBeNull()
+    expect(parseTenthPercent('100,1')).toBeNull()
+    expect(parseTenthPercent('-5')).toBeNull()
+    expect(parseTenthPercent('')).toBeNull()
   })
 
-  it('rejects a sum other than 100%, negatives and fractions of a basis point', () => {
-    expect(isValidPercentages({ ...DEFAULT_PERCENTAGES, other: 100 })).toBe(false)
-    expect(isValidPercentages({ ...DEFAULT_PERCENTAGES, fixed: 3800, other: -1000 })).toBe(false)
-    expect(isValidPercentages({ ...DEFAULT_PERCENTAGES, fixed: 2799.5, other: 0.5 })).toBe(false)
+  it('shares round half up to one decimal', () => {
+    // 6.000,00 of 27.814,10 = 21,57…% → 21,6%
+    expect(shareOf(600_000, 2_781_410)).toBe(2160)
+    expect(shareOf(1005, 10_000)).toBe(1010)
+    expect(shareOf(1004, 10_000)).toBe(1000)
+    expect(shareOf(500, 0)).toBe(0)
+    expect(tenthNumber(2160)).toBe('21,6')
+    expect(formatShare(3000)).toBe('30,0%')
+    expect(formatShare(10_000)).toBe('100,0%')
   })
 
-  it('parses pt-BR percents, 0 included', () => {
-    expect(parseBudgetPercent('28')).toBe(2800)
-    expect(parseBudgetPercent('12,5')).toBe(1250)
-    expect(parseBudgetPercent('0')).toBe(0)
-    expect(parseBudgetPercent(' 100 %')).toBe(10_000)
-    expect(parseBudgetPercent('100,01')).toBeNull()
-    expect(parseBudgetPercent('')).toBeNull()
-    expect(parseBudgetPercent('-5')).toBeNull()
-    expect(parseBudgetPercent('abc')).toBeNull()
+  it('the total shows 100,0% only when it adds up to the cent', () => {
+    expect(totalShare(1_000_000, 1_000_000)).toBe(10_000)
+    expect(totalShare(999_600, 1_000_000)).toBe(9990)
+    expect(totalShare(1_000_400, 1_000_000)).toBe(10_010)
+    expect(totalShare(990_000, 1_000_000)).toBe(9900)
+    expect(totalShare(5, 0)).toBe(0)
   })
 })
 
-describe('resolvePercentages', () => {
-  const global: Percentages = { fixed: 3000, cards: 2000, daily: 2000, contributions: 1000, savings: 2000, other: 0 }
-  const globalRows = BUDGET_GROUPS.map((group) => ({ month: null, group, percent: global[group] }))
-
-  it('uses the built-in defaults when nothing is saved', () => {
-    expect(resolvePercentages([], MONTH)).toEqual({ percentages: DEFAULT_PERCENTAGES, source: 'default' })
-  })
-
-  it('uses the household default when the month has no override', () => {
-    expect(resolvePercentages(globalRows, MONTH)).toEqual({ percentages: global, source: 'global' })
-  })
-
-  it('a monthly override wins in its month only', () => {
-    const override = BUDGET_GROUPS.map((group) => ({
-      month: '2026-11-01',
-      group,
-      percent: group === 'fixed' ? 4000 : group === 'savings' ? 1000 : global[group],
-    }))
-    const rows = [...globalRows, ...override]
-    expect(resolvePercentages(rows, '2026-11-01')).toEqual({
-      percentages: { ...global, fixed: 4000, savings: 1000 },
-      source: 'month',
-    })
-    expect(resolvePercentages(rows, '2026-10-01').source).toBe('global')
-    expect(resolvePercentages(rows, MONTH).percentages).toEqual(global)
-  })
-
-  it('with a null month resolves the household default', () => {
-    expect(resolvePercentages([...globalRows, { month: MONTH, group: 'fixed', percent: 9000 }], null)).toEqual({
-      percentages: global,
-      source: 'global',
-    })
+describe('allocatedCents', () => {
+  it('a % follows the base; an amount stays the same', () => {
+    expect(allocatedCents(FIXOS.defaultValue, 1_000_000)).toBe(306_000)
+    expect(allocatedCents(FIXOS.defaultValue, 2_000_000)).toBe(612_000)
+    expect(allocatedCents(DIA.defaultValue, 1_000_000)).toBe(600_000)
+    expect(allocatedCents(DIA.defaultValue, 2_000_000)).toBe(600_000)
+    expect(allocatedCents(FIXOS.defaultValue, -50_000)).toBe(0)
   })
 })
 
@@ -157,105 +157,227 @@ describe('savingsTransferred', () => {
 })
 
 describe('buildBudget', () => {
-  it('base 8,000.00 and Fixed 28% → allocated 2,240.00', () => {
-    const budget = buildBudget(input())
-    expect(budget.baseCents).toBe(800_000)
-    expect(row(budget, 'fixed')?.allocatedCents).toBe(224_000)
-    expect(row(budget, 'cards')?.allocatedCents).toBe(200_000)
-    expect(row(budget, 'daily')?.allocatedCents).toBe(176_000)
-    expect(row(budget, 'savings')?.allocatedCents).toBe(120_000)
-    expect(row(budget, 'other')?.allocatedCents).toBe(0)
+  it('base R$ 27.814,10: defaults, sem destino 7,85, then "Mandar para a Poupança" closes at 100,0%', () => {
+    const budget = buildBudget(input({ items: income(2_781_410) }))
+    expect(allocations(budget)).toEqual({
+      Fixos: 851_111,
+      Cartões: 350_458,
+      'Dia a dia': 600_000,
+      Poupança: 979_056,
+      Outros: 0,
+    })
+    expect(budget.unallocatedCents).toBe(785)
+    expect(budget.complete).toBe(false)
+    expect(formatShare(budget.totalShare)).toBe('99,9%')
+
+    const values = sendToSavings(budget)
+    const after = buildBudget(input({ items: income(2_781_410), monthValues: values }))
+    expect(allocations(after).Poupança).toBe(979_841)
+    expect(after.unallocatedCents).toBe(0)
+    expect(after.complete).toBe(true)
+    expect(formatShare(after.totalShare)).toBe('100,0%')
+    // Poupança is above its default now, the others unchanged.
+    expect(after.rows.find((row) => row.group.kind === 'savings')).toMatchObject({ belowTarget: false, differsFromDefault: true })
+    expect(after.rows.find((row) => row.group.id === 'g-fixos')).toMatchObject({ allocatedCents: 851_111, differsFromDefault: false })
   })
 
-  it('outflow groups plan their items and count the paid ones', () => {
+  it('base R$ 28.539,55: Dia a dia stays 6.000,00 while % groups follow the base', () => {
+    const budget = buildBudget(input({ items: income(2_853_955) }))
+    expect(allocations(budget)['Dia a dia']).toBe(600_000)
+    expect(allocations(budget).Fixos).toBe(873_310)
+    expect(budget.envelopeCents).toBe(600_000)
+  })
+
+  it('Dia a dia is the envelope: planned = its amount, paid = daily spending, a month value changes it', () => {
+    const budget = buildBudget(
+      input({ dailySpentCents: 250_000, monthValues: [{ groupId: 'g-dia', value: { type: 'amount', value: 450_000 } }] }),
+    )
+    const daily = budget.rows.find((row) => row.group.kind === 'daily')!
+    expect(budget.envelopeCents).toBe(450_000)
+    expect(daily).toMatchObject({ allocatedCents: 450_000, plannedCents: 450_000, paidCents: 250_000, leftoverCents: 0 })
+    expect(daily.differsFromDefault).toBe(true)
+    expect(budget.hasOwnValues).toBe(true)
+  })
+
+  it('a % month value with the same allocation as the default does not differ', () => {
+    const budget = buildBudget(input({ monthValues: [{ groupId: 'g-fixos', value: { type: 'amount', value: 306_000 } }] }))
+    expect(budget.rows[0]).toMatchObject({ own: true, differsFromDefault: false, share: 3060 })
+  })
+
+  it('items groups plan their items; null or archived groups fall back to the kind default', () => {
+    const escola = group({ id: 'g-escola', name: 'Escola', kind: 'items', defaultValue: { type: 'percent', value: 500 }, sort: 6 })
+    const velho = group({ id: 'g-velho', name: 'Velho', kind: 'items', sort: 7, archived: true })
     const budget = buildBudget(
       input({
+        groups: [...GROUPS, escola, velho],
         items: [
-          ...INCOME,
-          item({ kind: 'fixed', amountCents: 150_000, status: 'done' }),
-          item({ kind: 'fixed', amountCents: 50_000 }),
-          item({ kind: 'other_outflow', amountCents: 30_000, status: 'done' }),
-          item({ kind: 'other_outflow', amountCents: 80_000, budgetGroup: 'contributions' }),
+          ...income(1_000_000),
+          item({ kind: 'fixed', amountCents: 120_000, status: 'done' }),
+          item({ kind: 'fixed', amountCents: 30_000, budgetGroupId: 'g-escola' }),
+          item({ kind: 'other_outflow', amountCents: 20_000, budgetGroupId: 'g-escola', status: 'done' }),
+          item({ kind: 'other_outflow', amountCents: 9_000 }),
+          item({ kind: 'other_outflow', amountCents: 1_000, budgetGroupId: 'g-velho' }),
+          item({ kind: 'fixed', amountCents: 5_000, budgetGroupId: 'g-cartoes' }),
+          item({ kind: 'personal_income', amountCents: 99_000 }),
         ],
       }),
     )
-    expect(row(budget, 'fixed')).toEqual({
-      group: 'fixed',
-      percent: 2800,
-      allocatedCents: 224_000,
-      plannedCents: 200_000,
-      paidCents: 150_000,
-      leftoverCents: 24_000,
-      over: false,
-    })
-    expect(row(budget, 'contributions')).toMatchObject({ allocatedCents: 80_000, plannedCents: 80_000, paidCents: 0, over: false })
-    // Other is 0% by default: anything planned there is an overspend.
-    expect(row(budget, 'other')).toMatchObject({ plannedCents: 30_000, paidCents: 30_000, leftoverCents: -30_000, over: true })
-    expect(budget.unallocated).toBeNull()
+    const row = (id: string) => budget.rows.find((r) => r.group.id === id)!
+    expect(row('g-fixos')).toMatchObject({ plannedCents: 125_000, paidCents: 120_000 })
+    expect(row('g-escola')).toMatchObject({ allocatedCents: 50_000, plannedCents: 50_000, paidCents: 20_000, leftoverCents: 0 })
+    expect(row('g-outros')).toMatchObject({ plannedCents: 10_000, over: true, leftoverCents: -10_000 })
+    // The archived group is hidden and its items count in Outros.
+    expect(budget.rows.map((r) => r.group.id)).not.toContain('g-velho')
   })
 
-  it('alerts when planned goes over allocated', () => {
-    const budget = buildBudget(input({ items: [...INCOME, item({ kind: 'fixed', amountCents: 224_001 })] }))
-    expect(row(budget, 'fixed')).toMatchObject({ leftoverCents: -1, over: true })
+  it('an archived group is left out of the rows and the total, even with a month value', () => {
+    const velho = group({ id: 'g-velho', name: 'Velho', kind: 'items', defaultValue: { type: 'percent', value: 1000 }, archived: true })
+    const budget = buildBudget(input({ groups: [...GROUPS, velho], monthValues: [{ groupId: 'g-velho', value: { type: 'amount', value: 5 } }] }))
+    expect(budget.rows).toHaveLength(5)
+    expect(budget.totalAllocatedCents).toBe(306_000 + 126_000 + 600_000 + 352_000)
+    expect(budget.hasOwnValues).toBe(false)
   })
 
-  it('cards plan the statements due; daily the envelope; savings its allocation', () => {
+  it('custom groups add to the total and sem destino', () => {
+    const escola = group({ id: 'g-escola', name: 'Escola', kind: 'items', defaultValue: { type: 'amount', value: 16_000 }, sort: 6 })
+    const budget = buildBudget(input({ groups: [...GROUPS, escola] }))
+    // 306.000 + 126.000 + 600.000 + 352.000 + 16.000 = 1.400.000 > base 1.000.000
+    expect(budget.totalAllocatedCents).toBe(1_400_000)
+    expect(budget.unallocatedCents).toBe(-400_000)
+    expect(formatShare(budget.totalShare)).toBe('140,0%')
+    expect(budget.complete).toBe(false)
+  })
+
+  it('cards plan the statements due; savings plan their allocation and pay the deposits', () => {
     const budget = buildBudget(
-      input({
-        envelopeCents: 150_000,
-        dailySpentCents: 40_000,
-        cards: { totalCents: 210_000, paidCents: 100_000 },
-        savingsTransferredCents: 50_000,
-      }),
+      input({ cards: { totalCents: 150_000, paidCents: 40_000 }, savingsTransferredCents: 100_000 }),
     )
-    expect(row(budget, 'cards')).toMatchObject({ plannedCents: 210_000, paidCents: 100_000, leftoverCents: -10_000, over: true })
-    expect(row(budget, 'daily')).toMatchObject({ plannedCents: 150_000, paidCents: 40_000, leftoverCents: 26_000, over: false })
-    expect(row(budget, 'savings')).toMatchObject({ plannedCents: 120_000, paidCents: 50_000, leftoverCents: 0, over: false })
+    expect(budget.rows.find((r) => r.group.kind === 'cards')).toMatchObject({
+      allocatedCents: 126_000,
+      plannedCents: 150_000,
+      paidCents: 40_000,
+      over: true,
+    })
+    expect(budget.rows.find((r) => r.group.kind === 'savings')).toMatchObject({
+      allocatedCents: 352_000,
+      plannedCents: 352_000,
+      paidCents: 100_000,
+    })
   })
 
-  it('hides contributions without items and reports its % as unallocated', () => {
-    const budget = buildBudget(input())
-    expect(budget.rows.map((entry) => entry.group)).toEqual(['fixed', 'cards', 'daily', 'savings', 'other'])
-    expect(budget.unallocated).toEqual({ percent: 1000, cents: 80_000 })
-  })
-
-  it('reports nothing unallocated when the hidden contributions % is 0', () => {
-    const budget = buildBudget(input({ percentages: { ...DEFAULT_PERCENTAGES, contributions: 0, other: 1000 } }))
-    expect(budget.unallocated).toBeNull()
+  it('Poupança below its default is below target', () => {
+    const budget = buildBudget(input({ monthValues: [{ groupId: 'g-poupanca', value: { type: 'percent', value: 3000 } }] }))
+    expect(budget.rows.find((r) => r.group.kind === 'savings')).toMatchObject({ belowTarget: true, share: 3000, own: true })
   })
 
   it('economic balance = personal income − total planned', () => {
     const budget = buildBudget(
       input({
-        items: [...INCOME, item({ kind: 'fixed', amountCents: 200_000 })],
-        envelopeCents: 150_000,
+        items: [...income(1_000_000), item({ kind: 'fixed', amountCents: 200_000 })],
         cards: { totalCents: 100_000, paidCents: 0 },
       }),
     )
-    // 2,000 fixed + 1,000 cards + 1,500 daily + 1,200 savings = 5,700
-    expect(budget.totalPlannedCents).toBe(570_000)
-    expect(budget.economicBalanceCents).toBe(230_000)
+    // planned: Fixos 200.000 + Cartões 100.000 + Dia a dia 600.000 + Poupança 352.000 + Outros 0
+    expect(budget.totalPlannedCents).toBe(1_252_000)
+    expect(budget.economicBalanceCents).toBe(-252_000)
   })
 
-  it('allocates nothing when the business lost money', () => {
-    const budget = buildBudget(
-      input({
-        items: [item({ kind: 'business_revenue', amountCents: 100_000 }), item({ kind: 'business_cost', amountCents: 300_000 })],
-      }),
-    )
-    expect(budget.baseCents).toBe(-200_000)
-    expect(budget.rows.every((entry) => entry.allocatedCents === 0)).toBe(true)
-  })
-
-  it('a personal-income item is not part of the base (ADR-016)', () => {
-    const budget = buildBudget(input({ items: [...INCOME, item({ kind: 'personal_income', amountCents: 50_000 })] }))
-    expect(budget.baseCents).toBe(800_000)
+  it('allocates nothing in % when the business lost money, and is never complete', () => {
+    const budget = buildBudget(input({ items: [item({ kind: 'business_revenue', amountCents: 100 }), item({ kind: 'business_cost', amountCents: 500 })] }))
+    expect(budget.rows.find((r) => r.group.id === 'g-fixos')?.allocatedCents).toBe(0)
+    expect(budget.envelopeCents).toBe(600_000)
+    expect(budget.complete).toBe(false)
   })
 })
 
-describe('hasContributions', () => {
-  it('needs an outflow in the contributions group', () => {
-    expect(hasContributions([item({ kind: 'fixed' })])).toBe(false)
-    expect(hasContributions([item({ kind: 'other_outflow', budgetGroup: 'contributions' })])).toBe(true)
+describe('coverGaps', () => {
+  const short = () =>
+    buildBudget(
+      input({
+        items: [...income(1_000_000), item({ kind: 'fixed', amountCents: 400_000 })],
+        cards: { totalCents: 150_000, paidCents: 0 },
+      }),
+    )
+
+  it('raises each short group to exactly its planned amount and takes it from Poupança', () => {
+    const budget = short()
+    expect(hasGaps(budget)).toBe(true)
+    const after = buildBudget(
+      input({
+        items: [...income(1_000_000), item({ kind: 'fixed', amountCents: 400_000 })],
+        cards: { totalCents: 150_000, paidCents: 0 },
+        monthValues: coverGaps(budget),
+      }),
+    )
+    expect(allocations(after)).toMatchObject({ Fixos: 400_000, Cartões: 150_000, Poupança: 352_000 - 94_000 - 24_000 })
+    expect(after.totalAllocatedCents).toBe(budget.totalAllocatedCents)
+    expect(after.rows.every((row) => !row.over)).toBe(true)
+    expect(hasGaps(after)).toBe(false)
+  })
+
+  it('never takes Poupança below 0', () => {
+    const budget = buildBudget(
+      input({
+        items: [...income(1_000_000), item({ kind: 'fixed', amountCents: 900_000 })],
+        monthValues: [{ groupId: 'g-poupanca', value: { type: 'amount', value: 100_000 } }],
+      }),
+    )
+    const values = coverGaps(budget)
+    expect(values.find((v) => v.groupId === 'g-poupanca')?.value).toEqual({ type: 'amount', value: 0 })
+    expect(values.find((v) => v.groupId === 'g-fixos')?.value).toEqual({ type: 'amount', value: 900_000 })
+  })
+})
+
+describe('sendToSavings', () => {
+  it('changes nothing when there is nothing left', () => {
+    const budget = buildBudget(input())
+    // 1.384.000 allocated of 1.000.000: over, nothing to send.
+    expect(sendToSavings(budget)).toEqual(budget.rows.map((row) => ({ groupId: row.group.id, value: row.value })))
+  })
+
+  it('adds the sem destino amount to Poupança as an amount', () => {
+    // Base 2.000.000 with Dia a dia at 300.000: 612.000 + 252.000 + 300.000 + 704.000 = 1.868.000
+    const values: MonthValue[] = [{ groupId: 'g-dia', value: { type: 'amount', value: 300_000 } }]
+    const under = buildBudget(input({ items: income(2_000_000), monthValues: values }))
+    expect(under.unallocatedCents).toBe(132_000)
+    const sent = sendToSavings(under)
+    expect(sent.find((v) => v.groupId === 'g-poupanca')?.value).toEqual({ type: 'amount', value: 704_000 + 132_000 })
+    expect(buildBudget(input({ items: income(2_000_000), monthValues: sent })).complete).toBe(true)
+  })
+})
+
+describe('plannedGap', () => {
+  it('says what planned asks for and how many points are missing or spare', () => {
+    expect(plannedGap({ plannedCents: 400_000, allocatedCents: 306_000 }, 1_000_000)).toEqual({
+      plannedShare: 4000,
+      points: 940,
+      short: true,
+    })
+    expect(plannedGap({ plannedCents: 286_000, allocatedCents: 306_000 }, 1_000_000)).toEqual({
+      plannedShare: 2860,
+      points: 200,
+      short: false,
+    })
+  })
+})
+
+describe('item groups', () => {
+  it('fixed → the first items group; other outflows → Outros, else the last items group', () => {
+    expect(defaultItemGroupId('fixed', GROUPS)).toBe('g-fixos')
+    expect(defaultItemGroupId('other_outflow', GROUPS)).toBe('g-outros')
+    const renamed = [FIXOS, { ...OUTROS, name: 'Diversos' }, group({ id: 'g-escola', name: 'Escola', kind: 'items', sort: 9 })]
+    expect(defaultItemGroupId('other_outflow', renamed)).toBe('g-escola')
+    expect(defaultItemGroupId('fixed', [CARTOES, DIA])).toBeNull()
+  })
+
+  it('an item keeps its own active items group, otherwise the default', () => {
+    expect(itemGroupId({ kind: 'other_outflow', budgetGroupId: 'g-fixos' }, GROUPS)).toBe('g-fixos')
+    expect(itemGroupId({ kind: 'other_outflow', budgetGroupId: 'g-cartoes' }, GROUPS)).toBe('g-outros')
+    expect(itemGroupId({ kind: 'fixed', budgetGroupId: 'missing' }, GROUPS)).toBe('g-fixos')
+  })
+
+  it('active groups are sorted and exclude archived ones', () => {
+    const list = activeGroups([OUTROS, { ...FIXOS, archived: true }, CARTOES])
+    expect(list.map((g) => g.id)).toEqual(['g-cartoes', 'g-outros'])
   })
 })

@@ -1,27 +1,51 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { DEFAULT_PERCENTAGES, type Percentages } from '../domain/budget.ts'
+import type { BudgetGroup } from '../domain/budget.ts'
 import { createFakeSupabase, type FakeSupabase } from '../test/fakeSupabase.ts'
 
 const db = vi.hoisted(() => ({ fake: undefined as unknown as FakeSupabase }))
 vi.mock('./client.ts', () => ({ getClient: () => db.fake.client }))
 
 const {
+  archiveBudgetGroup,
+  createBudgetGroup,
   getBudgetMonth,
-  getDefaultPercentages,
-  getMonthEnvelopeOverride,
-  getMonthPercentages,
-  resetMonthPercentages,
-  saveDefaultPercentages,
-  saveMonthPercentages,
+  getMonthValues,
+  listBudgetGroups,
+  listItemGroups,
+  renameBudgetGroup,
+  resetMonthValues,
+  saveGroupDefaults,
+  saveMonthValues,
 } = await import('./budget.ts')
 
 // Fake values only.
 const HOUSEHOLD = 'household-1'
 const MONTH = '2026-12-01'
-const CUSTOM: Percentages = { fixed: 3000, cards: 2000, daily: 2000, contributions: 500, savings: 2250, other: 250 }
+
+const FIXOS: BudgetGroup = { id: 'g-fixos', name: 'Fixos', kind: 'items', defaultValue: { type: 'percent', value: 3060 }, sort: 1, archived: false }
+const DIA: BudgetGroup = { id: 'g-dia', name: 'Dia a dia', kind: 'daily', defaultValue: { type: 'amount', value: 600_000 }, sort: 3, archived: false }
+const POUPANCA: BudgetGroup = { id: 'g-poupanca', name: 'Poupança', kind: 'savings', defaultValue: { type: 'percent', value: 3520 }, sort: 4, archived: false }
+
+function seedGroups() {
+  // Out of order on purpose: the list comes back by sort.
+  db.fake.seed(
+    'budget_groups',
+    [POUPANCA, FIXOS, DIA].map((group) => ({
+      id: group.id,
+      household_id: HOUSEHOLD,
+      name: group.name,
+      kind: group.kind,
+      default_type: group.defaultValue.type,
+      default_value: group.defaultValue.value,
+      sort: group.sort,
+      archived: false,
+    })),
+  )
+}
 
 beforeEach(() => {
   db.fake = createFakeSupabase({
+    budget_groups: { archived: false },
     transactions: {
       category_id: null,
       description: null,
@@ -33,59 +57,74 @@ beforeEach(() => {
   })
 })
 
-describe('budget percentages', () => {
-  it('fall back to the built-in defaults', async () => {
-    expect(await getMonthPercentages(MONTH)).toEqual({ percentages: DEFAULT_PERCENTAGES, source: 'default' })
-    expect(await getDefaultPercentages()).toEqual({ percentages: DEFAULT_PERCENTAGES, source: 'default' })
+describe('budget groups', () => {
+  it('lists every group by sort, archived ones too; item groups only the active items', async () => {
+    seedGroups()
+    db.fake.seed('budget_groups', [
+      { id: 'g-velho', household_id: HOUSEHOLD, name: 'Velho', kind: 'items', default_type: 'percent', default_value: 0, sort: 9, archived: true },
+    ])
+    expect((await listBudgetGroups()).map((group) => group.id)).toEqual(['g-fixos', 'g-dia', 'g-poupanca', 'g-velho'])
+    expect(await listItemGroups()).toEqual([FIXOS])
   })
 
-  it('saves the household default as six rows in percent and reads it back in basis points', async () => {
-    await saveDefaultPercentages(HOUSEHOLD, CUSTOM)
-    expect(db.fake.tables.budget_percentages).toHaveLength(6)
-    expect(db.fake.tables.budget_percentages).toContainEqual(
-      expect.objectContaining({ household_id: HOUSEHOLD, month: null, budget_group: 'savings', percent: 22.5 }),
-    )
-    expect(await getDefaultPercentages()).toEqual({ percentages: CUSTOM, source: 'global' })
-    expect(await getMonthPercentages(MONTH)).toEqual({ percentages: CUSTOM, source: 'global' })
-
-    // Saving again replaces the rows instead of adding more.
-    await saveDefaultPercentages(HOUSEHOLD, DEFAULT_PERCENTAGES)
-    expect(db.fake.tables.budget_percentages).toHaveLength(6)
-    expect(db.fake.calls.filter((call) => call.op === 'upsert')).toHaveLength(2)
+  it('creates a custom group of items after the others', async () => {
+    seedGroups()
+    const escola = await createBudgetGroup(HOUSEHOLD, { name: ' Escola ', defaultValue: { type: 'amount', value: 50_000 } })
+    expect(escola).toMatchObject({ name: 'Escola', kind: 'items', sort: 5, archived: false, defaultValue: { type: 'amount', value: 50_000 } })
+    await expect(createBudgetGroup(HOUSEHOLD, { name: ' ', defaultValue: { type: 'percent', value: 0 } })).rejects.toThrow('Name is required')
   })
 
-  it('a monthly override changes that month only and can be reset', async () => {
-    await saveMonthPercentages(HOUSEHOLD, MONTH, CUSTOM)
-    expect(await getMonthPercentages(MONTH)).toEqual({ percentages: CUSTOM, source: 'month' })
-    expect(await getMonthPercentages('2026-11-01')).toEqual({ percentages: DEFAULT_PERCENTAGES, source: 'default' })
-    expect(await getMonthPercentages('2027-01-01')).toEqual({ percentages: DEFAULT_PERCENTAGES, source: 'default' })
-
-    await resetMonthPercentages(MONTH)
-    expect(await getMonthPercentages(MONTH)).toEqual({ percentages: DEFAULT_PERCENTAGES, source: 'default' })
-  })
-
-  it('refuses percentages that do not add up to 100% without calling the database', async () => {
-    await expect(saveMonthPercentages(HOUSEHOLD, MONTH, { ...CUSTOM, other: 300 })).rejects.toThrow('add up to 100%')
-    await expect(saveDefaultPercentages(HOUSEHOLD, { ...CUSTOM, other: 200 })).rejects.toThrow('add up to 100%')
+  it('refuses a percent with two decimals or above 100%', async () => {
+    await expect(createBudgetGroup(HOUSEHOLD, { name: 'X', defaultValue: { type: 'percent', value: 1255 } })).rejects.toThrow('Invalid budget value')
+    await expect(saveGroupDefaults([{ groupId: 'g-fixos', value: { type: 'percent', value: 10_010 } }])).rejects.toThrow('Invalid budget value')
+    await expect(saveGroupDefaults([{ groupId: 'g-fixos', value: { type: 'amount', value: -1 } }])).rejects.toThrow('Invalid budget value')
     expect(db.fake.calls).toHaveLength(0)
   })
 
-  it('throws on error', async () => {
-    db.fake.failNext('boom', { table: 'budget_percentages', op: 'upsert' })
-    await expect(saveDefaultPercentages(HOUSEHOLD, CUSTOM)).rejects.toThrow('Failed to save budget percentages: boom')
+  it('renames, and archives only groups of items', async () => {
+    seedGroups()
+    expect(await renameBudgetGroup('g-fixos', 'Contas')).toMatchObject({ name: 'Contas' })
+    await archiveBudgetGroup('g-fixos')
+    expect(db.fake.tables.budget_groups?.find((row) => row.id === 'g-fixos')?.archived).toBe(true)
+    await expect(archiveBudgetGroup('g-dia')).rejects.toThrow("can't be archived")
+    await expect(archiveBudgetGroup('g-poupanca')).rejects.toThrow("can't be archived")
+  })
+
+  it('saves each default as % or R$', async () => {
+    seedGroups()
+    await saveGroupDefaults([
+      { groupId: 'g-fixos', value: { type: 'amount', value: 900_000 } },
+      { groupId: 'g-dia', value: { type: 'percent', value: 2000 } },
+    ])
+    const groups = await listBudgetGroups()
+    expect(groups.find((g) => g.id === 'g-fixos')?.defaultValue).toEqual({ type: 'amount', value: 900_000 })
+    expect(groups.find((g) => g.id === 'g-dia')?.defaultValue).toEqual({ type: 'percent', value: 2000 })
   })
 })
 
-describe('getMonthEnvelopeOverride', () => {
-  it('is null without month settings or without an envelope of its own', async () => {
-    expect(await getMonthEnvelopeOverride(MONTH)).toBeNull()
-    db.fake.seed('month_settings', [{ household_id: HOUSEHOLD, month: MONTH, envelope_cents: null }])
-    expect(await getMonthEnvelopeOverride(MONTH)).toBeNull()
+describe('month values', () => {
+  it('saves the month in one upsert, changes that month only and can be reset', async () => {
+    seedGroups()
+    const values = [
+      { groupId: 'g-fixos', value: { type: 'percent' as const, value: 3200 } },
+      { groupId: 'g-poupanca', value: { type: 'amount' as const, value: 979_841 } },
+    ]
+    await saveMonthValues(HOUSEHOLD, MONTH, values)
+    expect(db.fake.calls.filter((call) => call.op === 'upsert')).toHaveLength(1)
+    expect(await getMonthValues(MONTH)).toEqual(values)
+    expect(await getMonthValues('2026-11-01')).toEqual([])
+
+    // Saving again replaces the rows instead of adding more.
+    await saveMonthValues(HOUSEHOLD, MONTH, [{ groupId: 'g-fixos', value: { type: 'percent', value: 3000 } }])
+    expect(db.fake.tables.budget_month_values).toHaveLength(2)
+
+    await resetMonthValues(MONTH)
+    expect(await getMonthValues(MONTH)).toEqual([])
   })
 
-  it('returns the month envelope', async () => {
-    db.fake.seed('month_settings', [{ household_id: HOUSEHOLD, month: MONTH, envelope_cents: 400_000 }])
-    expect(await getMonthEnvelopeOverride(MONTH)).toBe(400_000)
+  it('throws on error', async () => {
+    db.fake.failNext('boom', { table: 'budget_month_values', op: 'upsert' })
+    await expect(saveMonthValues(HOUSEHOLD, MONTH, [])).rejects.toThrow("Failed to save the month's budget: boom")
   })
 })
 
@@ -128,12 +167,14 @@ describe('getBudgetMonth', () => {
       tx({ account_id: 'card-1', amount_cents: -80_000, category_id: 'cat-1', invoice_month: MONTH, date: '2026-11-10', competence_month: '2026-11-01' }),
       tx({ account_id: 'card-old', amount_cents: -70_000, category_id: 'cat-1', invoice_month: MONTH, date: '2026-11-10', competence_month: '2026-11-01' }),
     ])
-    db.fake.seed('month_settings', [{ household_id: HOUSEHOLD, month: MONTH, envelope_cents: 300_000 }])
+    seedGroups()
+    db.fake.seed('budget_month_values', [
+      { household_id: HOUSEHOLD, month: MONTH, budget_group_id: 'g-dia', value_type: 'amount', value: 300_000 },
+    ])
 
-    expect(await getBudgetMonth(MONTH, 600_000)).toEqual({
-      percentages: DEFAULT_PERCENTAGES,
-      source: 'default',
-      envelopeCents: 300_000,
+    expect(await getBudgetMonth(MONTH)).toEqual({
+      groups: [FIXOS, DIA, POUPANCA],
+      monthValues: [{ groupId: 'g-dia', value: { type: 'amount', value: 300_000 } }],
       // 5,000 − 300 − 1,000 − 500 − 200 (November daily still counts in the balance)
       checkingBalanceCents: 300_000,
       dailySpentCents: 30_000,
@@ -143,8 +184,9 @@ describe('getBudgetMonth', () => {
   })
 
   it('works without accounts: no balance and nothing spent', async () => {
-    expect(await getBudgetMonth(MONTH, 600_000)).toMatchObject({
-      envelopeCents: 600_000,
+    expect(await getBudgetMonth(MONTH)).toMatchObject({
+      groups: [],
+      monthValues: [],
       checkingBalanceCents: null,
       dailySpentCents: 0,
       savingsTransferredCents: 0,

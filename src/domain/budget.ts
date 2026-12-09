@@ -1,84 +1,127 @@
-// Percentage budget of a month (ADR-010, ADR-026). Pure: everything comes from the arguments.
+// Budget of a month with the household's own groups (ADR-030, on top of ADR-027). Pure:
+// everything comes from the arguments.
 //
-//   base             = planned personal income (owner's salary + net profit, src/domain/business.ts)
-//   allocated        = group % × base, rounded half up (0 when the base is not positive)
-//   planned / paid   per group:
-//     fixed, contributions, other  outflow items of that group (outflowGroup): all / marked paid
-//     cards                        statements due in the month (ADR-008): total / payments made
-//     daily                        the month's envelope / daily spending (ADR-020)
-//     savings                      allocated (the target is the plan) / transfers checking → savings boxes
-//   leftover         = allocated − planned (negative = overspend, the group shows an alert)
-//   economic balance = personal income − total planned
+//   base           = planned personal income (owner's salary + net profit, src/domain/business.ts)
+//   value          = the month's own value for the group, else the group's default:
+//                    a percent of the base (basis points, one decimal) or an amount (cents)
+//   allocated      = the amount, or percent × base rounded half up (0 when the base is not positive)
+//   planned / paid per group kind:
+//     items        outflow items of the group (itemGroupId): all / marked paid
+//     cards        statements due in the month (ADR-008): total / payments made
+//     daily        its own allocation, which is the month's envelope / daily spending (ADR-020)
+//     savings      its allocation (a target, never filled on its own) / deposits into savings boxes
+//   leftover       = allocated − planned (negative = short, the group shows an alert)
+//   sem destino    = base − Σ allocated (shown when positive)
+//   economic balance = personal income − Σ planned
 //
-// Contributions is shown only when the month has contribution items; otherwise its % is
-// "Não destinado" (unallocated) and it plans nothing (ADR-026).
-// Percentages are basis points (2800 = 28%) and must add up to 100% (FULL_PERCENT).
+// A month is complete when Σ allocated equals the base to the cent ("100,0%").
 
 import { personalIncome } from './business.ts'
 import { statementSummary, type CardTransaction } from './installments.ts'
+import { roundHalfUp } from './money.ts'
 import { compareMonths, type Month } from './month.ts'
-import { isOutflow, outflowGroup } from './outflows.ts'
+import { isOutflow } from './outflows.ts'
 import { FULL_PERCENT, percentOf } from './percent.ts'
-import type { MonthItem } from './recurrence.ts'
+import type { ItemKind, MonthItem } from './recurrence.ts'
 
-export type BudgetGroup = 'fixed' | 'cards' | 'daily' | 'contributions' | 'savings' | 'other'
+export type BudgetGroupKind = 'cards' | 'daily' | 'savings' | 'items'
+export type BudgetValueType = 'percent' | 'amount'
+/** Basis points (percent, multiples of 10 when typed) or cents (amount). */
+export type BudgetValue = { type: BudgetValueType; value: number }
 
-/** Display order. */
-export const BUDGET_GROUPS: readonly BudgetGroup[] = ['fixed', 'cards', 'daily', 'contributions', 'savings', 'other']
-
-/** Basis points per group. */
-export type Percentages = Record<BudgetGroup, number>
-
-export const DEFAULT_PERCENTAGES: Readonly<Percentages> = {
-  fixed: 2800,
-  cards: 2500,
-  daily: 2200,
-  contributions: 1000,
-  savings: 1500,
-  other: 0,
+export type BudgetGroup = {
+  id: string
+  name: string
+  kind: BudgetGroupKind
+  defaultValue: BudgetValue
+  sort: number
+  /** Items groups only; archived groups are left out of every month. */
+  archived: boolean
 }
 
-export function percentagesTotal(percentages: Percentages): number {
-  return BUDGET_GROUPS.reduce((total, group) => total + percentages[group], 0)
+/** A month's own value for a group. */
+export type MonthValue = { groupId: string; value: BudgetValue }
+
+/** Basis points in one tenth of a percent: percents are typed and shown with one decimal. */
+export const TENTH = 10
+
+/** Kinds every household has exactly once; they can't be archived. */
+export function isBuiltInKind(kind: BudgetGroupKind): boolean {
+  return kind !== 'items'
 }
 
-/** Every group a whole number of basis points between 0 and 100%, adding up to exactly 100%. */
-export function isValidPercentages(percentages: Percentages): boolean {
-  return (
-    BUDGET_GROUPS.every((group) => {
-      const value = percentages[group]
-      return Number.isInteger(value) && value >= 0 && value <= FULL_PERCENT
-    }) && percentagesTotal(percentages) === FULL_PERCENT
-  )
+/** Groups in display order, archived ones left out. */
+export function activeGroups(groups: readonly BudgetGroup[]): BudgetGroup[] {
+  return groups.filter((group) => !group.archived).sort((a, b) => a.sort - b.sort)
 }
 
-/** "28" → 2800, "12,5" → 1250, "0" → 0. Null when not a percent between 0 and 100. */
-export function parseBudgetPercent(input: string): number | null {
-  const match = /^(\d{1,3})(?:[,.](\d{0,2}))?\s*%?$/.exec(input.trim())
+/** What a value allocates against the base. */
+export function allocatedCents(value: BudgetValue, baseCents: number): number {
+  return value.type === 'amount' ? value.value : percentOf(baseCents, value.value)
+}
+
+/** Share of the base in basis points, rounded half up to one decimal (a multiple of 10); 0 when the base is not positive. */
+export function shareOf(cents: number, baseCents: number): number {
+  if (baseCents <= 0) return 0
+  return roundHalfUp((cents * FULL_PERCENT) / baseCents / TENTH) * TENTH
+}
+
+/** The value as basis points of the base: its percent, or the share its amount takes. */
+export function valueShare(value: BudgetValue, baseCents: number): number {
+  return value.type === 'percent' ? value.value : shareOf(value.value, baseCents)
+}
+
+/** "30,6" → 3060, "30" → 3000, "12.5%" → 1250. Null when not 0–100 with at most one decimal. */
+export function parseTenthPercent(input: string): number | null {
+  const match = /^(\d{1,3})(?:[,.](\d)?)?\s*%?$/.exec(input.trim())
   if (!match) return null
-  const basisPoints = Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2, '0'))
+  const basisPoints = Number(match[1]) * 100 + Number(match[2] ?? '0') * TENTH
   return basisPoints <= FULL_PERCENT ? basisPoints : null
 }
 
-export type PercentageRow = { month: Month | null; group: BudgetGroup; percent: number }
-/** Where a month's percentages came from: its own override, the household's default, or the built-in one. */
-export type PercentageSource = 'month' | 'global' | 'default'
+/** 3060 → "30,6" (one decimal, pt-BR). */
+export function tenthNumber(basisPoints: number): string {
+  const tenths = roundHalfUp(basisPoints / TENTH)
+  const sign = tenths < 0 ? '−' : ''
+  const abs = Math.abs(tenths)
+  return `${sign}${Math.trunc(abs / 10)},${abs % 10}`
+}
+
+/** 3060 → "30,6%". */
+export function formatShare(basisPoints: number): string {
+  return `${tenthNumber(basisPoints)}%`
+}
 
 /**
- * A month's percentages: the month's own rows when it has any (override), else the household's
- * global rows (month null), else DEFAULT_PERCENTAGES. A group missing from the chosen level
- * falls back to the next one. Rows of other months are ignored.
+ * Share of the base that the allocations take, for the total line. Exactly 100,0% only when they
+ * add up to the base to the cent; an off total that would round to 100,0% shows 99,9% or 100,1%.
  */
-export function resolvePercentages(
-  rows: readonly PercentageRow[],
-  month: Month | null,
-): { percentages: Percentages; source: PercentageSource } {
-  const global = rows.filter((row) => row.month === null)
-  const own = month === null ? [] : rows.filter((row) => row.month !== null && compareMonths(row.month, month) === 0)
-  const percentages = { ...DEFAULT_PERCENTAGES }
-  for (const row of [...global, ...own]) percentages[row.group] = row.percent
-  const source: PercentageSource = own.length > 0 ? 'month' : global.length > 0 ? 'global' : 'default'
-  return { percentages, source }
+export function totalShare(totalAllocatedCents: number, baseCents: number): number {
+  if (baseCents <= 0) return 0
+  const share = shareOf(totalAllocatedCents, baseCents)
+  if (share !== FULL_PERCENT || totalAllocatedCents === baseCents) return share
+  return totalAllocatedCents < baseCents ? FULL_PERCENT - TENTH : FULL_PERCENT + TENTH
+}
+
+/**
+ * The group an outflow kind lands in when it names none (or names an archived one): fixed → the
+ * first items group (Fixos); other outflows → the items group named "Outros", else the last one.
+ */
+export function defaultItemGroupId(kind: ItemKind, groups: readonly BudgetGroup[]): string | null {
+  const items = activeGroups(groups).filter((group) => group.kind === 'items')
+  if (items.length === 0) return null
+  if (kind === 'fixed') return items[0]!.id
+  return (items.find((group) => group.name.trim().toLowerCase() === 'outros') ?? items[items.length - 1]!).id
+}
+
+/** An outflow's group: its own when it is an active items group, else the kind's default. */
+export function itemGroupId(
+  item: Pick<MonthItem, 'kind' | 'budgetGroupId'>,
+  groups: readonly BudgetGroup[],
+): string | null {
+  const own = groups.find((group) => group.id === item.budgetGroupId)
+  if (own && !own.archived && own.kind === 'items') return own.id
+  return defaultItemGroupId(item.kind, groups)
 }
 
 export type CardsDue = {
@@ -132,13 +175,15 @@ export function savingsTransferred(
   )
 }
 
-export type BudgetItem = Pick<MonthItem, 'kind' | 'amountCents' | 'status' | 'isOwnerSalary' | 'budgetGroup'>
+export type BudgetItem = Pick<MonthItem, 'kind' | 'amountCents' | 'status' | 'isOwnerSalary' | 'budgetGroupId'>
 
 export type BudgetInput = {
+  /** The household's groups (archived ones are ignored). */
+  groups: readonly BudgetGroup[]
+  /** The month's own values; groups without one follow their default. */
+  monthValues: readonly MonthValue[]
   /** The month's items, as buildMonth returns them. */
   items: readonly BudgetItem[]
-  percentages: Percentages
-  envelopeCents: number
   dailySpentCents: number
   cards: Pick<CardsDue, 'totalCents' | 'paidCents'>
   savingsTransferredCents: number
@@ -146,89 +191,186 @@ export type BudgetInput = {
 
 export type BudgetRow = {
   group: BudgetGroup
-  /** Basis points. */
-  percent: number
+  /** The month's value (own or default). */
+  value: BudgetValue
+  /** The month has its own value for the group. */
+  own: boolean
   allocatedCents: number
+  /** What the default would allocate this month. */
+  defaultAllocatedCents: number
+  /** allocated as a share of the base (basis points, one decimal). */
+  share: number
   plannedCents: number
   paidCents: number
-  /** allocated − planned; negative = overspend. */
+  /** allocated − planned; negative = short. */
   leftoverCents: number
   /** planned > allocated. */
   over: boolean
+  /** The month allocates something other than the default would. */
+  differsFromDefault: boolean
+  /** Savings only: allocated below the default ("Abaixo da meta"). */
+  belowTarget: boolean
 }
 
 export type Budget = {
   /** Planned personal income. */
   baseCents: number
-  /** Groups in display order; contributions only when the month has contribution items. */
+  /** Active groups in display order. */
   rows: BudgetRow[]
-  /** The contributions % when it is hidden ("Não destinado"); null when shown or 0%. */
-  unallocated: { percent: number; cents: number } | null
+  totalAllocatedCents: number
+  /** Share for the total line (see totalShare). */
+  totalShare: number
+  /** base − Σ allocated: positive = "sem destino", negative = more than the base. */
+  unallocatedCents: number
+  /** Σ allocated = base, to the cent. */
+  complete: boolean
   totalPlannedCents: number
   /** Personal income − total planned. */
   economicBalanceCents: number
-}
-
-export function hasContributions(items: readonly Pick<BudgetItem, 'kind' | 'budgetGroup'>[]): boolean {
-  return items.some((item) => isOutflow(item) && outflowGroup(item) === 'contributions')
+  /** The Dia a dia group's allocation: the month's envelope (0 without the group). */
+  envelopeCents: number
+  /** The month has its own value for some group. */
+  hasOwnValues: boolean
 }
 
 export function buildBudget(input: BudgetInput): Budget {
   const baseCents = personalIncome(input.items)
-  const outflows = input.items.filter(isOutflow)
-  const showContributions = hasContributions(input.items)
+  const groups = activeGroups(input.groups)
+  const own = new Map(input.monthValues.map((entry) => [entry.groupId, entry.value]))
 
-  const outflowTotals = (group: BudgetGroup) => {
-    let planned = 0
-    let paid = 0
-    for (const item of outflows) {
-      if (outflowGroup(item) !== group) continue
-      planned += item.amountCents
-      if (item.status === 'done') paid += item.amountCents
-    }
-    return { planned, paid }
+  const itemTotals = new Map<string, { planned: number; paid: number }>()
+  for (const item of input.items) {
+    if (!isOutflow(item)) continue
+    const groupId = itemGroupId(item, input.groups)
+    if (groupId === null) continue
+    const totals = itemTotals.get(groupId) ?? { planned: 0, paid: 0 }
+    totals.planned += item.amountCents
+    if (item.status === 'done') totals.paid += item.amountCents
+    itemTotals.set(groupId, totals)
   }
 
-  const rows: BudgetRow[] = []
-  let unallocated: Budget['unallocated'] = null
-  for (const group of BUDGET_GROUPS) {
-    const percent = input.percentages[group]
-    const allocatedCents = percentOf(baseCents, percent)
-    if (group === 'contributions' && !showContributions) {
-      if (percent > 0) unallocated = { percent, cents: allocatedCents }
-      continue
-    }
+  const rows = groups.map((group): BudgetRow => {
+    const ownValue = own.get(group.id)
+    const value = ownValue ?? group.defaultValue
+    const allocated = allocatedCents(value, baseCents)
+    const defaultAllocated = allocatedCents(group.defaultValue, baseCents)
     let planned: number
     let paid: number
-    if (group === 'cards') {
-      planned = input.cards.totalCents
-      paid = input.cards.paidCents
-    } else if (group === 'daily') {
-      planned = input.envelopeCents
-      paid = input.dailySpentCents
-    } else if (group === 'savings') {
-      planned = allocatedCents
-      paid = input.savingsTransferredCents
-    } else {
-      ;({ planned, paid } = outflowTotals(group))
+    switch (group.kind) {
+      case 'cards':
+        planned = input.cards.totalCents
+        paid = input.cards.paidCents
+        break
+      case 'daily':
+        planned = allocated
+        paid = input.dailySpentCents
+        break
+      case 'savings':
+        planned = allocated
+        paid = input.savingsTransferredCents
+        break
+      default: {
+        const totals = itemTotals.get(group.id) ?? { planned: 0, paid: 0 }
+        planned = totals.planned
+        paid = totals.paid
+      }
     }
-    rows.push({
+    return {
       group,
-      percent,
-      allocatedCents,
+      value,
+      own: ownValue !== undefined,
+      allocatedCents: allocated,
+      defaultAllocatedCents: defaultAllocated,
+      share: value.type === 'percent' ? value.value : shareOf(allocated, baseCents),
       plannedCents: planned,
       paidCents: paid,
-      leftoverCents: allocatedCents - planned,
-      over: planned > allocatedCents,
-    })
-  }
+      leftoverCents: allocated - planned,
+      over: planned > allocated,
+      differsFromDefault: allocated !== defaultAllocated,
+      belowTarget: group.kind === 'savings' && allocated < defaultAllocated,
+    }
+  })
 
+  const totalAllocatedCents = rows.reduce((total, row) => total + row.allocatedCents, 0)
   const totalPlannedCents = rows.reduce((total, row) => total + row.plannedCents, 0)
   return {
     baseCents,
     rows,
-    unallocated,
+    totalAllocatedCents,
+    totalShare: totalShare(totalAllocatedCents, baseCents),
+    unallocatedCents: baseCents - totalAllocatedCents,
+    complete: baseCents > 0 && totalAllocatedCents === baseCents,
     totalPlannedCents,
     economicBalanceCents: baseCents - totalPlannedCents,
+    envelopeCents: rows.find((row) => row.group.kind === 'daily')?.allocatedCents ?? 0,
+    hasOwnValues: groups.some((group) => own.has(group.id)),
+  }
+}
+
+/** Every active group's value in the month, as a list to edit or save. */
+export function monthValuesOf(budget: Budget): MonthValue[] {
+  return budget.rows.map((row) => ({ groupId: row.group.id, value: row.value }))
+}
+
+function withValue(values: readonly MonthValue[], groupId: string, value: BudgetValue): MonthValue[] {
+  const found = values.some((entry) => entry.groupId === groupId)
+  return found
+    ? values.map((entry) => (entry.groupId === groupId ? { groupId, value } : entry))
+    : [...values, { groupId, value }]
+}
+
+/** "Mandar para a Poupança": the sem destino amount goes to Poupança, as an amount. Unchanged when nothing is left. */
+export function sendToSavings(budget: Budget): MonthValue[] {
+  const values = monthValuesOf(budget)
+  const savings = budget.rows.find((row) => row.group.kind === 'savings')
+  if (!savings || budget.unallocatedCents <= 0) return values
+  return withValue(values, savings.group.id, {
+    type: 'amount',
+    value: savings.allocatedCents + budget.unallocatedCents,
+  })
+}
+
+/**
+ * "Cobrir faltas (sai da Poupança)": every short group gets exactly its planned amount, and
+ * Poupança gives up the same total (never below 0).
+ */
+export function coverGaps(budget: Budget): MonthValue[] {
+  let values = monthValuesOf(budget)
+  let raised = 0
+  for (const row of budget.rows) {
+    if (!row.over || row.group.kind === 'savings') continue
+    raised += row.plannedCents - row.allocatedCents
+    values = withValue(values, row.group.id, { type: 'amount', value: row.plannedCents })
+  }
+  const savings = budget.rows.find((row) => row.group.kind === 'savings')
+  if (savings && raised > 0) {
+    values = withValue(values, savings.group.id, {
+      type: 'amount',
+      value: Math.max(savings.allocatedCents - raised, 0),
+    })
+  }
+  return values
+}
+
+/** Whether the month has a short group that Poupança could cover. */
+export function hasGaps(budget: Budget): boolean {
+  return budget.rows.some((row) => row.over && row.group.kind !== 'savings')
+}
+
+export type PlannedGap = {
+  /** What planned takes of the base (basis points, one decimal). */
+  plannedShare: number
+  /** Percentage points between planned and allocated (basis points, one decimal, never negative). */
+  points: number
+  /** planned > allocated. */
+  short: boolean
+}
+
+/** "Previsto pede 32,0% · faltam 1,4 pontos" / "sobram 2,0 pontos". */
+export function plannedGap(row: Pick<BudgetRow, 'plannedCents' | 'allocatedCents'>, baseCents: number): PlannedGap {
+  return {
+    plannedShare: shareOf(row.plannedCents, baseCents),
+    points: shareOf(Math.abs(row.plannedCents - row.allocatedCents), baseCents),
+    short: row.plannedCents > row.allocatedCents,
   }
 }

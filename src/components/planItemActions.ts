@@ -2,7 +2,7 @@
 // create an item from ItemFormSheet, and describe percent items (ADR-026).
 
 import { percentCaption } from '../domain/percent.ts'
-import { isSkipped, type ItemKind, type MonthItem, type OutflowGroup } from '../domain/recurrence.ts'
+import { isSkipped, type ItemKind, type MonthItem } from '../domain/recurrence.ts'
 import {
   clearOverride,
   createOneOff,
@@ -74,19 +74,15 @@ export async function saveItemEdit(item: MonthItem, scope: EditScope, value: num
 }
 
 /** Creates the item ItemFormSheet describes: recurring (fixed or percent) or a one-off. */
-export function createPlanItem(
-  householdId: string,
-  kind: ItemKind,
-  values: ItemFormValues,
-  budgetGroup: OutflowGroup | null = null,
-): Promise<unknown> {
+export function createPlanItem(householdId: string, kind: ItemKind, values: ItemFormValues): Promise<unknown> {
+  const budgetGroupId = values.budgetGroupId
   if (!values.recurring) {
     return createOneOff(householdId, {
       month: values.startMonth,
       kind,
       name: values.name,
       amountCents: values.amount,
-      ...(budgetGroup && { budgetGroup }),
+      ...(budgetGroupId && { budgetGroupId }),
     })
   }
   return createRecurringItem(householdId, {
@@ -97,6 +93,6 @@ export function createPlanItem(
     endMonth: values.endMonth,
     ...(kind === 'business_cost' && { isOwnerSalary: values.isOwnerSalary }),
     ...(values.amountType === 'percent' && { amountType: 'percent', percent: values.percent, base: values.base }),
-    ...(budgetGroup && { budgetGroup }),
+    ...(budgetGroupId && { budgetGroupId }),
   })
 }

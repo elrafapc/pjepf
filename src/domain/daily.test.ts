@@ -4,7 +4,6 @@ import {
   dailySpending,
   envelopeRemaining,
   isDailySpending,
-  monthEnvelope,
   sortByUsage,
   type DailyTransaction,
 } from './daily.ts'
@@ -58,13 +57,6 @@ describe('dailySpending', () => {
 })
 
 describe('envelope', () => {
-  it("uses the month's override, else the household envelope", () => {
-    expect(monthEnvelope(600_000)).toBe(600_000)
-    expect(monthEnvelope(600_000, null)).toBe(600_000)
-    expect(monthEnvelope(600_000, 450_000)).toBe(450_000)
-    expect(monthEnvelope(600_000, 0)).toBe(0)
-  })
-
   it('remaining = envelope − spent, negative when over', () => {
     expect(envelopeRemaining(600_000, 182_655)).toBe(417_345)
     expect(envelopeRemaining(600_000, 600_000)).toBe(0)

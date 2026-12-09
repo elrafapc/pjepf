@@ -26,7 +26,7 @@ import {
   type RecurringItem,
 } from './recurring.ts'
 import { createPlanExpense, createPlanIncome, deleteTransaction } from './transactions.ts'
-import type { EntryStatus, ItemKind, MonthEntryRow, OutflowGroup, RecurringAmountRow, RecurringItemRow } from './types.ts'
+import type { EntryStatus, ItemKind, MonthEntryRow, RecurringAmountRow, RecurringItemRow } from './types.ts'
 
 export type MonthEntry = {
   id: string
@@ -41,8 +41,8 @@ export type MonthEntry = {
   amountCents: number | null
   status: EntryStatus
   transactionId: string | null
-  /** One-off outflows only; null = by kind. */
-  budgetGroup: OutflowGroup | null
+  /** One-off outflows only; null = the kind's default group (ADR-030). */
+  budgetGroupId: string | null
 }
 
 export type NewOneOff = {
@@ -50,15 +50,15 @@ export type NewOneOff = {
   kind: ItemKind
   name: string
   amountCents: number
-  /** Outflows only; omitted = by kind. */
-  budgetGroup?: OutflowGroup | null
+  /** Outflows only; omitted = the kind's default group (ADR-030). */
+  budgetGroupId?: string | null
 }
 
 /** Identifies an item of a month, as getMonth returns it. */
 export type MonthItemRef = Pick<MonthItem, 'month' | 'recurringItemId' | 'entryId'>
 
 const ENTRY_COLUMNS =
-  'id, household_id, month, recurring_item_id, kind, name, amount_cents, status, transaction_id, budget_group, created_at'
+  'id, household_id, month, recurring_item_id, kind, name, amount_cents, status, transaction_id, budget_group_id, created_at'
 
 function toMonthEntry(row: MonthEntryRow): MonthEntry {
   return {
@@ -71,7 +71,7 @@ function toMonthEntry(row: MonthEntryRow): MonthEntry {
     amountCents: row.amount_cents === null ? null : Number(row.amount_cents),
     status: row.status,
     transactionId: row.transaction_id,
-    budgetGroup: row.budget_group ?? null,
+    budgetGroupId: row.budget_group_id ?? null,
   }
 }
 
@@ -100,7 +100,7 @@ export async function getMonth(month: Month): Promise<MonthItem[]> {
     entryRows.map((row) => ({
       ...row,
       amount_cents: row.amount_cents === null ? null : Number(row.amount_cents),
-      budget_group: row.budget_group ?? null,
+      budget_group_id: row.budget_group_id ?? null,
     })),
   )
 }
@@ -155,7 +155,7 @@ export async function createOneOff(householdId: string, input: NewOneOff): Promi
   assertCents(input.amountCents)
   const name = input.name.trim()
   if (!name) throw new Error('Name is required')
-  assertBudgetGroup(input.kind, input.budgetGroup)
+  assertBudgetGroup(input.kind, input.budgetGroupId)
   const { data, error } = await getClient()
     .from('month_entries')
     .insert({
@@ -166,7 +166,7 @@ export async function createOneOff(householdId: string, input: NewOneOff): Promi
       name,
       amount_cents: input.amountCents,
       status: 'pending',
-      budget_group: input.budgetGroup ?? null,
+      budget_group_id: input.budgetGroupId ?? null,
     })
     .select(ENTRY_COLUMNS)
     .single<MonthEntryRow>()

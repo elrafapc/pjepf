@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { BudgetGroup } from '../domain/budget.ts'
 import type { MonthItem } from '../domain/recurrence.ts'
 
 const entries = vi.hoisted(() => ({
@@ -19,8 +20,10 @@ const recurring = vi.hoisted(() => ({
   createRecurringItem: vi.fn(),
   endRecurringItem: vi.fn(),
 }))
+const budgetApi = vi.hoisted(() => ({ listItemGroups: vi.fn() }))
 vi.mock('../data/monthEntries.ts', () => entries)
 vi.mock('../data/recurring.ts', () => recurring)
+vi.mock('../data/budget.ts', () => budgetApi)
 
 const { default: ExpenseSection } = await import('./ExpenseSection.tsx')
 
@@ -44,7 +47,7 @@ function item(overrides: Partial<MonthItem>): MonthItem {
     amountType: 'fixed',
     percent: null,
     base: null,
-    budgetGroup: null,
+    budgetGroupId: null,
     ...overrides,
   }
 }
@@ -81,9 +84,20 @@ function openAdd(title: string) {
   return within(screen.getByRole('dialog'))
 }
 
+const itemGroup = (id: string, name: string, sort: number): BudgetGroup => ({
+  id,
+  name,
+  kind: 'items',
+  defaultValue: { type: 'percent', value: 0 },
+  sort,
+  archived: false,
+})
+const GROUPS = [itemGroup('g-fixos', 'Fixos', 1), itemGroup('g-doacoes', 'Doações', 2), itemGroup('g-outros', 'Outros', 5)]
+
 beforeEach(() => {
   vi.clearAllMocks()
   for (const fn of [...Object.values(entries), ...Object.values(recurring)]) fn.mockResolvedValue({})
+  budgetApi.listItemGroups.mockResolvedValue(GROUPS)
 })
 
 describe('ExpenseSection', () => {
@@ -312,7 +326,7 @@ describe('ExpenseSection', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 
-  describe('Contribuições and percent items (ADR-026)', () => {
+  describe('budget groups and percent items (ADR-026, ADR-030)', () => {
     const tithe = item({
       recurringItemId: 'item-7',
       kind: 'other_outflow',
@@ -321,48 +335,51 @@ describe('ExpenseSection', () => {
       amountType: 'percent',
       percent: 1000,
       base: 'personal_income',
-      budgetGroup: 'contributions',
+      budgetGroupId: 'g-doacoes',
     })
 
-    it('hides Contribuições without items and offers to add the first one', async () => {
-      renderSection([rent])
+    it('has no Contribuições card; an item outside its default group names the group', async () => {
+      renderSection([rent, tithe])
       expect(screen.queryByRole('region', { name: 'Contribuições' })).not.toBeInTheDocument()
-      fireEvent.click(screen.getByRole('button', { name: 'Adicionar contribuição' }))
-      const sheet = within(screen.getByRole('dialog', { name: 'Nova contribuição' }))
+      expect(screen.queryByRole('button', { name: 'Adicionar contribuição' })).not.toBeInTheDocument()
+      const others = card('Outras saídas')
+      expect(await others.findByText('10% da renda pessoal · Doações')).toBeInTheDocument()
+      expect(others.getByText('Pago R$ 0,00 · falta pagar R$ 800,00')).toBeInTheDocument()
+      expect(card('Fixas').getByText('Aluguel')).toBeInTheDocument()
+      expect(card('Fixas').queryByText(/· Fixos/)).not.toBeInTheDocument()
+      expect(summary('Previsto')).toBe('R$ 2.800,00')
+    })
+
+    it('"Grupo do plano" starts on Outros for an other outflow and saves the chosen group', async () => {
+      renderSection([rent])
+      const sheet = openAdd('Outras saídas')
+      const select = await sheet.findByLabelText('Grupo do plano')
+      expect(select).toHaveValue('g-outros')
+      expect(within(select).getAllByRole('option').map((option) => option.textContent)).toEqual(['Fixos', 'Doações', 'Outros'])
+      fireEvent.change(select, { target: { value: 'g-doacoes' } })
       fireEvent.change(sheet.getByLabelText('Nome'), { target: { value: 'Dízimo' } })
       fireEvent.click(sheet.getByRole('radio', { name: '% de…' }))
       fireEvent.change(sheet.getByLabelText('Percentual'), { target: { value: '10' } })
       fireEvent.click(sheet.getByRole('button', { name: 'Salvar' }))
-      await waitFor(() => expect(recurring.createRecurringItem).toHaveBeenCalled())
-      expect(recurring.createRecurringItem).toHaveBeenCalledWith(HOUSEHOLD, {
-        kind: 'other_outflow',
-        name: 'Dízimo',
-        defaultAmountCents: 0,
-        startMonth: MONTH,
-        endMonth: null,
-        amountType: 'percent',
-        percent: 1000,
-        base: 'personal_income',
-        budgetGroup: 'contributions',
-      })
+      await waitFor(() =>
+        expect(recurring.createRecurringItem).toHaveBeenCalledWith(HOUSEHOLD, {
+          kind: 'other_outflow',
+          name: 'Dízimo',
+          defaultAmountCents: 0,
+          startMonth: MONTH,
+          endMonth: null,
+          amountType: 'percent',
+          percent: 1000,
+          base: 'personal_income',
+          budgetGroupId: 'g-doacoes',
+        }),
+      )
     })
 
-    it('shows Contribuições with its items, help, caption and totals', () => {
-      renderSection([rent, tithe])
-      const contributions = card('Contribuições')
-      expect(contributions.getByText('Dízimo')).toBeInTheDocument()
-      expect(contributions.getByText('10% da renda pessoal')).toBeInTheDocument()
-      expect(contributions.getByText('Pago R$ 0,00 · falta pagar R$ 800,00')).toBeInTheDocument()
-      expect(card('Outras saídas').queryByText('Dízimo')).not.toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: 'Adicionar contribuição' })).not.toBeInTheDocument()
-      expect(summary('Previsto')).toBe('R$ 2.800,00')
-      fireEvent.click(screen.getByRole('button', { name: 'Ajuda: Contribuições' }))
-      expect(screen.getByText('Doações, dízimo e contribuições. Opcional.')).toBeInTheDocument()
-    })
-
-    it('adds a one-off contribution with its group', async () => {
-      renderSection([tithe])
-      const sheet = openAdd('Contribuições')
+    it('a one-off fixed expense goes to Fixos by default', async () => {
+      renderSection([])
+      const sheet = openAdd('Fixas')
+      expect(await sheet.findByLabelText('Grupo do plano')).toHaveValue('g-fixos')
       fireEvent.change(sheet.getByLabelText('Nome'), { target: { value: 'Oferta' } })
       fireEvent.change(sheet.getByLabelText('Valor'), { target: { value: '5000' } })
       fireEvent.click(sheet.getByRole('radio', { name: 'Só uma vez' }))
@@ -370,12 +387,20 @@ describe('ExpenseSection', () => {
       await waitFor(() =>
         expect(entries.createOneOff).toHaveBeenCalledWith(HOUSEHOLD, {
           month: MONTH,
-          kind: 'other_outflow',
+          kind: 'fixed',
           name: 'Oferta',
           amountCents: 5000,
-          budgetGroup: 'contributions',
+          budgetGroupId: 'g-fixos',
         }),
       )
+    })
+
+    it('without groups the form has no "Grupo do plano"', async () => {
+      budgetApi.listItemGroups.mockRejectedValue(new Error('boom'))
+      renderSection([])
+      const sheet = openAdd('Fixas')
+      await waitFor(() => expect(budgetApi.listItemGroups).toHaveBeenCalled())
+      expect(sheet.queryByLabelText('Grupo do plano')).not.toBeInTheDocument()
     })
 
     it('marks a percent item paid through the same path (ADR-018)', async () => {
@@ -395,7 +420,7 @@ describe('ExpenseSection', () => {
 
     it('a skipped month shows it and can be calculated again', async () => {
       renderSection([{ ...tithe, amountCents: 0, amountSource: 'entry', entryId: 'entry-7' }])
-      expect(card('Contribuições').getByText('Pulado este mês')).toBeInTheDocument()
+      expect(card('Outras saídas').getByText(/Pulado este mês/)).toBeInTheDocument()
       fireEvent.click(screen.getByRole('button', { name: 'Editar valor de Dízimo' }))
       fireEvent.click(screen.getByRole('button', { name: 'Voltar a calcular este mês' }))
       await waitFor(() => expect(entries.clearOverride).toHaveBeenCalledWith('item-7', MONTH))

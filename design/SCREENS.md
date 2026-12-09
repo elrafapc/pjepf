@@ -15,7 +15,7 @@ Email, password, "Entrar". No sign-up link.
 3. Renda pessoal — `StatCard`; hint "R$ X a receber · <fonte>" in `brass` when revenue is pending
 4. Conta corrente — balance + "Conferir saldo" link; envelope `ProgressBar` "Dia a dia: R$ gasto de R$ envelope" + "R$ X restantes · N dias até o fim do mês"
 5. Falta pagar — total + next 3 unpaid items (`ItemRow` compact: dot, name, "Fixa · dia 10", amount) + "Ver os N itens do mês" → Mês
-6. Planejamento — one `ProgressBar` per group ("Fixos · 28%"), value = planned/allocated; overspend shows "▲ R$ X" in `clay`
+6. Planejamento — one `ProgressBar` per budget group of the household ("Fixos · 30,6%"), value = planned/allocated; overspend shows "▲ R$ X" in `clay`
 7. Metas — each goal: name, "meta −80% · atual −81%", `Badge` "✓ No caminho" (ok) or "▲ Fora" (alert)
 8. Saldo econômico — plain bordered card, amount right
 Approved mockup: canvas "Finanças — Telas", artboard Início.
@@ -46,9 +46,15 @@ Month pace line `.t-caption`: "No mês: R$ gasto de R$ esperado até hoje" (expe
   - **Pessoa física** — Entradas pessoais (e.g. reimbursements); they go into the checking account and do NOT count in net profit, personal income (base of % items) or budget base
   Each group is a `Card` with an `InfoTip` next to its title, total, `ItemRow`s (badge Recorrente/Avulso/Estimado, caption "até mmm/aaaa" when it ends, round paid checkbox) and "+ Adicionar", which opens `ItemFormSheet` (never an inline form). A percent item (ADR-026) shows the caption "6% da receita do CNPJ" / "10% da renda pessoal" / "10% do lucro do CNPJ", or "Pulado este mês" when skipped
   Help texts (InfoTip): Receitas do CNPJ "O que a empresa fatura no mês."; Custos do CNPJ "Tudo que a empresa paga, incluindo o pró-labore."; Entradas pessoais "Dinheiro que cai direto na sua conta, fora da empresa (ex.: reembolsos). Não entra no planejamento nem nos itens em % da renda."; Saldo final "Receitas − custos do CNPJ. É o lucro que vai para a sua conta."; Renda pessoal "Pró-labore + saldo final. Base do planejamento e dos itens em % da renda."
-- Saídas: Fixas, Outras saídas and Contribuições, same pattern, planned and paid totals. Contribuições (budget group contributions, ADR-026) shows only when it has items, InfoTip "Doações, dízimo e contribuições. Opcional."; without items, a ghost "Adicionar contribuição" button below the cards opens `ItemFormSheet` for it. Business costs may be % of Receita do CNPJ; personal outflows % of Lucro do CNPJ or Renda pessoal
+- Saídas: Fixas and Outras saídas, same pattern, planned and paid totals. Each item belongs to a budget group (ADR-030): `ItemFormSheet` has a "Grupo do plano" select (default Fixos for Fixas, Outros for Outras saídas); a row in a group other than its card's default shows the group name in its caption. Business costs may be % of Receita do CNPJ; personal outflows % of Lucro do CNPJ or Renda pessoal
 - Cartões: one card per card with the statement due this month, "Informar fatura real", "Pagar fatura"
-- Plano: "Projeção do fim do mês" card first (see Início), then table of the groups (destinado · previsto · pago · sobra); Contribuições only when the month has contribution items, otherwise its % shows as "Não destinado"; "Fechar mês" button at the end
+- Plano: "Projeção do fim do mês" card first (see Início), then the household's budget groups (destinado · previsto · pago · sobra) and the economic balance; "Fechar mês" button at the end (ADR-030):
+  - Row title "<Grupo> · 32,0% (padrão 30,6%)": the month's share of the base with one decimal; the parentheses only when the month's amount differs from the default's (an R$ default shows "padrão R$ 6.000,00"). Dia a dia's amount is the month's envelope. Poupança below its default: "Abaixo da meta" in `brass` (with a dot, never color alone)
+  - When the groups add up to less than the base: a "Sem destino: R$ X" line with a ghost "Mandar para a Poupança"; no permanent "Não destinado" row
+  - "Ajustar este mês" opens the adjust sheet (below); "Usar o planejamento padrão" inside it when the month has its own values
+
+### Ajustar este mês (sheet)
+One block per group: name, two inputs side by side, % (one decimal) and R$; typing one updates the other. Under them, live: "Destinado R$ X · Previsto R$ Y · Sobra R$ Z", and "Previsto pede 32,0% · faltam 1,4 pontos" in `clay` (with ▲) when planned > allocated, or "· sobram 2,0 pontos" otherwise. At the bottom, live: "Total 99,9%"; when under 100%: "Sem destino: R$ X" + ghost "Mandar para a Poupança" (adds it to Poupança); when any group is short: ghost "Cobrir faltas (sai da Poupança)", which raises each short group to exactly its planned amount and lowers Poupança by the same total; when Poupança is below its default: `brass` warning "Poupança abaixo da meta (padrão 35,2%)". Primary "Salvar" disabled unless the total is exactly 100,0% (allocations add up to the base to the cent).
 Tapping an amount opens `EditAmountSheet` (percent items: "Pular este mês" and "Alterar % a partir deste mês" instead of an amount).
 
 ## 3. "+ Gasto" (bottom sheet from `FabGasto`, any screen)
@@ -64,7 +70,8 @@ Tabs: Ano (months × groups table, expandable rows, total, average; table scroll
 - Onde economizar: `StatCard` "Supérfluos no mês" with hint vs previous month and average ("▲ R$ X acima da média" in `clay` / "R$ X abaixo da média"); top superfluous categories (bars, amount right); per category a simulation line "Cortando 30% de <categoria>: R$ X/mês, R$ Y/ano" (from the category's monthly average). Empty: "Nenhum gasto supérfluo neste mês".
 
 ## 6. Mais (`/mais`)
-Dívidas (list + detail with balance chart, "Atualizar saldo do mês", payments) · Categorias (each row: name + switch "Essencial" / "Supérfluo", label always written, not color alone) · Planejamento padrão (6 %, sum = 100) · Configurações do lar (`/mais/lar`: envelope amount) · Sair.
+Dívidas (list + detail with balance chart, "Atualizar saldo do mês", payments) · Categorias (each row: name + switch "Essencial" / "Supérfluo", label always written, not color alone) · Planejamento padrão · Sair.
+- Planejamento padrão (`/mais/planejamento`, ADR-030): `MonthPicker` for the month whose base is used for the conversion ("Base de dez/2026: R$ X"); one row per group: name, segmented "%" | "R$", the value input, and next to it the other unit computed with that base ("= R$ 8.511,11" / "= 21,6%"); "Total 99,9% de R$ X" (informative: an R$ default makes the total depend on the base); one primary "Salvar". Each row's "Editar" opens a sheet to rename and, for groups of items only, "Arquivar" (Cartões, Dia a dia and Poupança can't be archived); "+ Adicionar grupo" (name + default). The envelope lives here as Dia a dia's default; there is no Configurações do lar.
 
 ## 7. Fechamento do mês (sheet)
 Economic balance, still unpaid, "Mover R$ X para caixinha?" → pick a savings box → confirm / "Depois".

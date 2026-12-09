@@ -4,7 +4,7 @@
 //   daily spending      = expenses out of checking with a category and no month-plan entry
 //                         (quick "+ Gasto" entries); plan items (T10) carry a month entry,
 //                         card purchases (T12) live on the card account
-//   envelope            = the month's override, else the household's envelope
+//   envelope            = the Dia a dia budget group's amount for the month (ADR-030, budget.ts)
 //   envelope remaining  = envelope − the month's daily spending (negative = over the envelope)
 
 import { compareMonths, type Month } from './month.ts'
@@ -41,11 +41,6 @@ export function dailySpending(
         : total,
     0,
   )
-}
-
-/** The month's envelope: its own override when set, else the household's. */
-export function monthEnvelope(householdEnvelopeCents: number, monthOverrideCents: number | null = null): number {
-  return monthOverrideCents ?? householdEnvelopeCents
 }
 
 /** Envelope − spent; negative when the month went over the envelope. */

@@ -1,8 +1,10 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { defaultItemGroupId, itemGroupId, type BudgetGroup } from '../domain/budget.ts'
 import type { Month } from '../domain/month.ts'
-import { isOutflow, outflowGroup, outflowTotals, type OutflowKind } from '../domain/outflows.ts'
-import type { MonthItem, OutflowGroup } from '../domain/recurrence.ts'
+import { isOutflow, outflowTotals, type OutflowKind } from '../domain/outflows.ts'
+import type { MonthItem } from '../domain/recurrence.ts'
 import { NoCheckingAccountError } from '../data/accounts.ts'
+import { listItemGroups } from '../data/budget.ts'
 import { deleteOneOff, markDone, markPending } from '../data/monthEntries.ts'
 import { createPlanItem, editableItem, itemCaption, saveItemEdit } from './planItemActions.ts'
 import { Badge } from '../ui/Badge.tsx'
@@ -15,32 +17,21 @@ import { InfoTip } from '../ui/InfoTip.tsx'
 import { ItemFormSheet, type ItemFormValues } from '../ui/ItemFormSheet.tsx'
 import { ItemRow } from '../ui/ItemRow.tsx'
 
-/** A card of the tab: one budget group (ADR-026); new items get its kind and, for contributions, the group. */
-type Group = { group: OutflowGroup; kind: OutflowKind; title: string; newTitle: string; help: string; optional?: boolean }
+/** A card of the tab: one outflow kind; each item also belongs to a budget group (ADR-030). */
+type Group = { kind: OutflowKind; title: string; newTitle: string; help: string }
 
 const GROUPS: Group[] = [
   {
-    group: 'fixed',
     kind: 'fixed',
     title: 'Fixas',
     newTitle: 'Nova despesa fixa',
     help: 'Contas que se repetem todo mês (financiamento, escola, energia...).',
   },
   {
-    group: 'other',
     kind: 'other_outflow',
     title: 'Outras saídas',
     newTitle: 'Nova saída',
     help: 'Pagamentos fora do dia a dia e dos cartões: dívidas, presentes, imprevistos.',
-  },
-  {
-    group: 'contributions',
-    kind: 'other_outflow',
-    title: 'Contribuições',
-    newTitle: 'Nova contribuição',
-    help: 'Doações, dízimo e contribuições. Opcional.',
-    // Shown only when the month has items; otherwise a button below the cards adds the first one.
-    optional: true,
   },
 ]
 
@@ -52,7 +43,6 @@ const text = {
   empty: 'Nenhum item neste mês.',
   add: 'Adicionar',
   addIn: (title: string) => `Adicionar em ${title}`,
-  addContribution: 'Adicionar contribuição',
   recurring: 'Recorrente',
   oneOff: 'Avulso',
   paidNote: (paid: string, toPay: string) => `Pago ${paid} · falta pagar ${toPay}`,
@@ -76,16 +66,30 @@ export type ExpenseSectionProps = {
 }
 
 /**
- * "Saídas" tab: Fixas, Outras saídas and, when it has items, Contribuições (ADR-026), with planned
- * and paid totals (SCREENS.md §2). Marking an item paid takes it out of the checking account;
- * undo puts it back (ADR-018).
+ * "Saídas" tab: Fixas and Outras saídas, with planned and paid totals (SCREENS.md §2). Each item
+ * belongs to a budget group (ADR-030); one outside its card's default group says which. Marking an
+ * item paid takes it out of the checking account; undo puts it back (ADR-018).
  */
 export default function ExpenseSection({ month, householdId, items, onChanged }: ExpenseSectionProps) {
   const [editing, setEditing] = useState<MonthItem | null>(null)
-  const [adding, setAdding] = useState<OutflowGroup | null>(null)
+  const [adding, setAdding] = useState<OutflowKind | null>(null)
+  // Budget groups for "Grupo do plano"; empty until loaded (or if loading fails: items then
+  // take their kind's default group).
+  const [groups, setGroups] = useState<BudgetGroup[]>([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const running = useRef(false)
+
+  useEffect(() => {
+    let active = true
+    listItemGroups().then(
+      (value) => active && setGroups(value),
+      () => undefined,
+    )
+    return () => {
+      active = false
+    }
+  }, [])
 
   const outflows = items.filter(isOutflow)
 
@@ -121,16 +125,23 @@ export default function ExpenseSection({ month, householdId, items, onChanged }:
   }
 
   async function addItem(group: Group, values: ItemFormValues) {
-    // Fixas and Outras saídas take their group from the kind; contributions store it.
-    const ok = await run(() => createPlanItem(householdId, group.kind, values, group.optional ? group.group : null))
+    const ok = await run(() => createPlanItem(householdId, group.kind, values))
     if (ok) setAdding(null)
   }
 
   const total = outflowTotals(outflows)
   const sheetOpen = editing !== null || adding !== null
-  const addingGroup = GROUPS.find((group) => group.group === adding)
-  const itemsOf = (group: Group) => outflows.filter((item) => outflowGroup(item) === group.group)
-  const hiddenOptional = GROUPS.filter((group) => group.optional && itemsOf(group).length === 0)
+  const addingGroup = GROUPS.find((group) => group.kind === adding)
+  const itemsOf = (group: Group) => outflows.filter((item) => item.kind === group.kind)
+  /** The percent caption and, outside the kind's default group, the group's name. */
+  const meta = (item: MonthItem) => {
+    const groupId = itemGroupId(item, groups)
+    const groupName =
+      groupId !== null && groupId !== defaultItemGroupId(item.kind, groups)
+        ? groups.find((group) => group.id === groupId)?.name
+        : undefined
+    return [itemCaption(item), groupName].filter(Boolean).join(' · ') || undefined
+  }
 
   return (
     <section aria-label={text.title} className="month-screen">
@@ -147,11 +158,10 @@ export default function ExpenseSection({ month, householdId, items, onChanged }:
 
       {GROUPS.map((group) => {
         const groupItems = itemsOf(group)
-        if (group.optional && groupItems.length === 0) return null
         const totals = outflowTotals(groupItems)
         return (
           <Card
-            key={group.group}
+            key={group.kind}
             title={group.title}
             help={<InfoTip title={group.title} text={group.help} />}
             aside={<span className="num">{formatAmount(totals.plannedCents)}</span>}
@@ -166,7 +176,7 @@ export default function ExpenseSection({ month, householdId, items, onChanged }:
                     name={item.name}
                     amount={item.amountCents}
                     status={item.status === 'done' ? 'paid' : 'pending'}
-                    meta={itemCaption(item)}
+                    meta={meta(item)}
                     badge={<Badge>{item.recurringItemId === null ? text.oneOff : text.recurring}</Badge>}
                     onToggle={() => void run(() => (item.status === 'done' ? markPending(item) : markDone(item)))}
                     onEditAmount={() => {
@@ -190,7 +200,7 @@ export default function ExpenseSection({ month, householdId, items, onChanged }:
               disabled={busy}
               onClick={() => {
                 setError(null)
-                setAdding(group.group)
+                setAdding(group.kind)
               }}
             >
               <PlusIcon size={20} />
@@ -199,21 +209,6 @@ export default function ExpenseSection({ month, householdId, items, onChanged }:
           </Card>
         )
       })}
-
-      {hiddenOptional.map((group) => (
-        <Button
-          key={group.group}
-          variant="ghost"
-          disabled={busy}
-          onClick={() => {
-            setError(null)
-            setAdding(group.group)
-          }}
-        >
-          <PlusIcon size={20} />
-          {text.addContribution}
-        </Button>
-      ))}
 
       <EditAmountSheet
         item={editing && editableItem(editing)}
@@ -234,6 +229,8 @@ export default function ExpenseSection({ month, householdId, items, onChanged }:
         error={adding ? error : null}
         onSave={(values) => addingGroup && void addItem(addingGroup, values)}
         onClose={() => setAdding(null)}
+        groups={groups}
+        defaultGroupId={addingGroup ? defaultItemGroupId(addingGroup.kind, groups) : null}
       />
     </section>
   )

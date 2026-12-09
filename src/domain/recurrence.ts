@@ -17,8 +17,6 @@ import { resolvePercentAmounts, type AmountType, type PercentBase } from './perc
 
 export type ItemKind = 'business_revenue' | 'business_cost' | 'personal_income' | 'fixed' | 'other_outflow'
 export type EntryStatus = 'pending' | 'done'
-/** Budget group of an outflow; null = by kind (see outflowGroup in outflows.ts). */
-export type OutflowGroup = 'fixed' | 'contributions' | 'other'
 
 // Input shapes use the database column names, so rows from src/data/types.ts fit as they are.
 export type RecurringItemInput = {
@@ -35,7 +33,8 @@ export type RecurringItemInput = {
   /** Basis points; percent items only. */
   percent?: number | null
   base?: PercentBase | null
-  budget_group?: OutflowGroup | null
+  /** Outflows only; null = the kind's default group (ADR-030). */
+  budget_group_id?: string | null
 }
 
 /** A change carries an amount (fixed items) or a percent (percent items). */
@@ -55,7 +54,8 @@ export type MonthEntryInput = {
   amount_cents: number | null
   status: EntryStatus
   transaction_id: string | null
-  budget_group?: OutflowGroup | null
+  /** Outflows only; null = the kind's default group (ADR-030). */
+  budget_group_id?: string | null
 }
 
 /** Where a month item's amount came from. */
@@ -79,8 +79,8 @@ export type MonthItem = {
   /** Basis points in effect this month; null for fixed items. */
   percent: number | null
   base: PercentBase | null
-  /** Null = by kind. */
-  budgetGroup: OutflowGroup | null
+  /** Budget group of an outflow (ADR-030); null = the kind's default group (itemGroupId in budget.ts). */
+  budgetGroupId: string | null
 }
 
 /** A percent item set to 0 for its month ("Pular este mês"). */
@@ -165,7 +165,7 @@ export function buildMonth(
       amountType,
       percent: percent?.percent ?? null,
       base: amountType === 'percent' ? (item.base ?? null) : null,
-      budgetGroup: item.budget_group ?? null,
+      budgetGroupId: item.budget_group_id ?? null,
     })
   }
 
@@ -189,7 +189,7 @@ export function buildMonth(
       amountType: 'fixed',
       percent: null,
       base: null,
-      budgetGroup: entry.budget_group ?? null,
+      budgetGroupId: entry.budget_group_id ?? null,
     })
   }
 

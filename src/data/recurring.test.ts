@@ -47,7 +47,7 @@ describe('createRecurringItem', () => {
       amountType: 'fixed',
       percent: null,
       base: null,
-      budgetGroup: null,
+      budgetGroupId: null,
     })
     expect(db.fake.tables.recurring_items).toHaveLength(1)
   })
@@ -284,11 +284,11 @@ describe('percent items (ADR-026)', () => {
       amountType: 'percent',
       percent: 1000,
       base: 'personal_income',
-      budgetGroup: 'contributions',
+      budgetGroupId: 'group-fixos',
     })
-    expect(tithe.budgetGroup).toBe('contributions')
+    expect(tithe.budgetGroupId).toBe('group-fixos')
     await expect(
-      createRecurringItem(HOUSEHOLD, { kind: 'business_revenue', name: 'X', defaultAmountCents: 1, startMonth: '2026-01-01', budgetGroup: 'other' }),
+      createRecurringItem(HOUSEHOLD, { kind: 'business_revenue', name: 'X', defaultAmountCents: 1, startMonth: '2026-01-01', budgetGroupId: 'group-outros' }),
     ).rejects.toThrow('Only outflows')
   })
 

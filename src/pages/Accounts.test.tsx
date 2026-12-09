@@ -35,7 +35,7 @@ vi.mock('../data/household.ts', () => ({ getCurrentHousehold: () => getCurrentHo
 const { default: Accounts } = await import('./Accounts.tsx')
 
 // Fake values only.
-const household = { id: 'household-1', name: 'Casa', envelopeCents: 600000 }
+const household = { id: 'household-1', name: 'Casa' }
 
 function account(overrides: Partial<Account>): Account {
   return {

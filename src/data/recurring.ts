@@ -10,7 +10,6 @@ import { getClient } from './client.ts'
 import type {
   AmountType,
   ItemKind,
-  OutflowGroup,
   PercentBase,
   RecurringAmountRow,
   RecurringItemRow,
@@ -31,8 +30,8 @@ export type RecurringItem = {
   /** Basis points (1000 = 10%); percent items only. */
   percent: number | null
   base: PercentBase | null
-  /** Outflows only; null = by kind. */
-  budgetGroup: OutflowGroup | null
+  /** Outflows only; null = the kind's default group (ADR-030). */
+  budgetGroupId: string | null
 }
 
 /** A change from a month on: an amount (fixed items) or a percent (percent items). */
@@ -56,8 +55,8 @@ export type NewRecurringItem = {
   amountType?: AmountType
   percent?: number | null
   base?: PercentBase | null
-  /** Outflows only; omitted = by kind. */
-  budgetGroup?: OutflowGroup | null
+  /** Outflows only; omitted = the kind's default group (ADR-030). */
+  budgetGroupId?: string | null
 }
 
 /**
@@ -71,7 +70,7 @@ export type RecurringItemEdit = {
 }
 
 export const ITEM_COLUMNS =
-  'id, household_id, kind, name, default_amount_cents, start_month, end_month, is_owner_salary, category_id, amount_type, percent, base, budget_group, created_at'
+  'id, household_id, kind, name, default_amount_cents, start_month, end_month, is_owner_salary, category_id, amount_type, percent, base, budget_group_id, created_at'
 export const AMOUNT_COLUMNS = 'id, household_id, recurring_item_id, from_month, amount_cents, percent, created_at'
 
 /** Database row → buildMonth input: bigint columns as numbers. */
@@ -82,7 +81,7 @@ export function itemInput(row: RecurringItemRow) {
     amount_type: row.amount_type ?? 'fixed',
     percent: row.percent ?? null,
     base: row.base ?? null,
-    budget_group: row.budget_group ?? null,
+    budget_group_id: row.budget_group_id ?? null,
   }
 }
 
@@ -108,7 +107,7 @@ export function toRecurringItem(row: RecurringItemRow): RecurringItem {
     amountType: row.amount_type ?? 'fixed',
     percent: row.percent ?? null,
     base: row.base ?? null,
-    budgetGroup: row.budget_group ?? null,
+    budgetGroupId: row.budget_group_id ?? null,
   }
 }
 
@@ -135,7 +134,7 @@ export function assertBase(kind: ItemKind, base: PercentBase | null | undefined)
   }
 }
 
-export function assertBudgetGroup(kind: ItemKind, group: OutflowGroup | null | undefined): void {
+export function assertBudgetGroup(kind: ItemKind, group: string | null | undefined): void {
   if (group != null && kind !== 'fixed' && kind !== 'other_outflow') {
     throw new Error('Only outflows have a budget group')
   }
@@ -185,7 +184,7 @@ export async function createRecurringItem(householdId: string, input: NewRecurri
   } else {
     assertCents(input.defaultAmountCents)
   }
-  assertBudgetGroup(input.kind, input.budgetGroup)
+  assertBudgetGroup(input.kind, input.budgetGroupId)
   const { data, error } = await getClient()
     .from('recurring_items')
     .insert({
@@ -200,7 +199,7 @@ export async function createRecurringItem(householdId: string, input: NewRecurri
       amount_type: amountType,
       percent,
       base,
-      budget_group: input.budgetGroup ?? null,
+      budget_group_id: input.budgetGroupId ?? null,
     })
     .select(ITEM_COLUMNS)
     .single<RecurringItemRow>()

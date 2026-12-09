@@ -32,9 +32,6 @@ export const TRANSACTION_TYPES = [
 ] as const
 export type TransactionType = (typeof TRANSACTION_TYPES)[number]
 
-export const BUDGET_GROUPS = ['fixed', 'cards', 'daily', 'contributions', 'savings', 'other'] as const
-export type BudgetGroup = (typeof BUDGET_GROUPS)[number]
-
 // Percentage-based items (0005, ADR-026).
 export const AMOUNT_TYPES = ['fixed', 'percent'] as const
 export type AmountType = (typeof AMOUNT_TYPES)[number]
@@ -42,9 +39,13 @@ export type AmountType = (typeof AMOUNT_TYPES)[number]
 export const PERCENT_BASES = ['gross_revenue', 'net_profit', 'personal_income'] as const
 export type PercentBase = (typeof PERCENT_BASES)[number]
 
-/** Budget group of an outflow item; null on the row = by kind. */
-export const OUTFLOW_GROUPS = ['fixed', 'contributions', 'other'] as const
-export type OutflowGroup = (typeof OUTFLOW_GROUPS)[number]
+// Budget groups (0006, ADR-030).
+export const BUDGET_GROUP_KINDS = ['cards', 'daily', 'savings', 'items'] as const
+export type BudgetGroupKind = (typeof BUDGET_GROUP_KINDS)[number]
+
+/** A budget value: percent of the month's base (basis points) or a fixed amount (cents). */
+export const BUDGET_VALUE_TYPES = ['percent', 'amount'] as const
+export type BudgetValueType = (typeof BUDGET_VALUE_TYPES)[number]
 
 /** Basis points: 1000 = 10%. */
 export type BasisPoints = number
@@ -94,8 +95,8 @@ export type RecurringItemRow = {
   percent: BasisPoints | null
   /** Percent items only. */
   base: PercentBase | null
-  /** Outflows only; null = by kind. */
-  budget_group: OutflowGroup | null
+  /** Outflows only; null = the kind's default group (0006). */
+  budget_group_id: string | null
   created_at: Timestamp
 }
 
@@ -123,8 +124,8 @@ export type MonthEntryRow = {
   amount_cents: Cents | null
   status: EntryStatus
   transaction_id: string | null
-  /** One-off outflows only; null = by kind (0005). */
-  budget_group: OutflowGroup | null
+  /** One-off outflows only; null = the kind's default group (0006). */
+  budget_group_id: string | null
   created_at: Timestamp
 }
 
@@ -171,13 +172,28 @@ export type DebtBalanceRow = {
   created_at: Timestamp
 }
 
-export type BudgetPercentageRow = {
+export type BudgetGroupRow = {
   id: string
   household_id: string
-  /** Null = global default. */
-  month: MonthStart | null
-  budget_group: BudgetGroup
-  percent: number
+  name: string
+  kind: BudgetGroupKind
+  default_type: BudgetValueType
+  /** Basis points (multiples of 10: one decimal) or cents. */
+  default_value: number
+  sort: number
+  /** Items groups only. */
+  archived: boolean
+  created_at: Timestamp
+}
+
+export type BudgetMonthValueRow = {
+  id: string
+  household_id: string
+  month: MonthStart
+  budget_group_id: string
+  value_type: BudgetValueType
+  /** Basis points (multiples of 10) or cents. */
+  value: number
   created_at: Timestamp
 }
 
@@ -185,8 +201,6 @@ export type MonthSettingsRow = {
   id: string
   household_id: string
   month: MonthStart
-  /** Null = the household's default envelope. */
-  envelope_cents: Cents | null
   closed_at: Timestamp | null
   /** Income transaction of the month's profit distribution; null = not received (0003). */
   profit_transaction_id: string | null

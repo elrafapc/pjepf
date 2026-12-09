@@ -47,7 +47,7 @@ function item(overrides: Partial<MonthItem>): MonthItem {
     amountType: 'fixed',
     percent: null,
     base: null,
-    budgetGroup: null,
+    budgetGroupId: null,
     ...overrides,
   }
 }

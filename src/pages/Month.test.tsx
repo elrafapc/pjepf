@@ -32,9 +32,9 @@ vi.mock('../components/CardSection.tsx', () => ({
 }))
 
 vi.mock('../components/BudgetSection.tsx', () => ({
-  default: ({ month, envelopeCents, items }: { month: string; envelopeCents: number; items: MonthItem[] }) => (
+  default: ({ month, items }: { month: string; items: MonthItem[] }) => (
     <p>
-      plan {month} envelope {envelopeCents}: {items.map((item) => item.name).join(',')}
+      plan {month}: {items.map((item) => item.name).join(',')}
     </p>
   ),
 }))
@@ -42,7 +42,7 @@ vi.mock('../components/BudgetSection.tsx', () => ({
 const { default: Month } = await import('./Month.tsx')
 
 // Fake values only.
-const household = { id: 'household-1', name: 'Casa', envelopeCents: 600000 }
+const household = { id: 'household-1', name: 'Casa' }
 
 function renderAt(path: string) {
   return render(
@@ -159,7 +159,7 @@ describe('Month', () => {
     expect(screen.getByRole('tabpanel', { name: 'Cartões' })).toHaveTextContent('cards 2026-03-01')
     fireEvent.click(screen.getByRole('tab', { name: 'Plano' }))
     expect(screen.getByRole('tabpanel', { name: 'Plano' })).toHaveTextContent(
-      'plan 2026-03-01 envelope 600000: item-2026-03-01',
+      'plan 2026-03-01: item-2026-03-01',
     )
   })
 

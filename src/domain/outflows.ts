@@ -4,7 +4,7 @@
 //   paid    = those marked paid
 //   to pay  = planned − paid
 
-import type { EntryStatus, ItemKind, OutflowGroup } from './recurrence.ts'
+import type { EntryStatus, ItemKind } from './recurrence.ts'
 
 export type OutflowKind = Extract<ItemKind, 'fixed' | 'other_outflow'>
 export const OUTFLOW_KINDS: readonly OutflowKind[] = ['fixed', 'other_outflow']
@@ -14,11 +14,6 @@ export type OutflowTotals = { plannedCents: number; paidCents: number; toPayCent
 
 export function isOutflow(item: Pick<OutflowItem, 'kind'>): boolean {
   return (OUTFLOW_KINDS as readonly ItemKind[]).includes(item.kind)
-}
-
-/** An outflow's budget group (ADR-026): its own, else by kind (fixed → fixed, other_outflow → other). */
-export function outflowGroup(item: { kind: ItemKind; budgetGroup: OutflowGroup | null }): OutflowGroup {
-  return item.budgetGroup ?? (item.kind === 'fixed' ? 'fixed' : 'other')
 }
 
 /** Totals of the given outflow kinds (default: all of them); other kinds are ignored. */

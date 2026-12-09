@@ -1,4 +1,4 @@
-// RLS check (T04, T05): proves a signed-in user outside a household can neither read nor change
+// RLS check (T04, T05, T14b): proves a signed-in user outside a household can neither read nor change
 // it or any of its finance rows, while members can.
 // Run: npm run rls-check   (needs VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY and
 // SUPABASE_SECRET_KEY in .env.local; migrations already pushed).
@@ -84,6 +84,7 @@ async function checkFinanceTables(
     item: crypto.randomUUID(),
     transaction: crypto.randomUUID(),
     entry: crypto.randomUUID(),
+    group: crypto.randomUUID(),
   }
   const month = (variant: number) => `2026-${String(variant).padStart(2, '0')}-01`
   const own = (variant: number, key: keyof typeof id) => (variant === 1 ? { id: id[key] } : {})
@@ -94,6 +95,18 @@ async function checkFinanceTables(
       table: 'categories',
       row: (v) => ({ ...own(v, 'category'), household_id: hid, name: `RLS check ${v}` }),
       update: { icon: 'test' },
+    },
+    {
+      table: 'budget_groups',
+      row: (v) => ({
+        ...own(v, 'group'),
+        household_id: hid,
+        name: `RLS check ${v}`,
+        kind: 'items',
+        default_type: 'percent',
+        default_value: 100,
+      }),
+      update: { name: 'RLS check renamed' },
     },
     {
       table: 'accounts',
@@ -120,6 +133,7 @@ async function checkFinanceTables(
         default_amount_cents: 10000,
         start_month: month(1),
         category_id: id.category,
+        budget_group_id: id.group,
       }),
       update: { end_month: month(12) },
     },
@@ -156,14 +170,14 @@ async function checkFinanceTables(
       update: { status: 'done' },
     },
     {
-      table: 'budget_percentages',
-      row: (v) => ({ household_id: hid, month: v === 1 ? null : month(v), budget_group: 'fixed', percent: 28 }),
-      update: { percent: 30 },
+      table: 'budget_month_values',
+      row: (v) => ({ household_id: hid, month: month(v), budget_group_id: id.group, value_type: 'amount', value: 100000 }),
+      update: { value: 120000 },
     },
     {
       table: 'month_settings',
       row: (v) => ({ household_id: hid, month: month(v) }),
-      update: { envelope_cents: 500000 },
+      update: { closed_at: '2026-01-31T12:00:00Z' },
     },
   ]
 
@@ -171,6 +185,13 @@ async function checkFinanceTables(
   {
     const defaults = await admin.from('categories').select('name').eq('household_id', hid)
     check('categories: a new household gets the 10 default categories', defaults.data?.length === 10, defaults)
+    const groups = await admin.from('budget_groups').select('kind').eq('household_id', hid)
+    const kinds = (groups.data ?? []).map((row) => row.kind as string).sort()
+    check(
+      'budget_groups: a new household gets the 5 default groups (0006 trigger)',
+      JSON.stringify(kinds) === JSON.stringify(['cards', 'daily', 'items', 'items', 'savings']),
+      groups,
+    )
   }
 
   // Insider creates one row per table (positive control).
@@ -270,6 +291,41 @@ async function checkFinanceTables(
           name: 'RLS check neighbor',
           amount_cents: 1000,
           transaction_id: id.transaction,
+        },
+      },
+      {
+        label: 'budget group from a recurring item',
+        table: 'recurring_items',
+        row: {
+          household_id: neighborHid,
+          kind: 'fixed',
+          name: 'RLS check neighbor',
+          default_amount_cents: 1000,
+          start_month: NEIGHBOR_MONTH,
+          budget_group_id: id.group,
+        },
+      },
+      {
+        label: 'budget group from a one-off',
+        table: 'month_entries',
+        row: {
+          household_id: neighborHid,
+          month: NEIGHBOR_MONTH,
+          kind: 'other_outflow',
+          name: 'RLS check neighbor',
+          amount_cents: 1000,
+          budget_group_id: id.group,
+        },
+      },
+      {
+        label: 'budget group from a month value',
+        table: 'budget_month_values',
+        row: {
+          household_id: neighborHid,
+          month: NEIGHBOR_MONTH,
+          budget_group_id: id.group,
+          value_type: 'percent',
+          value: 1000,
         },
       },
       {

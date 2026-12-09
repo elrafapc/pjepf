@@ -2,13 +2,13 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BudgetMonth } from '../data/budget.ts'
-import { DEFAULT_PERCENTAGES } from '../domain/budget.ts'
+import type { BudgetGroup } from '../domain/budget.ts'
 import type { MonthItem } from '../domain/recurrence.ts'
 
 const budgetApi = vi.hoisted(() => ({
   getBudgetMonth: vi.fn(),
-  saveMonthPercentages: vi.fn(),
-  resetMonthPercentages: vi.fn(),
+  saveMonthValues: vi.fn(),
+  resetMonthValues: vi.fn(),
 }))
 vi.mock('../data/budget.ts', () => budgetApi)
 
@@ -33,7 +33,7 @@ function item(overrides: Partial<MonthItem>): MonthItem {
     amountType: 'fixed',
     percent: null,
     base: null,
-    budgetGroup: null,
+    budgetGroupId: null,
     ...overrides,
   }
 }
@@ -46,11 +46,28 @@ const INCOME = [
 ]
 const RENT = item({ kind: 'fixed', amountCents: 250_000, name: 'Aluguel', recurringItemId: 'rent' })
 
+const group = (id: string, name: string, kind: BudgetGroup['kind'], type: 'percent' | 'amount', value: number, sort: number): BudgetGroup => ({
+  id,
+  name,
+  kind,
+  defaultValue: { type, value },
+  sort,
+  archived: false,
+})
+
+// Base 8,000: Fixos 2,240 · Cartões 2,000 · Dia a dia 1,500 · Poupança 1,200 · Outros 0 → sem destino 1,060.
+const GROUPS = [
+  group('g-fixos', 'Fixos', 'items', 'percent', 2800, 1),
+  group('g-cartoes', 'Cartões', 'cards', 'percent', 2500, 2),
+  group('g-dia', 'Dia a dia', 'daily', 'amount', 150_000, 3),
+  group('g-poupanca', 'Poupança', 'savings', 'percent', 1500, 4),
+  group('g-outros', 'Outros', 'items', 'percent', 0, 5),
+]
+
 function budgetMonth(overrides: Partial<BudgetMonth> = {}): BudgetMonth {
   return {
-    percentages: { ...DEFAULT_PERCENTAGES },
-    source: 'default',
-    envelopeCents: 150_000,
+    groups: GROUPS,
+    monthValues: [],
     checkingBalanceCents: 300_000,
     dailySpentCents: 60_000,
     savingsTransferredCents: 20_000,
@@ -60,7 +77,7 @@ function budgetMonth(overrides: Partial<BudgetMonth> = {}): BudgetMonth {
 }
 
 function renderSection(items: MonthItem[] = [...INCOME, RENT], profit: { transactionId: string; amountCents: number } | null = null) {
-  const props = { month: MONTH, householdId: 'household-1', envelopeCents: 600_000, profit }
+  const props = { month: MONTH, householdId: 'household-1', profit }
   const view = render(
     <MemoryRouter>
       <BudgetSection {...props} items={items} />
@@ -82,25 +99,30 @@ function line(label: string): HTMLElement {
   return term.parentElement as HTMLElement
 }
 
+/** The month's values as the screen holds them on the defaults, with some replaced. */
+function defaultsWith(changes: Record<string, { type: 'percent' | 'amount'; value: number }>) {
+  return GROUPS.map((g) => ({ groupId: g.id, value: changes[g.id] ?? g.defaultValue }))
+}
+
 beforeEach(() => {
   vi.clearAllMocks()
   budgetApi.getBudgetMonth.mockResolvedValue(budgetMonth())
-  budgetApi.saveMonthPercentages.mockResolvedValue(undefined)
-  budgetApi.resetMonthPercentages.mockResolvedValue(undefined)
+  budgetApi.saveMonthValues.mockResolvedValue(undefined)
+  budgetApi.resetMonthValues.mockResolvedValue(undefined)
 })
 
 describe('BudgetSection — projection', () => {
   it('shows the five lines and the projected balance first', async () => {
     renderSection()
     expect(await screen.findByRole('heading', { name: 'Projeção do fim do mês' })).toBeInTheDocument()
-    expect(budgetApi.getBudgetMonth).toHaveBeenCalledWith(MONTH, 600_000)
+    expect(budgetApi.getBudgetMonth).toHaveBeenCalledWith(MONTH)
     expect(line('Saldo atual da conta corrente')).toHaveTextContent('R$ 3.000,00')
     // Profit 7,000 still to receive (the owner's salary was already received).
     expect(line('Entradas a receber')).toHaveTextContent('+ R$ 7.000,00')
     // Rent 2,500 + cards 2,100
     expect(line('Saídas a pagar')).toHaveTextContent('− R$ 4.600,00')
     expect(line('Dia a dia restante')).toHaveTextContent('− R$ 900,00')
-    // Savings 15% of 8,000 = 1,200, 200 already moved
+    // Dia a dia R$ 1.500 − 600 spent; savings 15% of 8,000 = 1,200, 200 already moved
     expect(line('Poupança a transferir')).toHaveTextContent('− R$ 1.000,00')
     // 3,000 + 7,000 − 4,600 − 900 − 1,000
     const result = screen.getByLabelText('Saldo projetado no fim do mês: R$ 3.500,00')
@@ -150,7 +172,8 @@ describe('BudgetSection — groups', () => {
   it('shows destinado · previsto · pago · sobra per group, with help on the columns', async () => {
     renderSection()
     const fixed = await screen.findByRole('listitem', { name: 'Fixos' })
-    expect(fixed).toHaveTextContent('Fixos · 28%')
+    expect(fixed).toHaveTextContent('Fixos · 28,0%')
+    expect(fixed).not.toHaveTextContent('padrão')
     expect(within(fixed).getByText('Destinado').nextSibling).toHaveTextContent('R$ 2.240,00')
     expect(within(fixed).getByText('Previsto').nextSibling).toHaveTextContent('R$ 2.500,00')
     expect(within(fixed).getByText('Pago').nextSibling).toHaveTextContent('R$ 0,00')
@@ -158,7 +181,9 @@ describe('BudgetSection — groups', () => {
     expect(within(fixed).getByText('Sobra').nextSibling).toHaveClass('tone-alert')
     expect(within(fixed).getByText('▲ R$ 260,00 acima do destinado')).toHaveClass('tone-alert')
 
+    // An R$ default: its share of the base, and the envelope as planned.
     const daily = screen.getByRole('listitem', { name: 'Dia a dia' })
+    expect(daily).toHaveTextContent('Dia a dia · 18,8%')
     expect(within(daily).getByText('Previsto').nextSibling).toHaveTextContent('R$ 1.500,00')
     expect(within(daily).getByText('Pago').nextSibling).toHaveTextContent('R$ 600,00')
     expect(within(daily).queryByText(/acima do destinado/)).not.toBeInTheDocument()
@@ -166,8 +191,10 @@ describe('BudgetSection — groups', () => {
     const savings = screen.getByRole('listitem', { name: 'Poupança' })
     expect(within(savings).getByText('Previsto').nextSibling).toHaveTextContent('R$ 1.200,00')
     expect(within(savings).getByText('Pago').nextSibling).toHaveTextContent('R$ 200,00')
+    expect(within(savings).queryByText(/Abaixo da meta/)).not.toBeInTheDocument()
 
     expect(screen.getByText('Base R$ 8.000,00')).toBeInTheDocument()
+    expect(screen.getByText('Este mês usa o planejamento padrão.')).toBeInTheDocument()
     for (const name of ['Destinado', 'Previsto', 'Sobra']) {
       expect(screen.getByRole('button', { name: `Ajuda: ${name}` })).toBeInTheDocument()
     }
@@ -175,19 +202,52 @@ describe('BudgetSection — groups', () => {
     expect(screen.getByRole('dialog', { name: 'Sobra' })).toHaveTextContent('Destinado − previsto.')
   })
 
-  it('hides Contribuições without items and shows its % as "Não destinado"', async () => {
+  it('shows the default in parentheses only when the month differs, and Poupança below it in brass', async () => {
+    budgetApi.getBudgetMonth.mockResolvedValue(
+      budgetMonth({
+        monthValues: [
+          { groupId: 'g-fixos', value: { type: 'percent', value: 3200 } },
+          { groupId: 'g-dia', value: { type: 'amount', value: 100_000 } },
+          { groupId: 'g-poupanca', value: { type: 'percent', value: 1000 } },
+        ],
+      }),
+    )
     renderSection()
-    await screen.findByRole('listitem', { name: 'Fixos' })
-    expect(screen.queryByRole('listitem', { name: 'Contribuições' })).not.toBeInTheDocument()
-    expect(screen.getByText('Não destinado · 10%')).toBeInTheDocument()
-    expect(screen.getByLabelText('Não destinado: R$ 800,00')).toBeInTheDocument()
+    expect(await screen.findByRole('listitem', { name: 'Fixos' })).toHaveTextContent('Fixos · 32,0% (padrão 28,0%)')
+    expect(screen.getByRole('listitem', { name: 'Dia a dia' })).toHaveTextContent('Dia a dia · 12,5% (padrão R$ 1.500,00)')
+    expect(screen.getByRole('listitem', { name: 'Cartões' })).not.toHaveTextContent('padrão')
+    expect(within(screen.getByRole('listitem', { name: 'Poupança' })).getByText('● Abaixo da meta')).toHaveClass('tone-estimated')
+    expect(screen.getByText('Este mês usa valores próprios.')).toBeInTheDocument()
   })
 
-  it('shows Contribuições when the month has a contribution', async () => {
-    renderSection([...INCOME, RENT, item({ kind: 'other_outflow', budgetGroup: 'contributions', amountCents: 80_000 })])
-    const contributions = await screen.findByRole('listitem', { name: 'Contribuições' })
-    expect(within(contributions).getByText('Previsto').nextSibling).toHaveTextContent('R$ 800,00')
+  it('lists custom groups with their items and hides archived ones', async () => {
+    budgetApi.getBudgetMonth.mockResolvedValue(
+      budgetMonth({
+        groups: [
+          ...GROUPS,
+          group('g-escola', 'Escola', 'items', 'amount', 60_000, 6),
+          { ...group('g-velho', 'Velho', 'items', 'percent', 1000, 7), archived: true },
+        ],
+      }),
+    )
+    renderSection([...INCOME, RENT, item({ kind: 'fixed', amountCents: 50_000, budgetGroupId: 'g-escola', name: 'Mensalidade' })])
+    const school = await screen.findByRole('listitem', { name: 'Escola' })
+    expect(within(school).getByText('Previsto').nextSibling).toHaveTextContent('R$ 500,00')
+    expect(screen.queryByRole('listitem', { name: 'Velho' })).not.toBeInTheDocument()
     expect(screen.queryByText(/Não destinado/)).not.toBeInTheDocument()
+  })
+
+  it('"Sem destino" goes to Poupança in one tap and saves the month', async () => {
+    renderSection()
+    expect(await screen.findByText('Sem destino: R$ 1.060,00')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Mandar para a Poupança' }))
+    await waitFor(() =>
+      expect(budgetApi.saveMonthValues).toHaveBeenCalledWith(
+        'household-1',
+        MONTH,
+        defaultsWith({ 'g-poupanca': { type: 'amount', value: 226_000 } }),
+      ),
+    )
   })
 
   it('shows the economic balance: personal income − total planned', async () => {
@@ -205,60 +265,94 @@ describe('BudgetSection — groups', () => {
   })
 })
 
-describe('BudgetSection — "Ajustar % deste mês"', () => {
-  it('saves the month percentages only when they add up to 100%', async () => {
+describe('BudgetSection — "Ajustar este mês"', () => {
+  async function openSheet() {
+    fireEvent.click(await screen.findByRole('button', { name: 'Ajustar este mês' }))
+    return screen.getByRole('dialog', { name: 'Ajustar este mês' })
+  }
+
+  it('shows live figures per group and saves only at exactly 100,0%', async () => {
     renderSection()
-    fireEvent.click(await screen.findByRole('button', { name: 'Ajustar % deste mês' }))
-    const dialog = screen.getByRole('dialog', { name: 'Ajustar % deste mês' })
+    const dialog = await openSheet()
     const save = within(dialog).getByRole('button', { name: 'Salvar' })
-    expect(within(dialog).getByText('Total: 100%')).toBeInTheDocument()
+    const fixed = within(dialog).getByRole('listitem', { name: 'Fixos' })
 
-    fireEvent.change(within(dialog).getByLabelText('Fixos (%)'), { target: { value: '30' } })
+    expect(within(dialog).getByText('▲ Total 86,8%')).toHaveClass('tone-alert')
     expect(save).toBeDisabled()
-    expect(within(dialog).getByText(/Total: 102% · a soma precisa dar 100% \(sobram 2%\)/)).toBeInTheDocument()
+    expect(within(fixed).getByText('Destinado R$ 2.240,00 · Previsto R$ 2.500,00 · Sobra −R$ 260,00')).toHaveClass('tone-alert')
+    // 2,500 of 8,000 = 31,25% → 31,3%; 260 = 3,25 points → 3,3
+    expect(within(fixed).getByText('▲ Previsto pede 31,3% · faltam 3,3 pontos')).toHaveClass('tone-alert')
+    expect(within(dialog).getByRole('listitem', { name: 'Outros' })).toHaveTextContent('Previsto pede 0,0% · sobram 0,0 pontos')
 
-    fireEvent.change(within(dialog).getByLabelText('Cartões (%)'), { target: { value: 'x' } })
-    expect(within(dialog).getByText('Use um número de 0 a 100.')).toBeInTheDocument()
-    fireEvent.change(within(dialog).getByLabelText('Cartões (%)'), { target: { value: '22,5' } })
-    fireEvent.change(within(dialog).getByLabelText('Outros (%)'), { target: { value: '0,5' } })
+    // Typing % updates R$, and R$ updates %.
+    fireEvent.change(within(dialog).getByLabelText('Fixos em %'), { target: { value: '31,3' } })
+    expect(within(dialog).getByLabelText('Fixos em R$')).toHaveValue('R$ 2.504,00')
+    expect(within(fixed).getByText('Previsto pede 31,3% · sobram 0,1 pontos')).toHaveClass('tone-neutral')
+    fireEvent.change(within(dialog).getByLabelText('Dia a dia em R$'), { target: { value: 'R$ 1.200,000' } })
+    expect(within(dialog).getByLabelText('Dia a dia em %')).toHaveValue('150,0')
+    fireEvent.change(within(dialog).getByLabelText('Dia a dia em R$'), { target: { value: 'R$ 1.200,00' } })
+    expect(within(dialog).getByLabelText('Dia a dia em %')).toHaveValue('15,0')
+
+    // A bad percent shows an error and keeps the last good value.
+    fireEvent.change(within(dialog).getByLabelText('Outros em %'), { target: { value: '1,25' } })
+    expect(within(dialog).getByText('Use um número de 0 a 100, com até uma casa decimal.')).toBeInTheDocument()
+    fireEvent.change(within(dialog).getByLabelText('Outros em %'), { target: { value: '0' } })
+
+    // 2,504 + 2,000 + 1,200 + 1,200 + 0 = 6,904 → sem destino 1,096
+    expect(within(dialog).getByText('Sem destino: R$ 1.096,00')).toBeInTheDocument()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Mandar para a Poupança' }))
+    expect(within(dialog).getByText('Total 100,0%')).not.toHaveClass('tone-alert')
+    expect(within(dialog).getByLabelText('Poupança em R$')).toHaveValue('R$ 2.296,00')
     expect(save).toBeEnabled()
 
-    budgetApi.getBudgetMonth.mockResolvedValue(
-      budgetMonth({ percentages: { ...DEFAULT_PERCENTAGES, fixed: 3000, cards: 2250, other: 50 }, source: 'month' }),
-    )
     fireEvent.click(save)
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    expect(budgetApi.saveMonthPercentages).toHaveBeenCalledWith('household-1', MONTH, {
-      ...DEFAULT_PERCENTAGES,
-      fixed: 3000,
-      cards: 2250,
-      other: 50,
-    })
-    expect(await screen.findByText('Fixos · 30%')).toBeInTheDocument()
-    expect(screen.getByText('Este mês usa % próprios.')).toBeInTheDocument()
+    expect(budgetApi.saveMonthValues).toHaveBeenCalledWith(
+      'household-1',
+      MONTH,
+      defaultsWith({
+        'g-fixos': { type: 'percent', value: 3130 },
+        'g-dia': { type: 'amount', value: 120_000 },
+        'g-poupanca': { type: 'amount', value: 229_600 },
+        'g-outros': { type: 'percent', value: 0 },
+      }),
+    )
+  })
+
+  it('"Cobrir faltas" raises the short groups to what they need and takes it from Poupança', async () => {
+    renderSection()
+    const dialog = await openSheet()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cobrir faltas (sai da Poupança)' }))
+    // Fixos short 260, Cartões short 100 → Poupança 1,200 − 360
+    expect(within(dialog).getByLabelText('Fixos em R$')).toHaveValue('R$ 2.500,00')
+    expect(within(dialog).getByLabelText('Cartões em R$')).toHaveValue('R$ 2.100,00')
+    expect(within(dialog).getByLabelText('Poupança em R$')).toHaveValue('R$ 840,00')
+    expect(within(dialog).queryByRole('button', { name: 'Cobrir faltas (sai da Poupança)' })).not.toBeInTheDocument()
+    expect(within(dialog).getByText('● Poupança abaixo da meta (padrão 15,0%)')).toHaveClass('tone-estimated')
   })
 
   it('keeps the sheet open with an error when saving fails', async () => {
-    budgetApi.saveMonthPercentages.mockRejectedValueOnce(new Error('boom'))
+    budgetApi.saveMonthValues.mockRejectedValueOnce(new Error('boom'))
     renderSection()
-    fireEvent.click(await screen.findByRole('button', { name: 'Ajustar % deste mês' }))
-    const dialog = screen.getByRole('dialog')
+    const dialog = await openSheet()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Mandar para a Poupança' }))
     fireEvent.click(within(dialog).getByRole('button', { name: 'Salvar' }))
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('Não foi possível salvar.')
   })
 
-  it('a month with its own % can go back to the default', async () => {
-    budgetApi.getBudgetMonth.mockResolvedValue(budgetMonth({ source: 'month' }))
+  it('a month with its own values can go back to the default', async () => {
+    budgetApi.getBudgetMonth.mockResolvedValue(
+      budgetMonth({ monthValues: [{ groupId: 'g-fixos', value: { type: 'percent', value: 3000 } }] }),
+    )
     renderSection()
-    fireEvent.click(await screen.findByRole('button', { name: 'Ajustar % deste mês' }))
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Usar o planejamento padrão' }))
-    await waitFor(() => expect(budgetApi.resetMonthPercentages).toHaveBeenCalledWith(MONTH))
+    const dialog = await openSheet()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Usar o planejamento padrão' }))
+    await waitFor(() => expect(budgetApi.resetMonthValues).toHaveBeenCalledWith(MONTH))
   })
 
   it('a month on the default has no "Usar o planejamento padrão"', async () => {
     renderSection()
-    fireEvent.click(await screen.findByRole('button', { name: 'Ajustar % deste mês' }))
+    await openSheet()
     expect(screen.queryByRole('button', { name: 'Usar o planejamento padrão' })).not.toBeInTheDocument()
-    expect(screen.getByText('Este mês usa o planejamento padrão.')).toBeInTheDocument()
   })
 })

@@ -125,7 +125,6 @@ export default function Month() {
       <BudgetSection
         month={month}
         householdId={household.id}
-        envelopeCents={household.envelopeCents}
         items={ready.items}
         profit={ready.profit}
       />

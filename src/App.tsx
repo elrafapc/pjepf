@@ -7,7 +7,6 @@ import BudgetDefaults from './pages/BudgetDefaults.tsx'
 import Cards from './pages/Cards.tsx'
 import Categories from './pages/Categories.tsx'
 import Dashboard from './pages/Dashboard.tsx'
-import HouseholdSettings from './pages/HouseholdSettings.tsx'
 import Login from './pages/Login.tsx'
 import Month from './pages/Month.tsx'
 import More from './pages/More.tsx'
@@ -88,7 +87,6 @@ export default function App() {
         <Route path="/mais" element={<More />} />
         <Route path="/mais/categorias" element={<Categories />} />
         <Route path="/mais/planejamento" element={<BudgetDefaults />} />
-        <Route path="/mais/lar" element={<HouseholdSettings />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { personalIncome } from './business.ts'
-import { outflowGroup } from './outflows.ts'
 import {
   allowedBases,
   formatPercent,
@@ -43,7 +42,7 @@ const tithe = item({
   amount_type: 'percent',
   percent: 1000,
   base: 'personal_income',
-  budget_group: 'contributions',
+  budget_group_id: 'group-fixos',
 })
 
 function entry(overrides: Partial<MonthEntryInput> & Pick<MonthEntryInput, 'recurring_item_id'>): MonthEntryInput {
@@ -202,16 +201,15 @@ describe('buildMonth — percent items', () => {
     expect(amountOf('tithe', MAR, items)).toBe(0)
   })
 
-  it('fixed items carry no percent and take their group by kind', () => {
+  it('fixed items carry no percent and no group of their own unless given one', () => {
     const row = buildMonth(MAR, [item({ id: 'rent', kind: 'fixed', default_amount_cents: 100 })], [], [])[0]!
-    expect(row).toMatchObject({ amountType: 'fixed', percent: null, base: null, budgetGroup: null })
-    expect(outflowGroup(row)).toBe('fixed')
-    expect(outflowGroup({ kind: 'other_outflow', budgetGroup: null })).toBe('other')
-    expect(outflowGroup({ kind: 'other_outflow', budgetGroup: 'contributions' })).toBe('contributions')
+    expect(row).toMatchObject({ amountType: 'fixed', percent: null, base: null, budgetGroupId: null })
+    expect(amountOf('tithe', MAR, [revenue(1000000), tithe])).toBeGreaterThan(0)
+    expect(buildMonth(MAR, [tithe], [], []).find((i) => i.recurringItemId === 'tithe')?.budgetGroupId).toBe('group-fixos')
   })
 
   it('a one-off keeps its budget group', () => {
-    const offering = entry({ recurring_item_id: null, name: 'Oferta', amount_cents: 5000, budget_group: 'contributions' })
-    expect(buildMonth(MAR, [], [], [offering])[0]).toMatchObject({ budgetGroup: 'contributions', amountType: 'fixed' })
+    const offering = entry({ recurring_item_id: null, name: 'Oferta', amount_cents: 5000, budget_group_id: 'group-fixos' })
+    expect(buildMonth(MAR, [], [], [offering])[0]).toMatchObject({ budgetGroupId: 'group-fixos', amountType: 'fixed' })
   })
 })
