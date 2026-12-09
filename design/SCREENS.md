@@ -2,18 +2,22 @@
 
 Mobile-first (390px reference). Desktop: same structure, side nav instead of bottom nav, cards in a 2-column grid. All screens use `AppShell` and the UI kit in @design/DESIGN.md. UI copy in pt-BR.
 
+## Header (every protected screen)
+`AppShell` header, right side: eye toggle (icon button, 44px, `aria-label` "Ocultar valores" / "Mostrar valores", `aria-pressed`). On: every amount shows "R$ •••••" (through `Money`); inputs being edited stay visible. Saved per device. Session ends after 15 min idle or 15 min with the tab hidden → Login (ADR-028).
+
 ## 0. Login
 Email, password, "Entrar". No sign-up link.
 
 ## 1. Início (home, `/`)
 `MonthPicker` on top, then cards in this order:
 1. Projeção do fim do mês — see "Projeção do fim do mês" below
-2. Renda pessoal — `StatCard`; hint "R$ X a receber · <fonte>" in `brass` when revenue is pending
-3. Conta corrente — balance + "Conferir saldo" link; envelope `ProgressBar` "Dia a dia: R$ gasto de R$ envelope" + "R$ X restantes · N dias até o fim do mês"
-4. Falta pagar — total + next 3 unpaid items (`ItemRow` compact: dot, name, "Fixa · dia 10", amount) + "Ver os N itens do mês" → Mês
-5. Planejamento — one `ProgressBar` per group ("Fixos · 28%"), value = planned/allocated; overspend shows "▲ R$ X" in `clay`
-6. Metas — each goal: name, "meta −80% · atual −81%", `Badge` "✓ No caminho" (ok) or "▲ Fora" (alert)
-7. Saldo econômico — plain bordered card, amount right
+2. Esta semana — see "Esta semana" below
+3. Renda pessoal — `StatCard`; hint "R$ X a receber · <fonte>" in `brass` when revenue is pending
+4. Conta corrente — balance + "Conferir saldo" link; envelope `ProgressBar` "Dia a dia: R$ gasto de R$ envelope" + "R$ X restantes · N dias até o fim do mês"
+5. Falta pagar — total + next 3 unpaid items (`ItemRow` compact: dot, name, "Fixa · dia 10", amount) + "Ver os N itens do mês" → Mês
+6. Planejamento — one `ProgressBar` per group ("Fixos · 28%"), value = planned/allocated; overspend shows "▲ R$ X" in `clay`
+7. Metas — each goal: name, "meta −80% · atual −81%", `Badge` "✓ No caminho" (ok) or "▲ Fora" (alert)
+8. Saldo econômico — plain bordered card, amount right
 Approved mockup: canvas "Finanças — Telas", artboard Início.
 
 ### Projeção do fim do mês (card)
@@ -26,6 +30,14 @@ First card of Início and at the top of Mês → Plano. Cash-based: what the che
 - = Saldo projetado no fim do mês — `.t-amount-xl`, right-aligned below the 5-line breakdown
 
 Each line: label `.t-body` left, signed amount `.num` right. Positive result in `ink`; negative result in `clay` with "▲ Vai faltar R$ X" (sign + text, never color alone). `InfoTip`: "Quanto deve sobrar na conta corrente no fim do mês, se tudo o que falta entrar e sair acontecer como planejado."
+
+### Esta semana (card)
+On Início right after the projection, and in the "+ Gasto" sheet (compact, below the amount). Weekly pace from the monthly envelope (ADR-029): title "Esta semana" + `InfoTip` "Conta só débito e Pix. Compras no cartão aparecem em Cartões."; caption "seg 07 – dom 13/dez"; `ProgressBar` value = spent this week (debit/Pix), max = week limit; one message below:
+- < 80%: "Você está R$ X abaixo do limite da semana" (`ink-muted`)
+- 80–100%: "Atenção: restam R$ X até domingo" (`brass`)
+- > 100%: "▲ Passou R$ X do limite da semana" (`clay`)
+
+Month pace line `.t-caption`: "No mês: R$ gasto de R$ esperado até hoje" (expected = daily rate × days elapsed). Card purchases never count here.
 
 ## 2. Mês (`/mes`)
 `MonthPicker`, then a 4-tab segmented control: Entradas · Saídas · Cartões · Plano.
@@ -40,7 +52,7 @@ Each line: label `.t-body` left, signed amount `.num` right. Positive result in 
 Tapping an amount opens `EditAmountSheet` (percent items: "Pular este mês" and "Alterar % a partir deste mês" instead of an amount).
 
 ## 3. "+ Gasto" (bottom sheet from `FabGasto`, any screen)
-Title "Novo gasto" + "Cancelar"; big amount (40px) with "hoje · débito na conta corrente"; category `Chip`s (most used first); "Pago com" Débito | each card (card shows Parcelas 1x 2x 3x 6x and the per-installment value in the subtitle); optional description; numeric keypad (1–9, 00, 0, ⌫); "Salvar gasto". Target: ≤ 3 taps.
+Title "Novo gasto" + "Cancelar"; big amount (40px) with "hoje · débito na conta corrente"; category `Chip`s (most used first); "Pago com" Débito | each card (card shows Parcelas 1x 2x 3x 6x and the per-installment value in the subtitle); optional description; numeric keypad (1–9, 00, 0, ⌫); "Salvar gasto". Compact "Esta semana" card (see Início) below the amount, for Débito only. Target: ≤ 3 taps.
 
 ## 4. Contas (`/contas`)
 - Conta corrente: balance, "Conferir saldo" (enter real balance → adjustment "não identificado"), month statement
@@ -48,10 +60,11 @@ Title "Novo gasto" + "Cancelar"; big amount (40px) with "hoje · débito na cont
 - Cartões: card each (current statement, closing/due days); detail: upcoming statements timeline with committed installments, purchases (tap → edit or delete the whole purchase), "Informar fatura real", "Pagar fatura"; "Editar cartão" (name, bank, days; "Excluir" archives a card with history); "Faturas já existentes": one pre-loaded amount per month (month picker + amount), shown in the statement as "Parcelas anteriores" and summed into it
 
 ## 5. Relatórios (`/relatorios`)
-Tabs: Ano (months × groups table, expandable rows, total, average; table scrolls horizontally inside its box) · Categorias (bars per category, top 5, vs previous month and average) · Metas (evolution since the Jul–Dec/2026 baseline).
+Tabs: Ano (months × groups table, expandable rows, total, average; table scrolls horizontally inside its box) · Categorias (bars per category, top 5, vs previous month and average) · Onde economizar · Metas (evolution since the Jul–Dec/2026 baseline).
+- Onde economizar: `StatCard` "Supérfluos no mês" with hint vs previous month and average ("▲ R$ X acima da média" in `clay` / "R$ X abaixo da média"); top superfluous categories (bars, amount right); per category a simulation line "Cortando 30% de <categoria>: R$ X/mês, R$ Y/ano" (from the category's monthly average). Empty: "Nenhum gasto supérfluo neste mês".
 
 ## 6. Mais (`/mais`)
-Dívidas (list + detail with balance chart, "Atualizar saldo do mês", payments) · Categorias · Planejamento padrão (6 %, sum = 100) · Configurações do lar (`/mais/lar`: envelope amount) · Sair.
+Dívidas (list + detail with balance chart, "Atualizar saldo do mês", payments) · Categorias (each row: name + switch "Essencial" / "Supérfluo", label always written, not color alone) · Planejamento padrão (6 %, sum = 100) · Configurações do lar (`/mais/lar`: envelope amount) · Sair.
 
 ## 7. Fechamento do mês (sheet)
 Economic balance, still unpaid, "Mover R$ X para caixinha?" → pick a savings box → confirm / "Depois".

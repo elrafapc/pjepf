@@ -32,7 +32,8 @@ Font: Manrope (Google Fonts link in `index.html`, weights 400/500/600/700).
 ## UI kit (`src/ui/`) — every screen builds from these
 | Component | Props (summary) | Notes |
 |---|---|---|
-| `AppShell` | `children` | scroll area + `BottomNav` + `FabGasto`; side margin `space-4` |
+| `AppShell` | `children` | header (hide-values eye toggle) + scroll area + `BottomNav` + `FabGasto`; side margin `space-4` |
+| `Money` | `cents`, `tone?` (`default|muted|alert`) | the only way to render an amount: `.num`, `R$ 1.234,56` / `−R$ 85,00`; shows "R$ •••••" when hide-values is on (per device); never used inside inputs |
 | `BottomNav` | `active` | 5 items: Início, Mês, Contas, Relatórios, Mais; active `pine`, others `ink-muted`; 72px tall |
 | `FabGasto` | `onClick` | floating "+ Gasto", `pine`, `radius-lg`, above nav, bottom-right |
 | `MonthPicker` | `month`, `onChange` | ‹ label ▾ ›; arrows ±1 month across years; label opens a sheet with year ‹ › and a 4×3 month grid + "Ir para o mês atual" |

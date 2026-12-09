@@ -88,6 +88,14 @@ Legend: [ ] todo · [~] in progress · [x] done · ∥ can run in parallel
   - Depends on: T10, T11, T12, T13 (percentage items)
   - Acceptance: base = planned personal income; groups and default %: Fixed 28, Cards 25, Daily 22, Contributions 10 (hidden when it has no items; its % then counts as unallocated), Savings 15, Other 0 (global + monthly override, editable, sum = 100); per group: allocated, planned, paid, leftover (allocated − planned); alert when planned > allocated; economic balance = personal income − total planned; fake-data test: base 8,000.00, Fixed 28% → allocated 2,240.00; `src/domain/projection.ts` pure and tested (fake data): month-end cash projection (ADR-025), shown at top of Plano
   - Done: also `src/domain/projection.ts` + test, `src/data/budget.ts` + test (`getBudgetMonth`, month/default percentages, reset), `src/components/ProjectionCard.tsx` (reused by Início in T17), `src/components/BudgetPercentagesForm.tsx`, `src/components/budgetLabels.ts`, `src/components/BudgetSection.tsx` + test (Mês → Plano, "Ajustar % deste mês", "Usar o planejamento padrão"), `src/pages/BudgetDefaults.tsx` + test (route `/mais/planejamento`, link in Mais); `fakeSupabase` upsert takes several rows (ADR-027); no migration
+- [ ] T14a — Auto-logout + hide values
+  - Files: `src/data/auth.ts`, `src/ui/useIdleLogout.ts` + test, `src/ui/Money.tsx` + test, `src/ui/HideValues.tsx` (context + eye toggle) + test, `src/ui/AppShell.tsx` (header), existing screens and components that render amounts
+  - Depends on: T03, T07a
+  - Acceptance: sign out after 15 min without user activity (pointer, key, touch, scroll), and when the tab becomes visible again after more than 15 min hidden; no setting to turn it off (ADR-028); after sign-out the app shows Login; eye toggle in the AppShell header (`aria-label` "Ocultar valores" / "Mostrar valores", `aria-pressed`) masks every amount as "R$ •••••"; the choice is saved per device (localStorage), not in the database; every money value is rendered through one `src/ui/Money` component (props `cents`, `tone?`), and existing amounts (StatCard, ItemRow, ProgressBar, cards, sheets, statements, budget, projection) are refactored to it; inputs being edited (AmountInput) are not masked; tests: idle timer with fake timers, hidden-tab return after 15 min, mask on/off, choice persists across remount, no `formatBRL` call left in screens outside `Money` and inputs
+- [ ] T16a — Weekly spending pace
+  - Files: `src/domain/weekly.ts` + test, `src/components/WeekCard.tsx` + test, `src/components/QuickExpense.tsx`
+  - Depends on: T11, T14 (envelope), T14a (Money)
+  - Acceptance: source = the month's daily envelope (ADR-020); daily rate = envelope ÷ days in the month; weekly limit = daily rate × days of that week inside the month (weeks Mon–Sun; partial first/last weeks get fewer days; a month touching 5 or 6 weeks works without special cases); week spending = daily expenses from checking (debit/Pix, ADR-020) only, card purchases excluded; no rollover between weeks (ADR-029); "Esta semana" card with `ProgressBar` (spent / limit) and one message: < 80% "Você está R$ X abaixo do limite da semana", 80–100% "Atenção: restam R$ X até domingo", > 100% "▲ Passou R$ X do limite da semana" (`clay`); InfoTip "Conta só débito e Pix. Compras no cartão aparecem em Cartões."; month pace line: spent so far vs daily rate × days elapsed; shown in the "+ Gasto" sheet now and on Início after the projection card (wired in T17); `src/domain/weekly.ts` pure and tested with fake data: 31-day month, a month spanning 5 weeks, partial first and last week, rounding half up to the cent
 - [ ] T15 — Month close
   - Files: `src/components/MonthClose.tsx` + test
   - Depends on: T14
@@ -101,15 +109,15 @@ Legend: [ ] todo · [~] in progress · [x] done · ∥ can run in parallel
 - [ ] T17 — Monthly dashboard (home screen)
   - Files: `src/pages/Dashboard.tsx` + test
   - Depends on: T14, T16
-  - Acceptance: personal income; planned × paid per group; checking balance and envelope remaining; savings boxes with goal; unpaid items; month's "unidentified"; economic balance; month navigation; projection card first on Início (@design/SCREENS.md)
+  - Acceptance: personal income; planned × paid per group; checking balance and envelope remaining; savings boxes with goal; unpaid items; month's "unidentified"; economic balance; month navigation; projection card first on Início, "Esta semana" card (T16a) right after it (@design/SCREENS.md)
 - [ ] T18 ∥ — Yearly view
   - Files: `src/pages/Year.tsx` + test
   - Depends on: T17
   - Acceptance: months × groups table (income, each group, savings, economic balance), rows expandable per item; year total and average; tapping a month opens it; readable on the phone (only the table scrolls)
-- [ ] T19 ∥ — Spending by category
-  - Files: `src/domain/reports.ts` + test, `src/pages/Reports.tsx`
+- [ ] T19 ∥ — Spending by category; essential vs superfluous
+  - Files: `src/domain/reports.ts` + test, `src/pages/Reports.tsx`, `supabase/migrations/0006_category_need.sql`, `src/data/categories.ts`, `src/pages/Categories.tsx` + tests
   - Depends on: T17
-  - Acceptance: spending per category for the month and year (daily + card purchases, statement payments excluded); comparison with previous month and average; top 5 categories
+  - Acceptance: spending per category for the month and year (daily + card purchases, statement payments excluded); comparison with previous month and average; top 5 categories; categories get a flag essential|superfluous (migration; defaults: essential Supermercado, Farmácia, Transporte, Casa, Cuidado pessoal, Outros; superfluous Restaurante/iFood/Padaria, Lazer, Compras online, Assinaturas; new categories default to essential), editable in Categorias with a switch; Relatórios tab "Onde economizar": superfluous total for the month and its trend (vs previous month and average), top superfluous categories, savings simulation per category ("Cortando 30% de <categoria>: R$ X/mês, R$ Y/ano", based on the category's monthly average); fake-data tests for the superfluous total and the simulation
 
 ## Phase 4 — History and goals
 - [ ] T20 ∥ — Spreadsheet parser → CSV
@@ -123,7 +131,7 @@ Legend: [ ] todo · [~] in progress · [x] done · ∥ can run in parallel
   - Scope: Jan/2024–Nov/2026 only (ADR-023); refuses rows from Dec/2026 on
   - Acceptance: writes one-off entries per month into the household; card statements up to Nov/2026 as pre-loaded statements per card; history "uncategorized"; idempotent (running twice does not duplicate, by import_batch); `--dry-run` shows what it would do; manual check: Nov/2026 in the app matches the spreadsheet
 - [ ] T22 — Success-metric panel
-  - Files: `src/domain/goals.ts` + test, `src/components/GoalPanel.tsx` + test, `supabase/migrations/0006_goals.sql`
+  - Files: `src/domain/goals.ts` + test, `src/components/GoalPanel.tsx` + test, `supabase/migrations/0007_goals.sql`
   - Depends on: T17, T21
   - Acceptance: goals table (name, metric, baseline start/end month, target %, deadline month); defaults from @SCOPE.md: card statements −80%, cards + daily −50% (baseline Jul–Dec/2026 average, deadline Jun/2027), savings ≥ 15% of personal income for 3 consecutive months, unidentified ≤ 5% of envelope; baseline computed from history, never typed; each goal shows baseline, current month, % change and on-track/off-track status; fake-data test: baseline 10,000.00, current 3,000.00 → −70%, target −80% → off-track; panel on the dashboard
 
@@ -138,12 +146,13 @@ Legend: [ ] todo · [~] in progress · [x] done · ∥ can run in parallel
   - Acceptance: rewrite to index.html; `npm run build` without errors; env vars on Vercel (no secret key); *.vercel.app URL in Supabase Redirect URLs; login works on the phone
 
 ## Post-MVP (suggested order)
-- [ ] T25 — PWA (home-screen icon, opens directly)
+- [ ] T25 — PWA (home-screen icon, opens directly); replace re-login after auto-logout with passkey/biometric unlock (ADR-028)
 - [ ] T26 — Insights: category trends, overspend alert before month end
 - [ ] T27 — Card statement import (CSV/OFX)
 - [ ] T28 — Read-only Open Finance (ADR first: aggregator, cost, LGPD)
 - [ ] T29 — Public sign-up and multiple households
 - [ ] T30 — Investments (BTC, fixed income)
+- [ ] T31 — AI savings coach: suggests strategies from superfluous spending (ADR first: model, cost, privacy)
 
 ---
 
