@@ -78,14 +78,15 @@ Legend: [ ] todo · [~] in progress · [x] done · ∥ can run in parallel
   - Done: also `src/domain/spending.ts` + test (statement payment is not category spending), `src/components/CardSheets.tsx`, `src/components/InstallmentPicker.tsx`, `src/components/CardSection.tsx` + test (Mês → Cartões), "Pago com" a card + Parcelas in `QuickExpense`, Cartões section in Contas, route `/contas/cartoes/:id` (`?fatura=YYYY-MM`), `transactionOrigin` → `purchase` (ADR-022); no migration
   - Pre-loaded statements entered manually (card detail → "Faturas já existentes"), not imported (ADR-023)
   - T12 follow-up done: BottomSheet centered dialog from 600px; card form wording; "Editar cartão" with delete or archive (`updateCard`, `removeCard`); "Faturas já existentes" add/edit/delete, one per card per month (`updatePreloadedStatement`, `deletePreloadedStatement`), shown as "Parcelas anteriores"; new "Pagar fatura" text (ADR-024); no migration
-- [ ] T13 — Tithe and offering
-  - Files: `src/domain/tithe.ts` + test, `src/components/TitheSection.tsx`
-  - Depends on: T08
-  - Acceptance: tithe = 10% of (owner's salary + net profit) by default, base configurable per household; fake-data test: personal income 8,000.00 → 800.00; base 1,234.55 → 123.46 (round half up); "no tithe" month sets it to zero; not manually editable; one-off offering; marking paid creates an expense in checking
+- [x] T13 — Percentage-based items; tithe as a configurable item
+  - Files: `supabase/migrations/0005_percent_items.sql`, `src/domain/percent.ts` + test, `src/domain/recurrence.ts`, `src/data/recurring.ts`, `src/data/monthEntries.ts`, `src/data/household.ts` + tests, `src/ui/ItemFormSheet.tsx`, `src/ui/EditAmountSheet.tsx`, `src/components/ExpenseSection.tsx`, `src/components/IncomeSection.tsx`, `src/pages/HouseholdSettings.tsx` + tests
+  - Depends on: T08, T10
+  - Acceptance: recurring_items gets amount_type (fixed|percent), percent (basis points), base (gross_revenue|net_profit|personal_income) and, for outflows, budget_group (fixed|contributions|other) (ADR-026); business costs may only use gross_revenue, personal outflows net_profit or personal_income; the percent amount is computed per month from that month's base, rounded half up; fake-data tests: 10% of personal income 8,000.00 → 800.00, DAS 6% of revenue 10,000.00 → 600.00; a % item recalculates when its base changes in that month; "Pular este mês" sets that month to 0 and no other; "Alterar % a partir deste mês" changes the % from a month on; ItemFormSheet "Valor: Fixo | % de…" with a base select; row caption "10% da renda pessoal"; Mês → Saídas: Contribuições card (only when it has items) with InfoTip "Doações, dízimo e contribuições. Opcional."; paid → expense in checking (ADR-018); Mais → Configurações do lar: envelope amount only; no tithe item seeded
+  - Done: also `src/components/planItemActions.ts` (edit/create shared by Entradas and Saídas), `isSkipped`/`currentPercent` in `src/domain/recurrence.ts`, `outflowGroup` in `src/domain/outflows.ts`, `changePercentFrom` in `src/data/recurring.ts`, `skipMonth` in `src/data/monthEntries.ts`, `updateEnvelope` in `src/data/household.ts`, route `/mais/lar`; one-off outflows carry `budget_group` too (a one-off offering); migration 0005 renames the budget group and drops `households.tithe_base`, `month_settings.no_tithe`/`offering_cents` (ADR-026)
 - [ ] T14 — Budget
   - Files: `src/domain/budget.ts` + test, `src/data/budget.ts`, `src/components/BudgetSection.tsx`
-  - Depends on: T10, T11, T12, T13
-  - Acceptance: base = planned personal income; groups and default %: Fixed 28, Cards 25, Daily 22, Tithe/Offering 10, Savings 15, Other 0 (global + monthly override, editable, sum = 100); per group: allocated, planned, paid, leftover (allocated − planned); alert when planned > allocated; economic balance = personal income − total planned; fake-data test: base 8,000.00, Fixed 28% → allocated 2,240.00
+  - Depends on: T10, T11, T12, T13 (percentage items)
+  - Acceptance: base = planned personal income; groups and default %: Fixed 28, Cards 25, Daily 22, Contributions 10 (hidden when it has no items; its % then counts as unallocated), Savings 15, Other 0 (global + monthly override, editable, sum = 100); per group: allocated, planned, paid, leftover (allocated − planned); alert when planned > allocated; economic balance = personal income − total planned; fake-data test: base 8,000.00, Fixed 28% → allocated 2,240.00; `src/domain/projection.ts` pure and tested (fake data): month-end cash projection (ADR-025), shown at top of Plano
 - [ ] T15 — Month close
   - Files: `src/components/MonthClose.tsx` + test
   - Depends on: T14
@@ -99,7 +100,7 @@ Legend: [ ] todo · [~] in progress · [x] done · ∥ can run in parallel
 - [ ] T17 — Monthly dashboard (home screen)
   - Files: `src/pages/Dashboard.tsx` + test
   - Depends on: T14, T16
-  - Acceptance: personal income; planned × paid per group; checking balance and envelope remaining; savings boxes with goal; unpaid items; month's "unidentified"; economic balance; month navigation
+  - Acceptance: personal income; planned × paid per group; checking balance and envelope remaining; savings boxes with goal; unpaid items; month's "unidentified"; economic balance; month navigation; projection card first on Início (@design/SCREENS.md)
 - [ ] T18 ∥ — Yearly view
   - Files: `src/pages/Year.tsx` + test
   - Depends on: T17
@@ -121,7 +122,7 @@ Legend: [ ] todo · [~] in progress · [x] done · ∥ can run in parallel
   - Scope: Jan/2024–Nov/2026 only (ADR-023); refuses rows from Dec/2026 on
   - Acceptance: writes one-off entries per month into the household; card statements up to Nov/2026 as pre-loaded statements per card; history "uncategorized"; idempotent (running twice does not duplicate, by import_batch); `--dry-run` shows what it would do; manual check: Nov/2026 in the app matches the spreadsheet
 - [ ] T22 — Success-metric panel
-  - Files: `src/domain/goals.ts` + test, `src/components/GoalPanel.tsx` + test, `supabase/migrations/0005_goals.sql`
+  - Files: `src/domain/goals.ts` + test, `src/components/GoalPanel.tsx` + test, `supabase/migrations/0006_goals.sql`
   - Depends on: T17, T21
   - Acceptance: goals table (name, metric, baseline start/end month, target %, deadline month); defaults from @SCOPE.md: card statements −80%, cards + daily −50% (baseline Jul–Dec/2026 average, deadline Jun/2027), savings ≥ 15% of personal income for 3 consecutive months, unidentified ≤ 5% of envelope; baseline computed from history, never typed; each goal shows baseline, current month, % change and on-track/off-track status; fake-data test: baseline 10,000.00, current 3,000.00 → −70%, target −80% → off-track; panel on the dashboard
 

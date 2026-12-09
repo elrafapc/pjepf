@@ -16,10 +16,10 @@ Replace a household's monthly finance spreadsheet with a mobile-first web app th
 - [ ] Checking account: receives personal income; computed balance; weekly reconciliation (real balance − recorded = "unidentified")
 - [ ] Savings boxes (Emergency fund, Surplus...): opening balance, bank, goal, deposit, yield; withdrawal only with a mandatory reason, highlighted
 - [ ] Credit cards: one-time or installment purchase spreads across future statements; existing statements pre-loaded; reconciliation with the real statement
-- [ ] Outflows from checking: fixed expenses, card payments, daily spending (logged one by one, with category), other outflows, tithe/offering
+- [ ] Outflows from checking: fixed expenses, card payments, daily spending (logged one by one, with category), other outflows, contributions (e.g. tithe, offerings, donations)
 - [ ] Default categories (based on the "Analise Cartão" sheet), editable; shared by daily spending and cards
-- [ ] Automatic tithe = 10% of (owner's salary + net profit); "no tithe" month; one-off offering
-- [ ] Percentage budget (Fixed, Cards, Daily, Tithe/Offering, Savings, Other; global default + monthly override): allocated, planned, paid, leftover; overspend alert; month close suggests moving leftover to a savings box
+- [ ] Optional percentage-based items: any recurring item can be a fixed amount or a % of a base computed each month (business costs: gross revenue; personal outflows: net profit or personal income), e.g. a tithe of 10% of personal income or a business tax of 6% of revenue; skip a single month; change the % from a month on
+- [ ] Percentage budget (Fixed, Cards, Daily, Contributions, Savings, Other; Contributions shown only when it has items; global default + monthly override): allocated, planned, paid, leftover; overspend alert; month close suggests moving leftover to a savings box
 - [ ] Non-card debts: monthly outstanding balance, linked payments, evolution
 - [ ] Monthly dashboard with success-metric progress, yearly view (months × groups), spending by category
 - [ ] Import 2024–2026 history from NEW_FINANCE_SHEET.xlsx (3 layouts) + 2027 future card statements
@@ -37,7 +37,7 @@ Replace a household's monthly finance spreadsheet with a mobile-first web app th
 - Cost: free tiers
 
 ## Definition of done
-- Dec/2026 in the app matches the spreadsheet (revenue, costs, fixed, cards), with tithe and budget under the new rules
+- Dec/2026 in the app matches the spreadsheet (revenue, costs, fixed, cards), with contributions and budget under the new rules
 - A 3-installment purchase shows up on the next 3 statements (test)
 - Logging a daily expense on the phone takes at most 3 taps after opening the app
 - Editing one month never changes another (automated test)

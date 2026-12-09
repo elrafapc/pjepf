@@ -163,7 +163,7 @@ async function checkFinanceTables(
     {
       table: 'month_settings',
       row: (v) => ({ household_id: hid, month: month(v) }),
-      update: { no_tithe: true },
+      update: { envelope_cents: 500000 },
     },
   ]
 

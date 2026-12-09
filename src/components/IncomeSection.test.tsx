@@ -11,10 +11,12 @@ const entries = vi.hoisted(() => ({
   markPending: vi.fn(),
   overrideAmount: vi.fn(),
   renameItem: vi.fn(),
+  skipMonth: vi.fn(),
   updateOneOffAmount: vi.fn(),
 }))
 const recurring = vi.hoisted(() => ({
   changeAmountFrom: vi.fn(),
+  changePercentFrom: vi.fn(),
   createRecurringItem: vi.fn(),
   endRecurringItem: vi.fn(),
 }))
@@ -42,6 +44,10 @@ function item(overrides: Partial<MonthItem>): MonthItem {
     transactionId: null,
     isOwnerSalary: false,
     categoryId: null,
+    amountType: 'fixed',
+    percent: null,
+    base: null,
+    budgetGroup: null,
     ...overrides,
   }
 }
@@ -112,10 +118,10 @@ describe('IncomeSection', () => {
       ['Custos do CNPJ', 'Tudo que a empresa paga, incluindo o pró-labore.'],
       [
         'Entradas pessoais',
-        'Dinheiro que cai direto na sua conta, fora da empresa (ex.: reembolsos). Não entra no dízimo nem no planejamento.',
+        'Dinheiro que cai direto na sua conta, fora da empresa (ex.: reembolsos). Não entra no planejamento nem nos itens em % da renda.',
       ],
       ['Saldo final', 'Receitas − custos do CNPJ. É o lucro que vai para a sua conta.'],
-      ['Renda pessoal', 'Pró-labore + saldo final. Base do dízimo e do planejamento.'],
+      ['Renda pessoal', 'Pró-labore + saldo final. Base do planejamento e dos itens em % da renda.'],
     ]
     for (const [title, body] of help) {
       fireEvent.click(screen.getByRole('button', { name: `Ajuda: ${title}` }))
@@ -309,7 +315,6 @@ describe('IncomeSection', () => {
       defaultAmountCents: 1_000_000,
       startMonth: MONTH,
       endMonth: null,
-      isOwnerSalary: false,
     })
 
     const template = {
@@ -378,5 +383,19 @@ describe('IncomeSection', () => {
     fireEvent.click(sheet.getByRole('button', { name: 'Salvar' }))
     expect(await sheet.findByRole('alert')).toHaveTextContent('Não foi possível salvar')
     expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+
+  it('shows a percent business cost with its caption (ADR-026)', () => {
+    const das = item({
+      recurringItemId: 'item-8',
+      kind: 'business_cost',
+      name: 'DAS',
+      amountCents: 60_000,
+      amountType: 'percent',
+      percent: 600,
+      base: 'gross_revenue',
+    })
+    render(<IncomeSection month={MONTH} householdId={HOUSEHOLD} items={[revenue, das]} onChanged={vi.fn()} />)
+    expect(screen.getByText('6% da receita do CNPJ')).toBeInTheDocument()
   })
 })

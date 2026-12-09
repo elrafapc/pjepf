@@ -1,7 +1,7 @@
 # Finanças
 
 ## What it is
-Household finance manager (2 users, same view): business income, checking account, savings boxes, credit cards with installments, recurring expenses, tithe, percentage budget, debts and goals. Scope: @SCOPE.md
+Household finance manager (2 users, same view): business income, checking account, savings boxes, credit cards with installments, recurring expenses (fixed or % of a base, e.g. a tithe), percentage budget, debts and goals. Scope: @SCOPE.md
 
 ## Stack
 - Vite + React + TypeScript + React Router
@@ -19,7 +19,7 @@ Household finance manager (2 users, same view): business income, checking accoun
 
 ## Structure
 - `src/data/` — ALL Supabase access. The UI never imports the Supabase client.
-- `src/domain/` — pure, 100% tested rules: money, month, recurrence, business, tithe, installments, balances, budget, goals
+- `src/domain/` — pure, 100% tested rules: money, month, recurrence, business, percent, installments, balances, budget, goals
 - `src/ui/` — design tokens (generated CSS) and the UI kit; screens build only from it
 - `src/pages/`, `src/components/` — screens and screen sections
 - `design/` — tokens.json, DESIGN.md (rules + UI kit), SCREENS.md (screen specs)
@@ -40,7 +40,7 @@ Household finance manager (2 users, same view): business income, checking accoun
 ## Conventions
 - Money in integer cents in the database and domain; format only in the UI (Intl pt-BR, BRL).
 - Month = date of day 1 (`2026-12-01`); use helpers from `src/domain/month.ts`.
-- Nothing computed is stored (balances, statements, tithe, budget, goal progress).
+- Nothing computed is stored (balances, statements, percent item amounts, budget, goal progress).
 - Account/savings balances change only through transactions; never an editable field.
 - Editing a month never changes another; amount changes are always "from month X on".
 - Every table has `household_id` + RLS via `is_member()`; a table without RLS does not pass.

@@ -1,19 +1,10 @@
 import { useRef, useState } from 'react'
 import type { Month } from '../domain/month.ts'
-import { isOutflow, outflowTotals, type OutflowKind } from '../domain/outflows.ts'
-import type { MonthItem } from '../domain/recurrence.ts'
+import { isOutflow, outflowGroup, outflowTotals, type OutflowKind } from '../domain/outflows.ts'
+import type { MonthItem, OutflowGroup } from '../domain/recurrence.ts'
 import { NoCheckingAccountError } from '../data/accounts.ts'
-import {
-  clearOverride,
-  createOneOff,
-  deleteOneOff,
-  markDone,
-  markPending,
-  overrideAmount,
-  renameItem,
-  updateOneOffAmount,
-} from '../data/monthEntries.ts'
-import { changeAmountFrom, createRecurringItem, endRecurringItem } from '../data/recurring.ts'
+import { deleteOneOff, markDone, markPending } from '../data/monthEntries.ts'
+import { createPlanItem, editableItem, itemCaption, saveItemEdit } from './planItemActions.ts'
 import { Badge } from '../ui/Badge.tsx'
 import { Button } from '../ui/Button.tsx'
 import { Card } from '../ui/Card.tsx'
@@ -24,20 +15,32 @@ import { InfoTip } from '../ui/InfoTip.tsx'
 import { ItemFormSheet, type ItemFormValues } from '../ui/ItemFormSheet.tsx'
 import { ItemRow } from '../ui/ItemRow.tsx'
 
-type Group = { kind: OutflowKind; title: string; newTitle: string; help: string }
+/** A card of the tab: one budget group (ADR-026); new items get its kind and, for contributions, the group. */
+type Group = { group: OutflowGroup; kind: OutflowKind; title: string; newTitle: string; help: string; optional?: boolean }
 
 const GROUPS: Group[] = [
   {
+    group: 'fixed',
     kind: 'fixed',
     title: 'Fixas',
     newTitle: 'Nova despesa fixa',
     help: 'Contas que se repetem todo mês (financiamento, escola, energia...).',
   },
   {
+    group: 'other',
     kind: 'other_outflow',
     title: 'Outras saídas',
     newTitle: 'Nova saída',
     help: 'Pagamentos fora do dia a dia e dos cartões: dívidas, presentes, imprevistos.',
+  },
+  {
+    group: 'contributions',
+    kind: 'other_outflow',
+    title: 'Contribuições',
+    newTitle: 'Nova contribuição',
+    help: 'Doações, dízimo e contribuições. Opcional.',
+    // Shown only when the month has items; otherwise a button below the cards adds the first one.
+    optional: true,
   },
 ]
 
@@ -49,6 +52,7 @@ const text = {
   empty: 'Nenhum item neste mês.',
   add: 'Adicionar',
   addIn: (title: string) => `Adicionar em ${title}`,
+  addContribution: 'Adicionar contribuição',
   recurring: 'Recorrente',
   oneOff: 'Avulso',
   paidNote: (paid: string, toPay: string) => `Pago ${paid} · falta pagar ${toPay}`,
@@ -72,12 +76,13 @@ export type ExpenseSectionProps = {
 }
 
 /**
- * "Saídas" tab: Fixas and Outras saídas with planned and paid totals (SCREENS.md §2).
- * Marking an item paid takes it out of the checking account; undo puts it back (ADR-018).
+ * "Saídas" tab: Fixas, Outras saídas and, when it has items, Contribuições (ADR-026), with planned
+ * and paid totals (SCREENS.md §2). Marking an item paid takes it out of the checking account;
+ * undo puts it back (ADR-018).
  */
 export default function ExpenseSection({ month, householdId, items, onChanged }: ExpenseSectionProps) {
   const [editing, setEditing] = useState<MonthItem | null>(null)
-  const [adding, setAdding] = useState<OutflowKind | null>(null)
+  const [adding, setAdding] = useState<OutflowGroup | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const running = useRef(false)
@@ -103,26 +108,8 @@ export default function ExpenseSection({ month, householdId, items, onChanged }:
     }
   }
 
-  async function saveAmount(item: MonthItem, scope: EditScope, cents: number, name: string) {
-    const itemId = item.recurringItemId
-    const amountChanged = cents !== item.amountCents
-    const ok = await run(async () => {
-      // Renaming touches the item (all months), never the amount history.
-      if (scope !== 'end_from_month' && name !== item.name) await renameItem(item, name)
-      if (itemId === null) {
-        if (item.entryId === null) throw new Error('One-off without entry')
-        if (amountChanged) await updateOneOffAmount(item.entryId, cents)
-      } else if (scope === 'month') {
-        // An unchanged amount must not pin this month with an override.
-        if (amountChanged) await overrideAmount(itemId, item.month, cents)
-      } else if (scope === 'from_month') {
-        await changeAmountFrom(itemId, item.month, cents)
-        // A single-month override would hide the new amount in this month.
-        if (item.amountSource === 'entry') await clearOverride(itemId, item.month)
-      } else {
-        await endRecurringItem(itemId, item.month)
-      }
-    })
+  async function saveAmount(item: MonthItem, scope: EditScope, value: number, name: string) {
+    const ok = await run(() => saveItemEdit(item, scope, value, name))
     if (ok) setEditing(null)
   }
 
@@ -133,24 +120,17 @@ export default function ExpenseSection({ month, householdId, items, onChanged }:
     if (ok) setEditing(null)
   }
 
-  async function addItem(kind: OutflowKind, values: ItemFormValues) {
-    const ok = await run(() =>
-      values.recurring
-        ? createRecurringItem(householdId, {
-            kind,
-            name: values.name,
-            defaultAmountCents: values.amount,
-            startMonth: values.startMonth,
-            endMonth: values.endMonth,
-          })
-        : createOneOff(householdId, { month: values.startMonth, kind, name: values.name, amountCents: values.amount }),
-    )
+  async function addItem(group: Group, values: ItemFormValues) {
+    // Fixas and Outras saídas take their group from the kind; contributions store it.
+    const ok = await run(() => createPlanItem(householdId, group.kind, values, group.optional ? group.group : null))
     if (ok) setAdding(null)
   }
 
   const total = outflowTotals(outflows)
   const sheetOpen = editing !== null || adding !== null
-  const addingGroup = GROUPS.find((group) => group.kind === adding)
+  const addingGroup = GROUPS.find((group) => group.group === adding)
+  const itemsOf = (group: Group) => outflows.filter((item) => outflowGroup(item) === group.group)
+  const hiddenOptional = GROUPS.filter((group) => group.optional && itemsOf(group).length === 0)
 
   return (
     <section aria-label={text.title} className="month-screen">
@@ -166,11 +146,12 @@ export default function ExpenseSection({ month, householdId, items, onChanged }:
       )}
 
       {GROUPS.map((group) => {
-        const groupItems = outflows.filter((item) => item.kind === group.kind)
-        const totals = outflowTotals(groupItems, [group.kind])
+        const groupItems = itemsOf(group)
+        if (group.optional && groupItems.length === 0) return null
+        const totals = outflowTotals(groupItems)
         return (
           <Card
-            key={group.kind}
+            key={group.group}
             title={group.title}
             help={<InfoTip title={group.title} text={group.help} />}
             aside={<span className="num">{formatAmount(totals.plannedCents)}</span>}
@@ -185,6 +166,7 @@ export default function ExpenseSection({ month, householdId, items, onChanged }:
                     name={item.name}
                     amount={item.amountCents}
                     status={item.status === 'done' ? 'paid' : 'pending'}
+                    meta={itemCaption(item)}
                     badge={<Badge>{item.recurringItemId === null ? text.oneOff : text.recurring}</Badge>}
                     onToggle={() => void run(() => (item.status === 'done' ? markPending(item) : markDone(item)))}
                     onEditAmount={() => {
@@ -208,7 +190,7 @@ export default function ExpenseSection({ month, householdId, items, onChanged }:
               disabled={busy}
               onClick={() => {
                 setError(null)
-                setAdding(group.kind)
+                setAdding(group.group)
               }}
             >
               <PlusIcon size={20} />
@@ -218,9 +200,24 @@ export default function ExpenseSection({ month, householdId, items, onChanged }:
         )
       })}
 
+      {hiddenOptional.map((group) => (
+        <Button
+          key={group.group}
+          variant="ghost"
+          disabled={busy}
+          onClick={() => {
+            setError(null)
+            setAdding(group.group)
+          }}
+        >
+          <PlusIcon size={20} />
+          {text.addContribution}
+        </Button>
+      ))}
+
       <EditAmountSheet
-        item={editing && { name: editing.name, amount: editing.amountCents, recurring: editing.recurringItemId !== null }}
-        onSave={(scope, cents, name) => editing && void saveAmount(editing, scope, cents, name)}
+        item={editing && editableItem(editing)}
+        onSave={(scope, value, name) => editing && void saveAmount(editing, scope, value, name)}
         onDelete={() => editing && void removeOneOff(editing)}
         deleteMessage={editing?.transactionId ? text.deletePaid : text.deletePending}
         busy={busy}
@@ -235,7 +232,7 @@ export default function ExpenseSection({ month, householdId, items, onChanged }:
         month={month}
         busy={busy}
         error={adding ? error : null}
-        onSave={(values) => adding && void addItem(adding, values)}
+        onSave={(values) => addingGroup && void addItem(addingGroup, values)}
         onClose={() => setAdding(null)}
       />
     </section>

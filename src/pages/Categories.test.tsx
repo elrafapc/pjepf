@@ -20,7 +20,7 @@ const { default: Categories } = await import('./Categories.tsx')
 const { DuplicateCategoryError } = await import('../data/categories.ts')
 
 // Fake values only.
-const household = { id: 'household-1', name: 'Casa', titheBase: 'personal_income', envelopeCents: 600000 }
+const household = { id: 'household-1', name: 'Casa', envelopeCents: 600000 }
 const category = (id: string, name: string, archived = false) => ({ id, householdId: household.id, name, icon: null, archived })
 
 function renderPage() {

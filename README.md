@@ -56,7 +56,7 @@ npm run dev                  # http://127.0.0.1:5173
 
 ```
 src/
-  domain/      pure, tested rules (money, month, recurrence, tithe, installments, balances, budget, goals)
+  domain/      pure, tested rules (money, month, recurrence, percent, installments, balances, budget, goals)
   data/        single access point to Supabase
   pages/       screens
   ui/          design tokens (generated) and UI kit

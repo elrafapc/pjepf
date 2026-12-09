@@ -36,6 +36,9 @@ describe('ItemFormSheet', () => {
     expect(onSave).toHaveBeenCalledWith({
       name: 'Cliente A',
       amount: 100_000,
+      amountType: 'fixed',
+      percent: null,
+      base: null,
       recurring: true,
       startMonth: MONTH,
       endMonth: null,
@@ -78,6 +81,9 @@ describe('ItemFormSheet', () => {
     expect(onSave).toHaveBeenCalledWith({
       name: 'Reembolso',
       amount: 5_000,
+      amountType: 'fixed',
+      percent: null,
+      base: null,
       recurring: false,
       startMonth: '2026-05-01',
       endMonth: null,
@@ -111,5 +117,58 @@ describe('ItemFormSheet', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Não foi possível salvar.')
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
     expect(onClose).toHaveBeenCalled()
+  })
+
+  describe('percent items (ADR-026)', () => {
+    it('offers "Fixo | % de…" only for recurring items whose kind allows a base', () => {
+      const revenue = renderForm('business_revenue')
+      expect(revenue.form.queryByRole('radio', { name: '% de…' })).not.toBeInTheDocument()
+    })
+
+    it('saves an outflow as 10% of personal income by default', () => {
+      const { form, onSave } = renderForm('other_outflow')
+      fireEvent.change(form.getByLabelText('Nome'), { target: { value: 'Dízimo' } })
+      expect(form.getByRole('radio', { name: 'Fixo' })).toHaveAttribute('aria-checked', 'true')
+      fireEvent.click(form.getByRole('radio', { name: '% de…' }))
+      expect(form.queryByLabelText('Valor')).not.toBeInTheDocument()
+      const base = form.getByLabelText('Sobre')
+      expect(within(base).getAllByRole('option').map((option) => option.textContent)).toEqual(['Lucro do CNPJ', 'Renda pessoal'])
+      expect(base).toHaveDisplayValue('Renda pessoal')
+      fireEvent.change(form.getByLabelText('Percentual'), { target: { value: '10' } })
+      fireEvent.click(form.getByRole('button', { name: 'Salvar' }))
+      expect(onSave).toHaveBeenCalledWith(
+        expect.objectContaining({ name: 'Dízimo', amount: 0, amountType: 'percent', percent: 1000, base: 'personal_income', recurring: true }),
+      )
+    })
+
+    it('a business cost can only be a percent of revenue', () => {
+      const { form, onSave } = renderForm('business_cost')
+      fireEvent.change(form.getByLabelText('Nome'), { target: { value: 'DAS' } })
+      fireEvent.click(form.getByRole('radio', { name: '% de…' }))
+      expect(within(form.getByLabelText('Sobre')).getAllByRole('option').map((o) => o.textContent)).toEqual(['Receita do CNPJ'])
+      fireEvent.change(form.getByLabelText('Percentual'), { target: { value: '6' } })
+      fireEvent.click(form.getByRole('button', { name: 'Salvar' }))
+      expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ amountType: 'percent', percent: 600, base: 'gross_revenue' }))
+    })
+
+    it('rejects an invalid percent', () => {
+      const { form, onSave } = renderForm('fixed')
+      fireEvent.change(form.getByLabelText('Nome'), { target: { value: 'X' } })
+      fireEvent.click(form.getByRole('radio', { name: '% de…' }))
+      fireEvent.change(form.getByLabelText('Percentual'), { target: { value: '120' } })
+      fireEvent.click(form.getByRole('button', { name: 'Salvar' }))
+      expect(form.getByText('Informe um percentual entre 0,01 e 100.')).toBeInTheDocument()
+      expect(onSave).not.toHaveBeenCalled()
+    })
+
+    it('a one-off is always a fixed amount', () => {
+      const { form, onSave } = renderForm('other_outflow')
+      fireEvent.click(form.getByRole('radio', { name: '% de…' }))
+      fireEvent.click(form.getByRole('radio', { name: 'Só uma vez' }))
+      expect(form.queryByRole('radio', { name: '% de…' })).not.toBeInTheDocument()
+      fill(form, 'Oferta', '5000')
+      fireEvent.click(form.getByRole('button', { name: 'Salvar' }))
+      expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ amount: 5000, amountType: 'fixed', percent: null, base: null }))
+    })
   })
 })

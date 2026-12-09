@@ -7,11 +7,18 @@
 //   3. the item's default amount
 // A recurring item outside [start_month, end_month] is hidden, even if an entry exists.
 // A one-off entry (no recurring item) appears only in its own month.
+//
+// Percent items (ADR-026): the same precedence picks the percent (latest change carrying a
+// percent, else the item's percent); the amount is then computed from the month's base by
+// resolvePercentAmounts (src/domain/percent.ts), unless the month entry sets an amount (0 = skipped).
 
 import { compareMonths, isBetween, type Month } from './month.ts'
+import { resolvePercentAmounts, type AmountType, type PercentBase } from './percent.ts'
 
 export type ItemKind = 'business_revenue' | 'business_cost' | 'personal_income' | 'fixed' | 'other_outflow'
 export type EntryStatus = 'pending' | 'done'
+/** Budget group of an outflow; null = by kind (see outflowGroup in outflows.ts). */
+export type OutflowGroup = 'fixed' | 'contributions' | 'other'
 
 // Input shapes use the database column names, so rows from src/data/types.ts fit as they are.
 export type RecurringItemInput = {
@@ -23,12 +30,20 @@ export type RecurringItemInput = {
   end_month: Month | null
   is_owner_salary: boolean
   category_id: string | null
+  /** Omitted = fixed. */
+  amount_type?: AmountType
+  /** Basis points; percent items only. */
+  percent?: number | null
+  base?: PercentBase | null
+  budget_group?: OutflowGroup | null
 }
 
+/** A change carries an amount (fixed items) or a percent (percent items). */
 export type RecurringAmountInput = {
   recurring_item_id: string
   from_month: Month
-  amount_cents: number
+  amount_cents: number | null
+  percent?: number | null
 }
 
 export type MonthEntryInput = {
@@ -40,6 +55,7 @@ export type MonthEntryInput = {
   amount_cents: number | null
   status: EntryStatus
   transaction_id: string | null
+  budget_group?: OutflowGroup | null
 }
 
 /** Where a month item's amount came from. */
@@ -59,6 +75,17 @@ export type MonthItem = {
   transactionId: string | null
   isOwnerSalary: boolean
   categoryId: string | null
+  amountType: AmountType
+  /** Basis points in effect this month; null for fixed items. */
+  percent: number | null
+  base: PercentBase | null
+  /** Null = by kind. */
+  budgetGroup: OutflowGroup | null
+}
+
+/** A percent item set to 0 for its month ("Pular este mês"). */
+export function isSkipped(item: Pick<MonthItem, 'amountType' | 'amountSource' | 'amountCents'>): boolean {
+  return item.amountType === 'percent' && item.amountSource === 'entry' && item.amountCents === 0
 }
 
 /** Amount for a recurring item in a month, ignoring entries: latest change on or before it, else the default. */
@@ -69,18 +96,36 @@ export function currentAmount(
 ): { amountCents: number; source: 'amount_change' | 'default' } {
   let latest: RecurringAmountInput | undefined
   for (const change of amounts) {
-    if (change.recurring_item_id !== item.id) continue
+    if (change.recurring_item_id !== item.id || change.amount_cents === null) continue
     if (compareMonths(change.from_month, month) > 0) continue
     if (!latest || compareMonths(change.from_month, latest.from_month) > 0) latest = change
   }
-  return latest
+  return latest?.amount_cents != null
     ? { amountCents: latest.amount_cents, source: 'amount_change' }
     : { amountCents: item.default_amount_cents, source: 'default' }
 }
 
+/** Percent for a percent item in a month: latest change carrying a percent on or before it, else the item's. */
+export function currentPercent(
+  month: Month,
+  item: Pick<RecurringItemInput, 'id' | 'percent'>,
+  amounts: readonly RecurringAmountInput[],
+): { percent: number | null; source: 'amount_change' | 'default' } {
+  let latest: RecurringAmountInput | undefined
+  for (const change of amounts) {
+    if (change.recurring_item_id !== item.id || change.percent == null) continue
+    if (compareMonths(change.from_month, month) > 0) continue
+    if (!latest || compareMonths(change.from_month, latest.from_month) > 0) latest = change
+  }
+  return latest?.percent != null
+    ? { percent: latest.percent, source: 'amount_change' }
+    : { percent: item.percent ?? null, source: 'default' }
+}
+
 /**
  * Items of a month: active recurring items (in the given order), then that month's one-offs
- * (in the given order). Entries and amount changes from other months are ignored.
+ * (in the given order). Entries and amount changes from other months are ignored. Percent items
+ * get their amount from the month's base.
  */
 export function buildMonth(
   month: Month,
@@ -99,7 +144,11 @@ export function buildMonth(
   for (const item of items) {
     if (!isBetween(month, item.start_month, item.end_month)) continue
     const entry = entryByItem.get(item.id)
-    const fallback = currentAmount(month, item, amounts)
+    const amountType = item.amount_type ?? 'fixed'
+    const percent = amountType === 'percent' ? currentPercent(month, item, amounts) : null
+    const fallback = percent
+      ? { amountCents: 0, source: percent.source }
+      : currentAmount(month, item, amounts)
     const override = entry?.amount_cents ?? null
     result.push({
       month,
@@ -113,6 +162,10 @@ export function buildMonth(
       transactionId: entry?.transaction_id ?? null,
       isOwnerSalary: item.is_owner_salary,
       categoryId: item.category_id,
+      amountType,
+      percent: percent?.percent ?? null,
+      base: amountType === 'percent' ? (item.base ?? null) : null,
+      budgetGroup: item.budget_group ?? null,
     })
   }
 
@@ -133,8 +186,12 @@ export function buildMonth(
       transactionId: entry.transaction_id,
       isOwnerSalary: false,
       categoryId: null,
+      amountType: 'fixed',
+      percent: null,
+      base: null,
+      budgetGroup: entry.budget_group ?? null,
     })
   }
 
-  return result
+  return resolvePercentAmounts(result)
 }

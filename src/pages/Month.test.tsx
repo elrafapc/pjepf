@@ -34,7 +34,7 @@ vi.mock('../components/CardSection.tsx', () => ({
 const { default: Month } = await import('./Month.tsx')
 
 // Fake values only.
-const household = { id: 'household-1', name: 'Casa', titheBase: 'personal_income', envelopeCents: 600000 }
+const household = { id: 'household-1', name: 'Casa', envelopeCents: 600000 }
 
 function renderAt(path: string) {
   return render(

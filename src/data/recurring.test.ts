@@ -4,9 +4,8 @@ import { createFakeSupabase, type FakeSupabase } from '../test/fakeSupabase.ts'
 const db = vi.hoisted(() => ({ fake: undefined as unknown as FakeSupabase }))
 vi.mock('./client.ts', () => ({ getClient: () => db.fake.client }))
 
-const { changeAmountFrom, createRecurringItem, endRecurringItem, getRecurringItem, updateRecurringItem } = await import(
-  './recurring.ts'
-)
+const { changeAmountFrom, changePercentFrom, createRecurringItem, endRecurringItem, getRecurringItem, updateRecurringItem } =
+  await import('./recurring.ts')
 const { getMonth } = await import('./monthEntries.ts')
 
 // Fake values only.
@@ -45,6 +44,10 @@ describe('createRecurringItem', () => {
       endMonth: null,
       isOwnerSalary: false,
       categoryId: null,
+      amountType: 'fixed',
+      percent: null,
+      base: null,
+      budgetGroup: null,
     })
     expect(db.fake.tables.recurring_items).toHaveLength(1)
   })
@@ -130,7 +133,7 @@ describe('changeAmountFrom', () => {
   it('applies from the month on and not before', async () => {
     const { id } = await createRent()
     const change = await changeAmountFrom(id, '2026-06-01', 130000)
-    expect(change).toEqual({ id: expect.any(String), recurringItemId: id, fromMonth: '2026-06-01', amountCents: 130000 })
+    expect(change).toEqual({ id: expect.any(String), recurringItemId: id, fromMonth: '2026-06-01', amountCents: 130000, percent: null })
     expect(await amountIn('2026-05-01')).toEqual([100000])
     expect(await amountIn('2026-06-01')).toEqual([130000])
     expect(await amountIn('2027-02-01')).toEqual([130000])
@@ -211,5 +214,100 @@ describe('endRecurringItem', () => {
     const { id } = await createRent()
     db.fake.failNext('boom', { op: 'update' })
     await expect(endRecurringItem(id, '2026-10-01')).rejects.toThrow('Failed to end recurring item: boom')
+  })
+})
+
+describe('percent items (ADR-026)', () => {
+  function createDas() {
+    return createRecurringItem(HOUSEHOLD, {
+      kind: 'business_cost',
+      name: 'DAS',
+      defaultAmountCents: 999,
+      startMonth: '2026-01-01',
+      amountType: 'percent',
+      percent: 600,
+      base: 'gross_revenue',
+    })
+  }
+
+  function createRevenue(cents: number) {
+    return createRecurringItem(HOUSEHOLD, {
+      kind: 'business_revenue',
+      name: 'Cliente',
+      defaultAmountCents: cents,
+      startMonth: '2026-01-01',
+    })
+  }
+
+  it('stores percent and base, ignoring the default amount', async () => {
+    const das = await createDas()
+    expect(das).toMatchObject({ amountType: 'percent', percent: 600, base: 'gross_revenue', defaultAmountCents: 0 })
+  })
+
+  it('DAS 6% of revenue 10,000.00 → 600.00 in the month', async () => {
+    await createRevenue(1000000)
+    const das = await createDas()
+    const month = await getMonth('2026-03-01')
+    expect(month.find((item) => item.recurringItemId === das.id)?.amountCents).toBe(60000)
+  })
+
+  it('business costs may only use gross revenue; outflows net profit or personal income', async () => {
+    const percent = { name: 'X', defaultAmountCents: 0, startMonth: '2026-01-01', amountType: 'percent' as const, percent: 1000 }
+    await expect(createRecurringItem(HOUSEHOLD, { ...percent, kind: 'business_cost', base: 'personal_income' })).rejects.toThrow(
+      'cannot be a percent',
+    )
+    await expect(createRecurringItem(HOUSEHOLD, { ...percent, kind: 'fixed', base: 'gross_revenue' })).rejects.toThrow(
+      'cannot be a percent',
+    )
+    await expect(createRecurringItem(HOUSEHOLD, { ...percent, kind: 'business_revenue', base: 'gross_revenue' })).rejects.toThrow(
+      'cannot be a percent',
+    )
+    await expect(createRecurringItem(HOUSEHOLD, { ...percent, kind: 'fixed', base: 'net_profit' })).resolves.toMatchObject({
+      base: 'net_profit',
+    })
+    expect(db.fake.tables.recurring_items).toHaveLength(1)
+  })
+
+  it('rejects an invalid percent', async () => {
+    const input = { kind: 'fixed' as const, name: 'X', defaultAmountCents: 0, startMonth: '2026-01-01', amountType: 'percent' as const, base: 'personal_income' as const }
+    await expect(createRecurringItem(HOUSEHOLD, { ...input, percent: 0 })).rejects.toThrow('Invalid percent')
+    await expect(createRecurringItem(HOUSEHOLD, { ...input, percent: 10001 })).rejects.toThrow('Invalid percent')
+    await expect(createRecurringItem(HOUSEHOLD, input)).rejects.toThrow('Invalid percent')
+  })
+
+  it('a budget group only on outflows', async () => {
+    const tithe = await createRecurringItem(HOUSEHOLD, {
+      kind: 'other_outflow',
+      name: 'Dízimo',
+      defaultAmountCents: 0,
+      startMonth: '2026-01-01',
+      amountType: 'percent',
+      percent: 1000,
+      base: 'personal_income',
+      budgetGroup: 'contributions',
+    })
+    expect(tithe.budgetGroup).toBe('contributions')
+    await expect(
+      createRecurringItem(HOUSEHOLD, { kind: 'business_revenue', name: 'X', defaultAmountCents: 1, startMonth: '2026-01-01', budgetGroup: 'other' }),
+    ).rejects.toThrow('Only outflows')
+  })
+
+  it('changes the percent from a month on, never before', async () => {
+    await createRevenue(1000000)
+    const das = await createDas()
+    const change = await changePercentFrom(das.id, '2026-06-01', 800)
+    expect(change).toMatchObject({ fromMonth: '2026-06-01', amountCents: null, percent: 800 })
+    const amount = async (month: string) => (await getMonth(month)).find((item) => item.recurringItemId === das.id)?.amountCents
+    expect(await amount('2026-05-01')).toBe(60000)
+    expect(await amount('2026-06-01')).toBe(80000)
+  })
+
+  it('keeps amounts and percents apart', async () => {
+    const das = await createDas()
+    const rent = await createRent()
+    await expect(changeAmountFrom(das.id, '2026-06-01', 100)).rejects.toThrow('change its percent')
+    await expect(changePercentFrom(rent.id, '2026-06-01', 100)).rejects.toThrow('change its amount')
+    await expect(changePercentFrom(das.id, '2026-06-01', 0)).rejects.toThrow('Invalid percent')
+    expect(db.fake.tables.recurring_amounts ?? []).toHaveLength(0)
   })
 })

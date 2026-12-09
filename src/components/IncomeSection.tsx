@@ -10,19 +10,10 @@ import {
 } from '../domain/business.ts'
 import type { Month } from '../domain/month.ts'
 import type { ItemKind, MonthItem } from '../domain/recurrence.ts'
-import {
-  clearOverride,
-  createOneOff,
-  deleteOneOff,
-  markDone,
-  markPending,
-  overrideAmount,
-  renameItem,
-  updateOneOffAmount,
-} from '../data/monthEntries.ts'
+import { deleteOneOff, markDone, markPending } from '../data/monthEntries.ts'
 import { NoCheckingAccountError } from '../data/accounts.ts'
 import { receiveProfit, undoProfit, type ProfitDistribution } from '../data/profitDistribution.ts'
-import { changeAmountFrom, createRecurringItem, endRecurringItem } from '../data/recurring.ts'
+import { createPlanItem, editableItem, itemCaption, saveItemEdit } from './planItemActions.ts'
 import { Badge } from '../ui/Badge.tsx'
 import { Button } from '../ui/Button.tsx'
 import { Card } from '../ui/Card.tsx'
@@ -56,7 +47,7 @@ const GROUPS: Record<IncomeKind, Group> = {
     kind: 'personal_income',
     title: 'Entradas pessoais',
     newTitle: 'Nova entrada pessoal',
-    help: 'Dinheiro que cai direto na sua conta, fora da empresa (ex.: reembolsos). Não entra no dízimo nem no planejamento.',
+    help: 'Dinheiro que cai direto na sua conta, fora da empresa (ex.: reembolsos). Não entra no planejamento nem nos itens em % da renda.',
     doneLabel: 'Recebido',
   },
 }
@@ -72,7 +63,7 @@ const text = {
   netProfit: 'Saldo final',
   netProfitHelp: 'Receitas − custos do CNPJ. É o lucro que vai para a sua conta.',
   personalIncome: 'Renda pessoal',
-  personalIncomeHelp: 'Pró-labore + saldo final. Base do dízimo e do planejamento.',
+  personalIncomeHelp: 'Pró-labore + saldo final. Base do planejamento e dos itens em % da renda.',
   empty: 'Nenhum item neste mês.',
   add: 'Adicionar',
   addIn: (title: string) => `Adicionar em ${title}`,
@@ -140,26 +131,8 @@ export default function IncomeSection({ month, householdId, items, profit = null
     }
   }
 
-  async function saveAmount(item: MonthItem, scope: EditScope, cents: number, name: string) {
-    const itemId = item.recurringItemId
-    const amountChanged = cents !== item.amountCents
-    const ok = await run(async () => {
-      // Renaming touches the item (all months), never the amount history.
-      if (scope !== 'end_from_month' && name !== item.name) await renameItem(item, name)
-      if (itemId === null) {
-        if (item.entryId === null) throw new Error('One-off without entry')
-        if (amountChanged) await updateOneOffAmount(item.entryId, cents)
-      } else if (scope === 'month') {
-        // An unchanged amount must not pin this month with an override.
-        if (amountChanged) await overrideAmount(itemId, item.month, cents)
-      } else if (scope === 'from_month') {
-        await changeAmountFrom(itemId, item.month, cents)
-        // A single-month override would hide the new amount in this month.
-        if (item.amountSource === 'entry') await clearOverride(itemId, item.month)
-      } else {
-        await endRecurringItem(itemId, item.month)
-      }
-    })
+  async function saveAmount(item: MonthItem, scope: EditScope, value: number, name: string) {
+    const ok = await run(() => saveItemEdit(item, scope, value, name))
     if (ok) setEditing(null)
   }
 
@@ -171,18 +144,7 @@ export default function IncomeSection({ month, householdId, items, profit = null
   }
 
   async function addItem(kind: IncomeKind, values: ItemFormValues) {
-    const ok = await run(() =>
-      values.recurring
-        ? createRecurringItem(householdId, {
-            kind,
-            name: values.name,
-            defaultAmountCents: values.amount,
-            startMonth: values.startMonth,
-            endMonth: values.endMonth,
-            isOwnerSalary: kind === 'business_cost' && values.isOwnerSalary,
-          })
-        : createOneOff(householdId, { month: values.startMonth, kind, name: values.name, amountCents: values.amount }),
-    )
+    const ok = await run(() => createPlanItem(householdId, kind, values))
     if (ok) setAdding(null)
   }
 
@@ -283,8 +245,8 @@ export default function IncomeSection({ month, householdId, items, profit = null
       ))}
 
       <EditAmountSheet
-        item={editing && { name: editing.name, amount: editing.amountCents, recurring: editing.recurringItemId !== null }}
-        onSave={(scope, cents, name) => editing && void saveAmount(editing, scope, cents, name)}
+        item={editing && editableItem(editing)}
+        onSave={(scope, value, name) => editing && void saveAmount(editing, scope, value, name)}
         onDelete={() => editing && void removeOneOff(editing)}
         deleteMessage={editing?.transactionId ? text.deletePaid : text.deletePending}
         busy={busy}
@@ -307,7 +269,9 @@ export default function IncomeSection({ month, householdId, items, profit = null
 }
 
 function metaFor(item: MonthItem) {
-  if (item.isOwnerSalary) return text.ownerSalary
+  const caption = itemCaption(item)
+  if (item.isOwnerSalary) return caption ? `${text.ownerSalary} · ${caption}` : text.ownerSalary
+  if (caption) return caption
   if (item.kind === 'business_revenue' && item.status !== 'done') return text.toReceive
   return undefined
 }

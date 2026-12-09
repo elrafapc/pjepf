@@ -10,10 +10,12 @@ const entries = vi.hoisted(() => ({
   markPending: vi.fn(),
   overrideAmount: vi.fn(),
   renameItem: vi.fn(),
+  skipMonth: vi.fn(),
   updateOneOffAmount: vi.fn(),
 }))
 const recurring = vi.hoisted(() => ({
   changeAmountFrom: vi.fn(),
+  changePercentFrom: vi.fn(),
   createRecurringItem: vi.fn(),
   endRecurringItem: vi.fn(),
 }))
@@ -39,6 +41,10 @@ function item(overrides: Partial<MonthItem>): MonthItem {
     transactionId: null,
     isOwnerSalary: false,
     categoryId: null,
+    amountType: 'fixed',
+    percent: null,
+    base: null,
+    budgetGroup: null,
     ...overrides,
   }
 }
@@ -304,5 +310,110 @@ describe('ExpenseSection', () => {
     fireEvent.click(sheet.getByRole('button', { name: 'Salvar' }))
     expect(await sheet.findByRole('alert')).toHaveTextContent('Não foi possível salvar')
     expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+
+  describe('Contribuições and percent items (ADR-026)', () => {
+    const tithe = item({
+      recurringItemId: 'item-7',
+      kind: 'other_outflow',
+      name: 'Dízimo',
+      amountCents: 80_000,
+      amountType: 'percent',
+      percent: 1000,
+      base: 'personal_income',
+      budgetGroup: 'contributions',
+    })
+
+    it('hides Contribuições without items and offers to add the first one', async () => {
+      renderSection([rent])
+      expect(screen.queryByRole('region', { name: 'Contribuições' })).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Adicionar contribuição' }))
+      const sheet = within(screen.getByRole('dialog', { name: 'Nova contribuição' }))
+      fireEvent.change(sheet.getByLabelText('Nome'), { target: { value: 'Dízimo' } })
+      fireEvent.click(sheet.getByRole('radio', { name: '% de…' }))
+      fireEvent.change(sheet.getByLabelText('Percentual'), { target: { value: '10' } })
+      fireEvent.click(sheet.getByRole('button', { name: 'Salvar' }))
+      await waitFor(() => expect(recurring.createRecurringItem).toHaveBeenCalled())
+      expect(recurring.createRecurringItem).toHaveBeenCalledWith(HOUSEHOLD, {
+        kind: 'other_outflow',
+        name: 'Dízimo',
+        defaultAmountCents: 0,
+        startMonth: MONTH,
+        endMonth: null,
+        amountType: 'percent',
+        percent: 1000,
+        base: 'personal_income',
+        budgetGroup: 'contributions',
+      })
+    })
+
+    it('shows Contribuições with its items, help, caption and totals', () => {
+      renderSection([rent, tithe])
+      const contributions = card('Contribuições')
+      expect(contributions.getByText('Dízimo')).toBeInTheDocument()
+      expect(contributions.getByText('10% da renda pessoal')).toBeInTheDocument()
+      expect(contributions.getByText('Pago R$ 0,00 · falta pagar R$ 800,00')).toBeInTheDocument()
+      expect(card('Outras saídas').queryByText('Dízimo')).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Adicionar contribuição' })).not.toBeInTheDocument()
+      expect(summary('Previsto')).toBe('R$ 2.800,00')
+      fireEvent.click(screen.getByRole('button', { name: 'Ajuda: Contribuições' }))
+      expect(screen.getByText('Doações, dízimo e contribuições. Opcional.')).toBeInTheDocument()
+    })
+
+    it('adds a one-off contribution with its group', async () => {
+      renderSection([tithe])
+      const sheet = openAdd('Contribuições')
+      fireEvent.change(sheet.getByLabelText('Nome'), { target: { value: 'Oferta' } })
+      fireEvent.change(sheet.getByLabelText('Valor'), { target: { value: '5000' } })
+      fireEvent.click(sheet.getByRole('radio', { name: 'Só uma vez' }))
+      fireEvent.click(sheet.getByRole('button', { name: 'Salvar' }))
+      await waitFor(() =>
+        expect(entries.createOneOff).toHaveBeenCalledWith(HOUSEHOLD, {
+          month: MONTH,
+          kind: 'other_outflow',
+          name: 'Oferta',
+          amountCents: 5000,
+          budgetGroup: 'contributions',
+        }),
+      )
+    })
+
+    it('marks a percent item paid through the same path (ADR-018)', async () => {
+      renderSection([tithe])
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Pago: Dízimo' }))
+      await waitFor(() => expect(entries.markDone).toHaveBeenCalledWith(tithe))
+    })
+
+    it('skips this month only', async () => {
+      renderSection([tithe])
+      fireEvent.click(screen.getByRole('button', { name: 'Editar valor de Dízimo' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Pular este mês' }))
+      await waitFor(() => expect(entries.skipMonth).toHaveBeenCalledWith('item-7', MONTH))
+      expect(entries.overrideAmount).not.toHaveBeenCalled()
+      expect(recurring.changePercentFrom).not.toHaveBeenCalled()
+    })
+
+    it('a skipped month shows it and can be calculated again', async () => {
+      renderSection([{ ...tithe, amountCents: 0, amountSource: 'entry', entryId: 'entry-7' }])
+      expect(card('Contribuições').getByText('Pulado este mês')).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Editar valor de Dízimo' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Voltar a calcular este mês' }))
+      await waitFor(() => expect(entries.clearOverride).toHaveBeenCalledWith('item-7', MONTH))
+    })
+
+    it('changes the percent from this month on; an unchanged percent adds no change', async () => {
+      renderSection([tithe])
+      fireEvent.click(screen.getByRole('button', { name: 'Editar valor de Dízimo' }))
+      fireEvent.change(screen.getByLabelText('Alterar % a partir deste mês'), { target: { value: '12' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Salvar' }))
+      await waitFor(() => expect(recurring.changePercentFrom).toHaveBeenCalledWith('item-7', MONTH, 1200))
+
+      vi.clearAllMocks()
+      fireEvent.click(screen.getByRole('button', { name: 'Editar valor de Dízimo' }))
+      fireEvent.change(screen.getByLabelText('Nome'), { target: { value: 'Dízimo da igreja' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Salvar' }))
+      await waitFor(() => expect(entries.renameItem).toHaveBeenCalledWith(tithe, 'Dízimo da igreja'))
+      expect(recurring.changePercentFrom).not.toHaveBeenCalled()
+    })
   })
 })

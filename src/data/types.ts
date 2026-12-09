@@ -1,4 +1,4 @@
-// Row types for the finance schema (supabase/migrations/0002_finance.sql), as PostgREST
+// Row types for the finance schema (supabase/migrations/0002_finance.sql and later), as PostgREST
 // returns them: snake_case columns, bigint cents as number, dates as 'YYYY-MM-DD' strings.
 // The value lists below mirror the database check constraints (types.test.ts keeps them in sync).
 
@@ -32,8 +32,22 @@ export const TRANSACTION_TYPES = [
 ] as const
 export type TransactionType = (typeof TRANSACTION_TYPES)[number]
 
-export const BUDGET_GROUPS = ['fixed', 'cards', 'daily', 'tithe_offering', 'savings', 'other'] as const
+export const BUDGET_GROUPS = ['fixed', 'cards', 'daily', 'contributions', 'savings', 'other'] as const
 export type BudgetGroup = (typeof BUDGET_GROUPS)[number]
+
+// Percentage-based items (0005, ADR-026).
+export const AMOUNT_TYPES = ['fixed', 'percent'] as const
+export type AmountType = (typeof AMOUNT_TYPES)[number]
+
+export const PERCENT_BASES = ['gross_revenue', 'net_profit', 'personal_income'] as const
+export type PercentBase = (typeof PERCENT_BASES)[number]
+
+/** Budget group of an outflow item; null on the row = by kind. */
+export const OUTFLOW_GROUPS = ['fixed', 'contributions', 'other'] as const
+export type OutflowGroup = (typeof OUTFLOW_GROUPS)[number]
+
+/** Basis points: 1000 = 10%. */
+export type BasisPoints = number
 
 export type AccountRow = {
   id: string
@@ -74,15 +88,25 @@ export type RecurringItemRow = {
   /** Only on business_cost items. */
   is_owner_salary: boolean
   category_id: string | null
+  /** 0005: fixed = default_amount_cents; percent = percent of base, computed per month. */
+  amount_type: AmountType
+  /** Percent items only. */
+  percent: BasisPoints | null
+  /** Percent items only. */
+  base: PercentBase | null
+  /** Outflows only; null = by kind. */
+  budget_group: OutflowGroup | null
   created_at: Timestamp
 }
 
+/** Exactly one of amount_cents (fixed items) and percent (percent items) is set (0005). */
 export type RecurringAmountRow = {
   id: string
   household_id: string
   recurring_item_id: string
   from_month: MonthStart
-  amount_cents: Cents
+  amount_cents: Cents | null
+  percent: BasisPoints | null
   created_at: Timestamp
 }
 
@@ -99,6 +123,8 @@ export type MonthEntryRow = {
   amount_cents: Cents | null
   status: EntryStatus
   transaction_id: string | null
+  /** One-off outflows only; null = by kind (0005). */
+  budget_group: OutflowGroup | null
   created_at: Timestamp
 }
 
@@ -159,8 +185,6 @@ export type MonthSettingsRow = {
   id: string
   household_id: string
   month: MonthStart
-  no_tithe: boolean
-  offering_cents: Cents
   /** Null = the household's default envelope. */
   envelope_cents: Cents | null
   closed_at: Timestamp | null

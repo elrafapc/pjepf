@@ -1,5 +1,6 @@
 import { useId, useState, type FormEvent } from 'react'
 import { addMonths, compareMonths, monthLabel, type Month } from '../domain/month.ts'
+import { allowedBases, parsePercent, type AmountType, type PercentBase } from '../domain/percent.ts'
 import type { ItemKind } from '../domain/recurrence.ts'
 import { AmountInput } from './AmountInput.tsx'
 import { BottomSheet } from './BottomSheet.tsx'
@@ -8,8 +9,13 @@ import { Field } from './Field.tsx'
 
 export type ItemFormValues = {
   name: string
-  /** Cents. */
+  /** Cents; 0 for a percent item. */
   amount: number
+  /** Percent only for a recurring item whose kind allows a base (ADR-026). */
+  amountType: AmountType
+  /** Basis points (1000 = 10%); null for a fixed item. */
+  percent: number | null
+  base: PercentBase | null
   recurring: boolean
   /** Start month, or the month of a one-off. */
   startMonth: Month
@@ -45,12 +51,25 @@ const text = {
   endMonth: 'Mês final',
   endHelp: 'Último mês em que o item aparece.',
   ownerSalary: 'É o pró-labore',
+  amountType: 'Tipo de valor',
+  fixed: 'Fixo',
+  percentOf: '% de…',
+  percent: 'Percentual',
+  percentHelp: 'Ex.: 10 ou 6,5. O valor é calculado todo mês.',
+  base: 'Sobre',
   save: 'Salvar',
   cancel: 'Cancelar',
   errors: {
     name: 'Informe o nome.',
     endBeforeStart: 'O mês final não pode ser antes do mês inicial.',
+    percent: 'Informe um percentual entre 0,01 e 100.',
   },
+}
+
+const BASE_LABELS: Record<PercentBase, string> = {
+  gross_revenue: 'Receita do CNPJ',
+  net_profit: 'Lucro do CNPJ',
+  personal_income: 'Renda pessoal',
 }
 
 // Months offered in the selects: a window around the month the form opened on.
@@ -90,23 +109,38 @@ function ItemForm({ kind, title, month, busy = false, error, onSave, onClose }: 
   const [noEnd, setNoEnd] = useState(true)
   const [endMonth, setEndMonth] = useState(month)
   const [isOwnerSalary, setIsOwnerSalary] = useState(false)
+  const bases = allowedBases(kind)
+  const [amountType, setAmountType] = useState<AmountType>('fixed')
+  const [percentText, setPercentText] = useState('')
+  const [base, setBase] = useState<PercentBase | null>(bases[bases.length - 1] ?? null)
   const [nameError, setNameError] = useState<string | undefined>()
   const [endError, setEndError] = useState<string | undefined>()
+  const [percentError, setPercentError] = useState<string | undefined>()
   const frequencyId = useId()
+  const amountTypeId = useId()
 
   const hasEnd = recurring && !noEnd
   const showOwnerSalary = recurring && kind === 'business_cost'
+  // Only recurring items may be a percent; a one-off is always a fixed amount.
+  const canBePercent = recurring && bases.length > 0
+  const isPercent = canBePercent && amountType === 'percent'
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const missingName = name.trim() ? undefined : text.errors.name
     const badEnd = hasEnd && compareMonths(endMonth, startMonth) < 0 ? text.errors.endBeforeStart : undefined
+    const percent = isPercent ? parsePercent(percentText) : null
+    const badPercent = isPercent && percent === null ? text.errors.percent : undefined
     setNameError(missingName)
     setEndError(badEnd)
-    if (missingName || badEnd) return
+    setPercentError(badPercent)
+    if (missingName || badEnd || badPercent) return
     onSave({
       name: name.trim(),
-      amount,
+      amount: isPercent ? 0 : amount,
+      amountType: isPercent ? 'percent' : 'fixed',
+      percent,
+      base: isPercent ? base : null,
       recurring,
       startMonth,
       endMonth: hasEnd ? endMonth : null,
@@ -137,7 +171,66 @@ function ItemForm({ kind, title, month, busy = false, error, onSave, onClose }: 
             />
           )}
         </Field>
-        <AmountInput label={text.amount} value={amount} onChange={setAmount} />
+        {canBePercent && (
+          <div className="field">
+            <span id={amountTypeId} className="field__label">
+              {text.amountType}
+            </span>
+            <div role="radiogroup" aria-labelledby={amountTypeId} className="segmented">
+              {(
+                [
+                  { value: 'fixed', label: text.fixed },
+                  { value: 'percent', label: text.percentOf },
+                ] as const
+              ).map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={amountType === option.value}
+                  className="segmented__option"
+                  onClick={() => setAmountType(option.value)}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        {isPercent ? (
+          <>
+            <Field label={text.percent} help={text.percentHelp} error={percentError}>
+              {(control) => (
+                <input
+                  {...control}
+                  className="input num"
+                  inputMode="decimal"
+                  autoComplete="off"
+                  value={percentText}
+                  onChange={(event) => setPercentText(event.target.value)}
+                />
+              )}
+            </Field>
+            <Field label={text.base}>
+              {(control) => (
+                <select
+                  {...control}
+                  className="input"
+                  value={base ?? ''}
+                  onChange={(event) => setBase(event.target.value as PercentBase)}
+                >
+                  {bases.map((option) => (
+                    <option key={option} value={option}>
+                      {BASE_LABELS[option]}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Field>
+          </>
+        ) : (
+          <AmountInput label={text.amount} value={amount} onChange={setAmount} />
+        )}
 
         <div className="field">
           <span id={frequencyId} className="field__label">
@@ -207,8 +300,9 @@ function ItemForm({ kind, title, month, busy = false, error, onSave, onClose }: 
 }
 
 /**
- * New item form in a sheet: Nome, Valor, Frequência, Mês inicial, "Sem data de fim" (on by
- * default → end month null) revealing Mês final, and "É o pró-labore" for business costs only.
+ * New item form in a sheet: Nome, Tipo de valor (Fixo / % de… for recurring items whose kind
+ * allows a base, ADR-026), Valor or Percentual + Sobre, Frequência, Mês inicial, "Sem data de fim"
+ * (on by default → end month null) revealing Mês final, and "É o pró-labore" for business costs only.
  */
 export function ItemFormSheet({ open, ...props }: ItemFormSheetProps) {
   if (!open) return null

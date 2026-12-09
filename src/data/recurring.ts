@@ -1,10 +1,20 @@
 // Recurring items and their "from month X on" amount changes (ADR-006).
 // Nothing here rewrites the past: amounts change by inserting a recurring_amounts row from a
 // month on, and ending an item only moves its end month.
+// Percent items (ADR-026) store a percent and a base; their percent changes from a month on the
+// same way. Amount type and base are fixed at creation.
 
 import { addMonths, compareMonths, isBetween, isMonth, type Month } from '../domain/month.ts'
+import { allowedBases, isValidPercent } from '../domain/percent.ts'
 import { getClient } from './client.ts'
-import type { ItemKind, RecurringAmountRow, RecurringItemRow } from './types.ts'
+import type {
+  AmountType,
+  ItemKind,
+  OutflowGroup,
+  PercentBase,
+  RecurringAmountRow,
+  RecurringItemRow,
+} from './types.ts'
 
 export type RecurringItem = {
   id: string
@@ -17,13 +27,21 @@ export type RecurringItem = {
   endMonth: Month | null
   isOwnerSalary: boolean
   categoryId: string | null
+  amountType: AmountType
+  /** Basis points (1000 = 10%); percent items only. */
+  percent: number | null
+  base: PercentBase | null
+  /** Outflows only; null = by kind. */
+  budgetGroup: OutflowGroup | null
 }
 
+/** A change from a month on: an amount (fixed items) or a percent (percent items). */
 export type RecurringAmount = {
   id: string
   recurringItemId: string
   fromMonth: Month
-  amountCents: number
+  amountCents: number | null
+  percent: number | null
 }
 
 export type NewRecurringItem = {
@@ -34,6 +52,12 @@ export type NewRecurringItem = {
   endMonth?: Month | null
   isOwnerSalary?: boolean
   categoryId?: string | null
+  /** Omitted = fixed. A percent item needs percent and base; its default amount is ignored. */
+  amountType?: AmountType
+  percent?: number | null
+  base?: PercentBase | null
+  /** Outflows only; omitted = by kind. */
+  budgetGroup?: OutflowGroup | null
 }
 
 /**
@@ -47,8 +71,28 @@ export type RecurringItemEdit = {
 }
 
 export const ITEM_COLUMNS =
-  'id, household_id, kind, name, default_amount_cents, start_month, end_month, is_owner_salary, category_id, created_at'
-export const AMOUNT_COLUMNS = 'id, household_id, recurring_item_id, from_month, amount_cents, created_at'
+  'id, household_id, kind, name, default_amount_cents, start_month, end_month, is_owner_salary, category_id, amount_type, percent, base, budget_group, created_at'
+export const AMOUNT_COLUMNS = 'id, household_id, recurring_item_id, from_month, amount_cents, percent, created_at'
+
+/** Database row → buildMonth input: bigint columns as numbers. */
+export function itemInput(row: RecurringItemRow) {
+  return {
+    ...row,
+    default_amount_cents: Number(row.default_amount_cents),
+    amount_type: row.amount_type ?? 'fixed',
+    percent: row.percent ?? null,
+    base: row.base ?? null,
+    budget_group: row.budget_group ?? null,
+  }
+}
+
+export function amountInput(row: RecurringAmountRow) {
+  return {
+    ...row,
+    amount_cents: row.amount_cents == null ? null : Number(row.amount_cents),
+    percent: row.percent ?? null,
+  }
+}
 
 export function toRecurringItem(row: RecurringItemRow): RecurringItem {
   return {
@@ -61,6 +105,10 @@ export function toRecurringItem(row: RecurringItemRow): RecurringItem {
     endMonth: row.end_month,
     isOwnerSalary: row.is_owner_salary,
     categoryId: row.category_id,
+    amountType: row.amount_type ?? 'fixed',
+    percent: row.percent ?? null,
+    base: row.base ?? null,
+    budgetGroup: row.budget_group ?? null,
   }
 }
 
@@ -69,7 +117,27 @@ function toRecurringAmount(row: RecurringAmountRow): RecurringAmount {
     id: row.id,
     recurringItemId: row.recurring_item_id,
     fromMonth: row.from_month,
-    amountCents: Number(row.amount_cents),
+    amountCents: row.amount_cents == null ? null : Number(row.amount_cents),
+    percent: row.percent ?? null,
+  }
+}
+
+export function assertPercent(value: number): void {
+  if (!isValidPercent(value)) {
+    throw new Error(`Invalid percent: ${value} (expected basis points between 1 and 10000)`)
+  }
+}
+
+/** Throws unless the kind may use the base (business costs: gross revenue; outflows: net profit or personal income). */
+export function assertBase(kind: ItemKind, base: PercentBase | null | undefined): asserts base is PercentBase {
+  if (!base || !allowedBases(kind).includes(base)) {
+    throw new Error(`A ${kind} item cannot be a percent of ${base ?? 'nothing'}`)
+  }
+}
+
+export function assertBudgetGroup(kind: ItemKind, group: OutflowGroup | null | undefined): void {
+  if (group != null && kind !== 'fixed' && kind !== 'other_outflow') {
+    throw new Error('Only outflows have a budget group')
   }
 }
 
@@ -102,22 +170,37 @@ export async function createRecurringItem(householdId: string, input: NewRecurri
     assertMonth(input.endMonth)
     if (compareMonths(input.endMonth, input.startMonth) < 0) throw new Error('End month is before start month')
   }
-  assertCents(input.defaultAmountCents)
   const isOwnerSalary = input.isOwnerSalary ?? false
   if (isOwnerSalary && input.kind !== 'business_cost') {
     throw new Error("Only a business cost can be the owner's salary")
   }
+  const amountType = input.amountType ?? 'fixed'
+  let percent: number | null = null
+  let base: PercentBase | null = null
+  if (amountType === 'percent') {
+    percent = input.percent ?? NaN
+    assertPercent(percent)
+    assertBase(input.kind, input.base)
+    base = input.base
+  } else {
+    assertCents(input.defaultAmountCents)
+  }
+  assertBudgetGroup(input.kind, input.budgetGroup)
   const { data, error } = await getClient()
     .from('recurring_items')
     .insert({
       household_id: householdId,
       kind: input.kind,
       name: cleanName(input.name),
-      default_amount_cents: input.defaultAmountCents,
+      default_amount_cents: amountType === 'percent' ? 0 : input.defaultAmountCents,
       start_month: input.startMonth,
       end_month: input.endMonth ?? null,
       is_owner_salary: isOwnerSalary,
       category_id: input.categoryId ?? null,
+      amount_type: amountType,
+      percent,
+      base,
+      budget_group: input.budgetGroup ?? null,
     })
     .select(ITEM_COLUMNS)
     .single<RecurringItemRow>()
@@ -165,20 +248,35 @@ export async function changeAmountFrom(itemId: string, fromMonth: Month, amountC
   assertCents(amountCents)
   const item = await getRecurringItem(itemId)
   assertActive(item, fromMonth)
+  if (item.amountType === 'percent') throw new Error(`"${item.name}" is a percent item; change its percent instead`)
+  return upsertChange(item, fromMonth, { amount_cents: amountCents, percent: null }, 'amount')
+}
+
+/** Sets a percent item's percent from fromMonth on (ADR-026); earlier months keep theirs. */
+export async function changePercentFrom(itemId: string, fromMonth: Month, percent: number): Promise<RecurringAmount> {
+  assertMonth(fromMonth)
+  assertPercent(percent)
+  const item = await getRecurringItem(itemId)
+  assertActive(item, fromMonth)
+  if (item.amountType !== 'percent') throw new Error(`"${item.name}" is a fixed item; change its amount instead`)
+  return upsertChange(item, fromMonth, { amount_cents: null, percent }, 'percent')
+}
+
+async function upsertChange(
+  item: RecurringItem,
+  fromMonth: Month,
+  value: { amount_cents: number | null; percent: number | null },
+  what: string,
+): Promise<RecurringAmount> {
   const { data, error } = await getClient()
     .from('recurring_amounts')
     .upsert(
-      {
-        household_id: item.householdId,
-        recurring_item_id: item.id,
-        from_month: fromMonth,
-        amount_cents: amountCents,
-      },
+      { household_id: item.householdId, recurring_item_id: item.id, from_month: fromMonth, ...value },
       { onConflict: 'recurring_item_id,from_month' },
     )
     .select(AMOUNT_COLUMNS)
     .single<RecurringAmountRow>()
-  if (error) throw new Error(`Failed to change amount: ${error.message}`)
+  if (error) throw new Error(`Failed to change ${what}: ${error.message}`)
   return toRecurringAmount(data)
 }
 

@@ -13,6 +13,7 @@ const {
   markPending,
   overrideAmount,
   renameItem,
+  skipMonth,
   updateOneOffAmount,
 } = await import('./monthEntries.ts')
 const { getBalance } = await import('./transactions.ts')
@@ -123,6 +124,7 @@ describe('overrideAmount', () => {
       amountCents: 120000,
       status: 'pending',
       transactionId: null,
+      budgetGroup: null,
     })
     const second = await overrideAmount(rent.id, '2026-03-01', 125000)
     expect(second.id).toBe(first.id)
@@ -535,5 +537,80 @@ describe('deleteOneOff', () => {
     db.fake.failNext('boom', { table: 'transactions', op: 'delete' })
     await expect(deleteOneOff(entry.id)).rejects.toThrow('boom')
     expect(await getMonth('2026-03-01')).toHaveLength(1)
+  })
+})
+
+describe('percent items (ADR-026)', () => {
+  const MAR = '2026-03-01'
+
+  async function setupTithe() {
+    // revenue 10,000 − costs 3,000 (salary 1,000) → personal income 8,000
+    const revenue = await createRecurringItem(HOUSEHOLD, { kind: 'business_revenue', name: 'Cliente', defaultAmountCents: 1000000, startMonth: '2026-01-01' })
+    await createRecurringItem(HOUSEHOLD, { kind: 'business_cost', name: 'Pró-labore', defaultAmountCents: 100000, startMonth: '2026-01-01', isOwnerSalary: true })
+    await createRecurringItem(HOUSEHOLD, { kind: 'business_cost', name: 'Contador', defaultAmountCents: 200000, startMonth: '2026-01-01' })
+    const tithe = await createRecurringItem(HOUSEHOLD, {
+      kind: 'other_outflow',
+      name: 'Dízimo',
+      defaultAmountCents: 0,
+      startMonth: '2026-01-01',
+      amountType: 'percent',
+      percent: 1000,
+      base: 'personal_income',
+      budgetGroup: 'contributions',
+    })
+    return { revenue, tithe }
+  }
+
+  async function titheIn(month: string, id: string) {
+    return (await getMonth(month)).find((item) => item.recurringItemId === id)
+  }
+
+  it('10% of personal income 8,000.00 → 800.00, in the contributions group', async () => {
+    const { tithe } = await setupTithe()
+    expect(await titheIn(MAR, tithe.id)).toMatchObject({ amountCents: 80000, budgetGroup: 'contributions', percent: 1000 })
+  })
+
+  it('recalculates when its base changes in that month', async () => {
+    const { revenue, tithe } = await setupTithe()
+    await overrideAmount(revenue.id, MAR, 2000000)
+    // revenue 20,000 − 3,000 → net profit 17,000; personal income 18,000
+    expect((await titheIn(MAR, tithe.id))?.amountCents).toBe(180000)
+    expect((await titheIn('2026-04-01', tithe.id))?.amountCents).toBe(80000)
+  })
+
+  it('skipping one month does not affect others; clearOverride brings it back', async () => {
+    const { tithe } = await setupTithe()
+    await skipMonth(tithe.id, MAR)
+    expect((await titheIn('2026-02-01', tithe.id))?.amountCents).toBe(80000)
+    expect((await titheIn(MAR, tithe.id))?.amountCents).toBe(0)
+    expect((await titheIn('2026-04-01', tithe.id))?.amountCents).toBe(80000)
+    await clearOverride(tithe.id, MAR)
+    expect((await titheIn(MAR, tithe.id))?.amountCents).toBe(80000)
+  })
+
+  it('never overrides a percent item with an amount, and never skips a fixed one', async () => {
+    const { tithe } = await setupTithe()
+    const rent = await createRent()
+    await expect(overrideAmount(tithe.id, MAR, 5000)).rejects.toThrow('skip the month instead')
+    await expect(skipMonth(rent.id, MAR)).rejects.toThrow('override its amount instead')
+    expect(db.fake.tables.month_entries ?? []).toHaveLength(0)
+  })
+
+  it('paid → expense in checking with the computed amount (ADR-018)', async () => {
+    seedChecking()
+    const { tithe } = await setupTithe()
+    await markDone({ month: MAR, recurringItemId: tithe.id, entryId: null })
+    expect(transactions()).toEqual([
+      expect.objectContaining({ type: 'expense', amount_cents: -80000, description: 'Dízimo', month_entry_id: expect.any(String) }),
+    ])
+    expect(await titheIn(MAR, tithe.id)).toMatchObject({ status: 'done', amountCents: 80000 })
+  })
+
+  it('a one-off contribution keeps its group', async () => {
+    await createOneOff(HOUSEHOLD, { month: MAR, kind: 'other_outflow', name: 'Oferta', amountCents: 5000, budgetGroup: 'contributions' })
+    expect((await getMonth(MAR))[0]).toMatchObject({ name: 'Oferta', budgetGroup: 'contributions' })
+    await expect(
+      createOneOff(HOUSEHOLD, { month: MAR, kind: 'personal_income', name: 'X', amountCents: 1, budgetGroup: 'other' }),
+    ).rejects.toThrow('Only outflows')
   })
 })

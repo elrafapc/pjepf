@@ -14,15 +14,19 @@ import { requireCheckingAccount } from './accounts.ts'
 import { getClient } from './client.ts'
 import {
   AMOUNT_COLUMNS,
+  amountInput,
   assertActive,
+  assertBudgetGroup,
   assertCents,
   assertMonth,
   getRecurringItem,
   ITEM_COLUMNS,
+  itemInput,
   updateRecurringItem,
+  type RecurringItem,
 } from './recurring.ts'
 import { createPlanExpense, createPlanIncome, deleteTransaction } from './transactions.ts'
-import type { EntryStatus, ItemKind, MonthEntryRow, RecurringAmountRow, RecurringItemRow } from './types.ts'
+import type { EntryStatus, ItemKind, MonthEntryRow, OutflowGroup, RecurringAmountRow, RecurringItemRow } from './types.ts'
 
 export type MonthEntry = {
   id: string
@@ -37,6 +41,8 @@ export type MonthEntry = {
   amountCents: number | null
   status: EntryStatus
   transactionId: string | null
+  /** One-off outflows only; null = by kind. */
+  budgetGroup: OutflowGroup | null
 }
 
 export type NewOneOff = {
@@ -44,13 +50,15 @@ export type NewOneOff = {
   kind: ItemKind
   name: string
   amountCents: number
+  /** Outflows only; omitted = by kind. */
+  budgetGroup?: OutflowGroup | null
 }
 
 /** Identifies an item of a month, as getMonth returns it. */
 export type MonthItemRef = Pick<MonthItem, 'month' | 'recurringItemId' | 'entryId'>
 
 const ENTRY_COLUMNS =
-  'id, household_id, month, recurring_item_id, kind, name, amount_cents, status, transaction_id, created_at'
+  'id, household_id, month, recurring_item_id, kind, name, amount_cents, status, transaction_id, budget_group, created_at'
 
 function toMonthEntry(row: MonthEntryRow): MonthEntry {
   return {
@@ -63,6 +71,7 @@ function toMonthEntry(row: MonthEntryRow): MonthEntry {
     amountCents: row.amount_cents === null ? null : Number(row.amount_cents),
     status: row.status,
     transactionId: row.transaction_id,
+    budgetGroup: row.budget_group ?? null,
   }
 }
 
@@ -86,12 +95,13 @@ export async function getMonth(month: Month): Promise<MonthItem[]> {
   const entryRows = (entries.data ?? []) as MonthEntryRow[]
   return buildMonth(
     month,
-    ((items.data ?? []) as RecurringItemRow[]).map((row) => ({
+    ((items.data ?? []) as RecurringItemRow[]).map(itemInput),
+    amountRows.map(amountInput),
+    entryRows.map((row) => ({
       ...row,
-      default_amount_cents: Number(row.default_amount_cents),
+      amount_cents: row.amount_cents === null ? null : Number(row.amount_cents),
+      budget_group: row.budget_group ?? null,
     })),
-    amountRows.map((row) => ({ ...row, amount_cents: Number(row.amount_cents) })),
-    entryRows.map((row) => ({ ...row, amount_cents: row.amount_cents === null ? null : Number(row.amount_cents) })),
   )
 }
 
@@ -100,9 +110,11 @@ async function upsertItemEntry(
   itemId: string,
   month: Month,
   values: { amount_cents?: number; status?: EntryStatus; transaction_id?: string | null },
+  check?: (item: RecurringItem) => void,
 ): Promise<MonthEntry> {
   const item = await getRecurringItem(itemId)
   assertActive(item, month)
+  check?.(item)
   const { data, error } = await getClient()
     .from('month_entries')
     .upsert(
@@ -115,11 +127,27 @@ async function upsertItemEntry(
   return toMonthEntry(data)
 }
 
-/** Sets a recurring item's amount for this month only. Other months are unaffected. */
+/**
+ * Sets a recurring item's amount for this month only. Other months are unaffected. A percent
+ * item's amount follows its base, so it is never overridden: skip the month instead.
+ */
 export async function overrideAmount(itemId: string, month: Month, amountCents: number): Promise<MonthEntry> {
   assertMonth(month)
   assertCents(amountCents)
-  return upsertItemEntry(itemId, month, { amount_cents: amountCents })
+  return upsertItemEntry(itemId, month, { amount_cents: amountCents }, (item) => {
+    if (item.amountType === 'percent') throw new Error(`"${item.name}" is a percent item; skip the month instead`)
+  })
+}
+
+/**
+ * "Pular este mês" for a percent item (ADR-026): its amount is 0 in this month only. Undo with
+ * clearOverride, which makes the month follow its base again.
+ */
+export async function skipMonth(itemId: string, month: Month): Promise<MonthEntry> {
+  assertMonth(month)
+  return upsertItemEntry(itemId, month, { amount_cents: 0 }, (item) => {
+    if (item.amountType !== 'percent') throw new Error(`"${item.name}" is a fixed item; override its amount instead`)
+  })
 }
 
 export async function createOneOff(householdId: string, input: NewOneOff): Promise<MonthEntry> {
@@ -127,6 +155,7 @@ export async function createOneOff(householdId: string, input: NewOneOff): Promi
   assertCents(input.amountCents)
   const name = input.name.trim()
   if (!name) throw new Error('Name is required')
+  assertBudgetGroup(input.kind, input.budgetGroup)
   const { data, error } = await getClient()
     .from('month_entries')
     .insert({
@@ -137,6 +166,7 @@ export async function createOneOff(householdId: string, input: NewOneOff): Promi
       name,
       amount_cents: input.amountCents,
       status: 'pending',
+      budget_group: input.budgetGroup ?? null,
     })
     .select(ENTRY_COLUMNS)
     .single<MonthEntryRow>()
@@ -283,7 +313,8 @@ export async function deleteOneOff(entryId: string): Promise<void> {
 
 /**
  * Drops a recurring item's single-month override in that month, so the month follows the
- * item's amount changes again. Status is kept. Does nothing when the month has no entry.
+ * item's amount changes again (or, for a percent item, un-skips it). Status is kept. Does
+ * nothing when the month has no entry.
  */
 export async function clearOverride(itemId: string, month: Month): Promise<void> {
   assertMonth(month)

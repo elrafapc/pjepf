@@ -59,6 +59,10 @@ describe('buildMonth — defaults', () => {
         transactionId: null,
         isOwnerSalary: false,
         categoryId: null,
+        amountType: 'fixed',
+        percent: null,
+        base: null,
+        budgetGroup: null,
       },
     ])
   })
@@ -211,6 +215,10 @@ describe('buildMonth — one-offs', () => {
       transactionId: null,
       isOwnerSalary: false,
       categoryId: null,
+      amountType: 'fixed',
+      percent: null,
+      base: null,
+      budgetGroup: null,
     })
   })
 
@@ -269,14 +277,23 @@ describe('currentAmount', () => {
 
 describe('row compatibility', () => {
   it('accepts database rows as input', () => {
-    const rowItem: RecurringItemRow = { ...item(), household_id: 'h', created_at: '2026-01-01T00:00:00Z' }
+    const rowItem: RecurringItemRow = {
+      ...item(),
+      amount_type: 'fixed',
+      percent: null,
+      base: null,
+      budget_group: null,
+      household_id: 'h',
+      created_at: '2026-01-01T00:00:00Z',
+    }
     const rowAmount: RecurringAmountRow = {
       ...change('2026-02-01', 110000),
+      percent: null,
       id: 'a',
       household_id: 'h',
       created_at: '2026-01-01T00:00:00Z',
     }
-    const rowEntry: MonthEntryRow = { ...entry(), household_id: 'h', created_at: '2026-01-01T00:00:00Z' }
+    const rowEntry: MonthEntryRow = { ...entry(), budget_group: null, household_id: 'h', created_at: '2026-01-01T00:00:00Z' }
     expect(amountIn('2026-03-01', [rowItem], [rowAmount], [rowEntry])).toEqual([110000])
   })
 })

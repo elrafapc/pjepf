@@ -7,25 +7,37 @@ Email, password, "Entrar". No sign-up link.
 
 ## 1. Início (home, `/`)
 `MonthPicker` on top, then cards in this order:
-1. Renda pessoal — `StatCard`; hint "R$ X a receber · <fonte>" in `brass` when revenue is pending
-2. Conta corrente — balance + "Conferir saldo" link; envelope `ProgressBar` "Dia a dia: R$ gasto de R$ envelope" + "R$ X restantes · N dias até o fim do mês"
-3. Falta pagar — total + next 3 unpaid items (`ItemRow` compact: dot, name, "Fixa · dia 10", amount) + "Ver os N itens do mês" → Mês
-4. Planejamento — one `ProgressBar` per group ("Fixos · 28%"), value = planned/allocated; overspend shows "▲ R$ X" in `clay`
-5. Metas — each goal: name, "meta −80% · atual −81%", `Badge` "✓ No caminho" (ok) or "▲ Fora" (alert)
-6. Saldo econômico — plain bordered card, amount right
+1. Projeção do fim do mês — see "Projeção do fim do mês" below
+2. Renda pessoal — `StatCard`; hint "R$ X a receber · <fonte>" in `brass` when revenue is pending
+3. Conta corrente — balance + "Conferir saldo" link; envelope `ProgressBar` "Dia a dia: R$ gasto de R$ envelope" + "R$ X restantes · N dias até o fim do mês"
+4. Falta pagar — total + next 3 unpaid items (`ItemRow` compact: dot, name, "Fixa · dia 10", amount) + "Ver os N itens do mês" → Mês
+5. Planejamento — one `ProgressBar` per group ("Fixos · 28%"), value = planned/allocated; overspend shows "▲ R$ X" in `clay`
+6. Metas — each goal: name, "meta −80% · atual −81%", `Badge` "✓ No caminho" (ok) or "▲ Fora" (alert)
+7. Saldo econômico — plain bordered card, amount right
 Approved mockup: canvas "Finanças — Telas", artboard Início.
+
+### Projeção do fim do mês (card)
+First card of Início and at the top of Mês → Plano. Cash-based: what the checking account should hold on the last day of the month (ADR-025). For the selected month:
+- Saldo atual da conta corrente — checking balance now
+- \+ Entradas a receber — income not yet received this month: pró-labore, distribuição de lucro, entradas pessoais
+- − Saídas a pagar — outflows not yet paid: fixas, outras saídas, faturas de cartão com vencimento no mês (what is left to pay), contribuições
+- − Dia a dia restante — daily envelope remaining (0 when the envelope is already spent)
+- − Poupança a transferir — planned savings not yet transferred to a caixinha
+- = Saldo projetado no fim do mês — `.t-amount-xl`, right-aligned below the 5-line breakdown
+
+Each line: label `.t-body` left, signed amount `.num` right. Positive result in `ink`; negative result in `clay` with "▲ Vai faltar R$ X" (sign + text, never color alone). `InfoTip`: "Quanto deve sobrar na conta corrente no fim do mês, se tudo o que falta entrar e sair acontecer como planejado."
 
 ## 2. Mês (`/mes`)
 `MonthPicker`, then a 4-tab segmented control: Entradas · Saídas · Cartões · Plano.
 - Entradas: pine summary card (Saldo final | Renda pessoal), then two labeled blocks:
   - **CNPJ** — Receitas do CNPJ, Custos do CNPJ (pró-labore flagged), Distribuição de lucro (net profit, round "Recebido" checkbox, amount not editable; shown when net profit > 0 or already received)
-  - **Pessoa física** — Entradas pessoais (e.g. reimbursements); they go into the checking account and do NOT count in net profit, tithe base or budget base
-  Each group is a `Card` with an `InfoTip` next to its title, total, `ItemRow`s (badge Recorrente/Avulso/Estimado, caption "até mmm/aaaa" when it ends, round paid checkbox) and "+ Adicionar", which opens `ItemFormSheet` (never an inline form)
-  Help texts (InfoTip): Receitas do CNPJ "O que a empresa fatura no mês."; Custos do CNPJ "Tudo que a empresa paga, incluindo o pró-labore."; Entradas pessoais "Dinheiro que cai direto na sua conta, fora da empresa (ex.: reembolsos). Não entra no dízimo nem no planejamento."; Saldo final "Receitas − custos do CNPJ. É o lucro que vai para a sua conta."; Renda pessoal "Pró-labore + saldo final. Base do dízimo e do planejamento."
-- Saídas: Fixas and Outras saídas, same pattern, planned and paid totals
+  - **Pessoa física** — Entradas pessoais (e.g. reimbursements); they go into the checking account and do NOT count in net profit, personal income (base of % items) or budget base
+  Each group is a `Card` with an `InfoTip` next to its title, total, `ItemRow`s (badge Recorrente/Avulso/Estimado, caption "até mmm/aaaa" when it ends, round paid checkbox) and "+ Adicionar", which opens `ItemFormSheet` (never an inline form). A percent item (ADR-026) shows the caption "6% da receita do CNPJ" / "10% da renda pessoal" / "10% do lucro do CNPJ", or "Pulado este mês" when skipped
+  Help texts (InfoTip): Receitas do CNPJ "O que a empresa fatura no mês."; Custos do CNPJ "Tudo que a empresa paga, incluindo o pró-labore."; Entradas pessoais "Dinheiro que cai direto na sua conta, fora da empresa (ex.: reembolsos). Não entra no planejamento nem nos itens em % da renda."; Saldo final "Receitas − custos do CNPJ. É o lucro que vai para a sua conta."; Renda pessoal "Pró-labore + saldo final. Base do planejamento e dos itens em % da renda."
+- Saídas: Fixas, Outras saídas and Contribuições, same pattern, planned and paid totals. Contribuições (budget group contributions, ADR-026) shows only when it has items, InfoTip "Doações, dízimo e contribuições. Opcional."; without items, a ghost "Adicionar contribuição" button below the cards opens `ItemFormSheet` for it. Business costs may be % of Receita do CNPJ; personal outflows % of Lucro do CNPJ or Renda pessoal
 - Cartões: one card per card with the statement due this month, "Informar fatura real", "Pagar fatura"
-- Plano: table of the 6 groups (destinado · previsto · pago · sobra), dízimo/oferta block ("Mês sem dízimo" switch, oferta field), "Fechar mês" button at the end
-Tapping an amount opens `EditAmountSheet`.
+- Plano: "Projeção do fim do mês" card first (see Início), then table of the groups (destinado · previsto · pago · sobra); Contribuições only when the month has contribution items, otherwise its % shows as "Não destinado"; "Fechar mês" button at the end
+Tapping an amount opens `EditAmountSheet` (percent items: "Pular este mês" and "Alterar % a partir deste mês" instead of an amount).
 
 ## 3. "+ Gasto" (bottom sheet from `FabGasto`, any screen)
 Title "Novo gasto" + "Cancelar"; big amount (40px) with "hoje · débito na conta corrente"; category `Chip`s (most used first); "Pago com" Débito | each card (card shows Parcelas 1x 2x 3x 6x and the per-installment value in the subtitle); optional description; numeric keypad (1–9, 00, 0, ⌫); "Salvar gasto". Target: ≤ 3 taps.
@@ -39,7 +51,7 @@ Title "Novo gasto" + "Cancelar"; big amount (40px) with "hoje · débito na cont
 Tabs: Ano (months × groups table, expandable rows, total, average; table scrolls horizontally inside its box) · Categorias (bars per category, top 5, vs previous month and average) · Metas (evolution since the Jul–Dec/2026 baseline).
 
 ## 6. Mais (`/mais`)
-Dívidas (list + detail with balance chart, "Atualizar saldo do mês", payments) · Categorias · Planejamento padrão (6 %, sum = 100) · Configurações do lar (tithe base, envelope, members) · Sair.
+Dívidas (list + detail with balance chart, "Atualizar saldo do mês", payments) · Categorias · Planejamento padrão (6 %, sum = 100) · Configurações do lar (`/mais/lar`: envelope amount) · Sair.
 
 ## 7. Fechamento do mês (sheet)
 Economic balance, still unpaid, "Mover R$ X para caixinha?" → pick a savings box → confirm / "Depois".
