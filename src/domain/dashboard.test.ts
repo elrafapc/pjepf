@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { personalToReceive } from './business.ts'
-import { cardOutlook, dueStatus, runningBalance } from './dashboard.ts'
+import { cardOutlook, dueStatus, hasMonthData, runningBalance } from './dashboard.ts'
 
 // Fake values only.
 const MONTH = '2026-12-01'
@@ -50,17 +50,72 @@ describe('cardOutlook', () => {
     charge('2027-07-01', -99_000),
   ]
 
-  it('shows the open statement and the five after it', () => {
-    const outlook = cardOutlook(card, transactions, MONTH, '2026-12-09')
-    expect(outlook).toMatchObject({ invoiceMonth: '2027-01-01', dueDate: '2027-01-05', totalCents: 90_000, status: 'open' })
+  const JAN = '2027-01-01'
+
+  it('shows the statement due in the month and the five after it', () => {
+    const outlook = cardOutlook(card, transactions, JAN, '2026-12-09')
+    expect(outlook).toMatchObject({ invoiceMonth: JAN, dueDate: '2027-01-05', totalCents: 90_000, status: 'open' })
     expect(outlook.next.map((n) => n.totalCents)).toEqual([90_000, 40_000, 0, 0, 0, 10_000])
     expect(outlook.committedCents).toBe(140_000)
   })
 
-  it('is paid once nothing is left, closed for a past month still unpaid', () => {
-    const paid = [...transactions, charge('2027-01-01', 90_000, 'transfer')]
-    expect(cardOutlook(card, paid, MONTH, '2026-12-09').status).toBe('paid')
-    expect(cardOutlook(card, transactions, '2026-11-01', '2027-02-09').status).toBe('closed')
+  it('is paid once nothing is left, closed once its closing date has passed', () => {
+    const paid = [...transactions, charge(JAN, 90_000, 'transfer')]
+    expect(cardOutlook(card, paid, JAN, '2026-12-09').status).toBe('paid')
+    expect(cardOutlook(card, transactions, JAN, '2027-02-09').status).toBe('closed')
+  })
+
+  // One recorded statement per month, from October on.
+  const everyMonth = ['2026-10', '2026-11', '2026-12', '2027-01', '2027-02', '2027-03'].map((m, i) =>
+    charge(`${m}-01`, -(i + 1) * 1_000),
+  )
+  const TODAY = '2026-12-10'
+
+  describe.each([
+    { closingDay: 25, dueDay: 5, day: '05' },
+    { closingDay: 3, dueDay: 10, day: '10' },
+  ])('closing $closingDay / due $dueDay', ({ closingDay, dueDay, day }) => {
+    it.each([
+      ['2026-10', 1_000],
+      ['2026-11', 2_000],
+      ['2026-12', 3_000],
+      ['2027-01', 4_000],
+    ])('%s shows the statement due in it', (month, totalCents) => {
+      const outlook = cardOutlook({ closingDay, dueDay }, everyMonth, `${month}-01`, TODAY)
+      expect(outlook).toMatchObject({ invoiceMonth: `${month}-01`, dueDate: `${month}-${day}`, totalCents })
+    })
+  })
+
+  it('shows zero and "none" when the statement has no record, without falling back to another', () => {
+    const outlook = cardOutlook({ closingDay: 25, dueDay: 5 }, [charge(JAN, -5_000)], '2026-11-01', TODAY)
+    expect(outlook).toMatchObject({ invoiceMonth: '2026-11-01', totalCents: 0, status: 'none' })
+  })
+
+  it('starts the 6-month window at the statement due in the selected month', () => {
+    const card25 = { closingDay: 25, dueDay: 5 }
+    const nov = cardOutlook(card25, everyMonth, '2026-11-01', TODAY)
+    expect(nov.next.map((n) => n.month)).toEqual([
+      '2026-11-01', '2026-12-01', '2027-01-01', '2027-02-01', '2027-03-01', '2027-04-01',
+    ])
+    expect(nov.next.map((n) => n.totalCents)).toEqual([2_000, 3_000, 4_000, 5_000, 6_000, 0])
+    expect(nov.committedCents).toBe(20_000)
+    const oct = cardOutlook(card25, everyMonth, '2026-10-01', TODAY)
+    expect(oct.next[0]).toEqual({ month: '2026-10-01', totalCents: 1_000 })
+    expect(oct.committedCents).toBe(21_000)
+  })
+})
+
+describe('hasMonthData', () => {
+  it('is false only before the household\'s first month', () => {
+    expect(hasMonthData('2026-09-01', '2026-10-01', '2026-12-10')).toBe(false)
+    expect(hasMonthData('2026-10-01', '2026-10-01', '2026-12-10')).toBe(true)
+    expect(hasMonthData('2027-03-01', '2026-10-01', '2026-12-10')).toBe(true)
+  })
+
+  it('always counts the current month and later, even with no data or data starting ahead', () => {
+    expect(hasMonthData('2026-12-01', null, '2026-12-10')).toBe(true)
+    expect(hasMonthData('2026-11-01', null, '2026-12-10')).toBe(false)
+    expect(hasMonthData('2026-12-01', '2027-02-01', '2026-12-10')).toBe(true)
   })
 })
 

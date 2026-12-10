@@ -45,9 +45,11 @@ const text = {
   dueDay: 'Dia do vencimento',
   pickDay: 'Escolha o dia',
   statementOf: (month: string) => `Fatura de ${month}`,
+  monthStatement: (due: string) => `Fatura do mês · vence ${due}`,
+  closes: (closing: string) => `fecha ${closing}`,
   dates: (closing: string, due: string) => `fecha ${closing} · vence ${due}`,
   paidOf: (paid: string, remaining: string) => `Pago ${paid} · falta ${remaining}`,
-  badges: { empty: 'Sem lançamentos', open: 'Aberta', due: 'A pagar', partial: 'Paga em parte', paid: 'Paga' },
+  badges: { none: 'Sem registro', empty: 'Sem lançamentos', open: 'Aberta', due: 'A pagar', partial: 'Paga em parte', paid: 'Paga' },
   reconcile: 'Informar fatura real',
   pay: 'Pagar fatura',
   reconcileTitle: (month: string) => `Fatura real de ${month}`,
@@ -244,6 +246,7 @@ type BadgeInfo = { tone: 'neutral' | 'estimated' | 'ok'; label: string }
 
 /** Paid ✓, still taking purchases, or closed and waiting for payment. */
 function statementBadge(summary: StatementSummary, card: Card, today: string): BadgeInfo {
+  if (!summary.recorded) return { tone: 'neutral', label: text.badges.none }
   if (summary.status === 'paid') return { tone: 'ok', label: `✓ ${text.badges.paid}` }
   if (summary.status === 'empty') return { tone: 'neutral', label: text.badges.empty }
   const { closingDate } = statementDates(summary.invoiceMonth, card)
@@ -255,20 +258,25 @@ type StatementPanelProps = {
   card: Card
   summary: StatementSummary
   today: string
+  /** The statement of the selected month (Mês → Cartões), labelled by its due date. */
+  ofMonth?: boolean
   onReconcile: () => void
   onPay: () => void
 }
 
 /** A statement: total, closing/due dates, status, "Informar fatura real" and "Pagar fatura". */
-export function StatementPanel({ card, summary, today, onReconcile, onPay }: StatementPanelProps) {
+export function StatementPanel({ card, summary, today, ofMonth = false, onReconcile, onPay }: StatementPanelProps) {
   const money = useMoneyText()
   const dates = statementDates(summary.invoiceMonth, card)
   const badge = statementBadge(summary, card, today)
-  const label = text.statementOf(monthLabel(summary.invoiceMonth))
+  const label = ofMonth
+    ? text.monthStatement(shortDate(dates.dueDate))
+    : text.statementOf(monthLabel(summary.invoiceMonth))
   return (
     <div className="statement">
       <p className="stat__label">
-        {label} · {text.dates(shortDate(dates.closingDate), shortDate(dates.dueDate))}
+        {label} ·{' '}
+        {ofMonth ? text.closes(shortDate(dates.closingDate)) : text.dates(shortDate(dates.closingDate), shortDate(dates.dueDate))}
       </p>
       <div className="statement__head">
         <p className="stat__amount num" aria-label={`${label}: ${money(summary.totalCents)}`}>

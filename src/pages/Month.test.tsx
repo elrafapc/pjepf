@@ -6,6 +6,9 @@ import type { MonthItem } from '../domain/recurrence.ts'
 import { InfoTip } from '../ui/InfoTip.tsx'
 
 const getMonth = vi.fn()
+const getHouseholdStartMonth = vi.fn()
+vi.mock('../data/dashboard.ts', () => ({ getHouseholdStartMonth: () => getHouseholdStartMonth() }))
+vi.mock('../data/transactions.ts', () => ({ localDate: () => '2026-12-10' }))
 const listAccounts = vi.fn()
 vi.mock('../data/accounts.ts', () => ({ listAccounts: () => listAccounts() }))
 const edited = vi.fn()
@@ -77,6 +80,7 @@ function renderAt(path: string) {
 beforeEach(() => {
   getMonth.mockReset().mockImplementation(async (month: string) => [{ name: `item-${month}` }])
   getCurrentHousehold.mockReset().mockResolvedValue(household)
+  getHouseholdStartMonth.mockReset().mockResolvedValue('2000-01-01')
   isMonthClosed.mockReset().mockResolvedValue(false)
   edited.mockReset()
   listAccounts.mockReset().mockResolvedValue([
@@ -267,5 +271,20 @@ describe('Month', () => {
     await screen.findByText('income 2026-03-01: item-2026-03-01')
     fireEvent.click(screen.getByRole('tab', { name: tab }))
     expect(screen.getByText(caption).parentElement).toHaveAttribute('data-accent', accent)
+  })
+})
+
+describe('before the household\'s first month', () => {
+  it('shows "Sem dados neste mês" instead of the plan', async () => {
+    getHouseholdStartMonth.mockResolvedValue('2026-12-01')
+    renderAt('/mes/2026-11?aba=plano')
+    expect(await screen.findByText('Sem dados neste mês')).toBeInTheDocument()
+    expect(screen.queryByText(/^plan 2026-11-01/)).not.toBeInTheDocument()
+  })
+
+  it('shows the plan from the first month on', async () => {
+    getHouseholdStartMonth.mockResolvedValue('2026-12-01')
+    renderAt('/mes/2026-12?aba=plano')
+    expect(await screen.findByText(/^plan 2026-12-01/)).toBeInTheDocument()
   })
 })

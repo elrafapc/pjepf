@@ -105,19 +105,27 @@ describe('CardSection (Mês → Cartões)', () => {
     renderSection()
     expect(cardsApi.listStatementTransactions).toHaveBeenCalledWith('2026-12-01')
     const a = within(await screen.findByRole('region', { name: 'Cartão A' }))
-    expect(a.getByLabelText('Fatura de dez/2026: R$ 133,34')).toBeInTheDocument()
-    expect(a.getByText(/fecha 05\/12 · vence 12\/12/)).toBeInTheDocument()
+    expect(a.getByLabelText('Fatura do mês · vence 12/12: R$ 133,34')).toBeInTheDocument()
+    expect(a.getByText(/vence 12\/12 · fecha 05\/12/)).toBeInTheDocument()
     expect(a.getByRole('button', { name: 'Pagar fatura' })).toBeInTheDocument()
     expect(a.getByRole('link', { name: 'Ver compras de Cartão A' })).toHaveAttribute('href', '/contas/cartoes/card-1?fatura=2026-12')
 
     const b = within(screen.getByRole('region', { name: 'Cartão B' }))
-    expect(b.getByLabelText('Fatura de dez/2026: R$ 50,00')).toBeInTheDocument()
+    expect(b.getByLabelText('Fatura do mês · vence 05/12: R$ 50,00')).toBeInTheDocument()
     expect(b.getByText('✓ Paga')).toBeInTheDocument()
     expect(b.queryByRole('button', { name: 'Pagar fatura' })).not.toBeInTheDocument()
 
     const summary = within(screen.getByRole('group', { name: 'Faturas de dez/2026' }))
     expect(summary.getByLabelText('Faturas de dez/2026: R$ 183,34')).toBeInTheDocument()
     expect(summary.getByLabelText('Falta pagar: R$ 133,34')).toBeInTheDocument()
+  })
+
+  it('shows R$ 0,00 and "Sem registro" for a card with nothing on that statement', async () => {
+    cardsApi.listStatementTransactions.mockResolvedValue([tx({})])
+    renderSection()
+    const b = within(await screen.findByRole('region', { name: 'Cartão B' }))
+    expect(b.getByLabelText('Fatura do mês · vence 05/12: R$ 0,00')).toBeInTheDocument()
+    expect(b.getByText('Sem registro')).toBeInTheDocument()
   })
 
   it('has no "Lançar compra": purchases go through "+ Gasto"', async () => {

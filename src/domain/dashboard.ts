@@ -1,6 +1,6 @@
 // What the blocks of Início draw (ADR-038). Pure: everything comes from the arguments.
 
-import { openInvoiceMonth, statementDates, statementSummary, type CardDays, type CardTransaction } from './installments.ts'
+import { statementDates, statementSummary, type CardDays, type CardTransaction } from './installments.ts'
 import { addMonths, compareMonths, monthOf, type Month } from './month.ts'
 
 export function daysInMonth(month: Month): number {
@@ -58,16 +58,17 @@ export type CardOutlook = {
   invoiceMonth: Month
   dueDate: string
   totalCents: number
-  status: 'open' | 'closed' | 'paid'
-  /** The current statement and the 5 after it. */
+  /** `none` = nothing was ever recorded on that statement ("Sem registro"). */
+  status: 'open' | 'closed' | 'paid' | 'none'
+  /** The month's statement and the 5 after it. */
   next: { month: Month; totalCents: number }[]
   /** What is left to pay on those statements. */
   committedCents: number
 }
 
 /**
- * A card on Início: the statement taking purchases today (the one Contas calls current), or, when
- * the selected month is past or ahead, the one open on its last or first day.
+ * A card on Início for the selected month: the statement due in that month (ADR-045), never
+ * one picked from today, and the 5 statements after it.
  */
 export function cardOutlook(
   card: CardDays,
@@ -75,20 +76,31 @@ export function cardOutlook(
   month: Month,
   today: string,
 ): CardOutlook {
-  const side = compareMonths(month, monthOf(today))
-  const reference = side === 0 ? today : side < 0 ? dateOfDay(month, daysInMonth(month)) : month
-  const invoiceMonth = openInvoiceMonth(reference, card)
   const summaries = Array.from({ length: OUTLOOK_MONTHS }, (_, i) =>
-    statementSummary(transactions, addMonths(invoiceMonth, i)),
+    statementSummary(transactions, addMonths(month, i)),
   )
   const current = summaries[0]!
-  const { closingDate, dueDate } = statementDates(invoiceMonth, card)
+  const { closingDate, dueDate } = statementDates(month, card)
+  let status: CardOutlook['status']
+  if (!current.recorded) status = 'none'
+  else if (current.status === 'paid') status = 'paid'
+  else status = today >= closingDate ? 'closed' : 'open'
   return {
-    invoiceMonth,
+    invoiceMonth: month,
     dueDate,
     totalCents: current.totalCents,
-    status: current.status === 'paid' ? 'paid' : today >= closingDate ? 'closed' : 'open',
+    status,
     next: summaries.map((s) => ({ month: s.invoiceMonth, totalCents: Math.max(s.totalCents, 0) })),
     committedCents: summaries.reduce((total, s) => total + s.remainingCents, 0),
   }
+}
+
+/**
+ * Whether the app has data for the month: false only before the household's first month with
+ * data (`startMonth`, null = none yet). The current month and later always count.
+ */
+export function hasMonthData(month: Month, startMonth: Month | null, today: string): boolean {
+  const current = monthOf(today)
+  const first = startMonth !== null && compareMonths(startMonth, current) < 0 ? startMonth : current
+  return compareMonths(month, first) >= 0
 }

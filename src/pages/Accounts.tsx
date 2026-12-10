@@ -29,7 +29,6 @@ import {
   deposit,
   listMovements,
   listTransactions,
-  localDate,
   reconcile,
   recordYield,
   updateManualTransaction,
@@ -38,8 +37,9 @@ import {
 } from '../data/transactions.ts'
 import { accountColor } from '../domain/accountColor.ts'
 import { balancesByAccount } from '../domain/balances.ts'
-import { openInvoiceMonth, statementDates, statementSummary } from '../domain/installments.ts'
-import { addMonths, currentMonth, monthLabel, monthsBetween, type Month } from '../domain/month.ts'
+import { statementDates, statementSummary } from '../domain/installments.ts'
+import { addMonths, currentMonth, monthLabel, type Month } from '../domain/month.ts'
+import { Badge } from '../ui/Badge.tsx'
 import { Button } from '../ui/Button.tsx'
 import { Card } from '../ui/Card.tsx'
 import { shortDate } from '../ui/format.ts'
@@ -64,7 +64,6 @@ const text = {
   statement: (month: string) => `Extrato de ${month}`,
   purchases: (month: string) => `Compras da fatura de ${month}`,
   noPurchases: 'Nenhum lançamento nesta fatura.',
-  otherStatement: (month: string) => `Fatura · ${month}`,
   noStatement: 'Nenhuma movimentação neste mês.',
   noChecking: 'Nenhuma conta corrente ainda.',
   createChecking: 'Cadastrar conta corrente',
@@ -81,8 +80,9 @@ const text = {
   noCards: 'Nenhum cartão ainda.',
   createCard: 'Cadastrar cartão',
   newCard: 'Novo cartão',
-  currentStatement: (month: string) => `Fatura atual · ${month}`,
-  dates: (closing: string, due: string) => `fecha ${closing} · vence ${due}`,
+  monthStatement: (due: string) => `Fatura do mês · vence ${due}`,
+  noRecord: 'Sem registro',
+  closes: (closing: string) => `fecha ${closing}`,
   openCard: (name: string) => `Ver faturas de ${name}`,
   openCardLabel: 'Ver faturas',
 }
@@ -251,12 +251,9 @@ function AccountsBody({ household, data, sheet, busy, error, open, close, run }:
   }
 
   const month = data.month
-  const today = localDate()
-  // The card shows the statement as far from the open one as the selected month is from today's.
-  const monthOffset = monthsBetween(currentMonth(), month)
-
+  // A card shows the statement due in the selected month (ADR-045).
   function shownStatement(card: CreditCard) {
-    const invoiceMonth = addMonths(openInvoiceMonth(today, card), monthOffset)
+    const invoiceMonth = month
     const transactions = data.cardTransactions.get(card.id) ?? []
     return {
       summary: statementSummary(transactions, invoiceMonth),
@@ -339,7 +336,7 @@ function AccountsBody({ household, data, sheet, busy, error, open, close, run }:
             {cards.map((card) => {
               const { summary, dates, entries } = shownStatement(card)
               const invoice = monthLabel(summary.invoiceMonth)
-              const label = monthOffset === 0 ? text.currentStatement(invoice) : text.otherStatement(invoice)
+              const label = text.monthStatement(shortDate(dates.dueDate))
               return (
                 <Card
                   key={card.id}
@@ -356,7 +353,8 @@ function AccountsBody({ household, data, sheet, busy, error, open, close, run }:
                   <p className="stat__amount num" aria-label={`${label}: ${money(summary.totalCents)}`}>
                     <Money cents={summary.totalCents} />
                   </p>
-                  <p className="card__note tone-neutral">{text.dates(shortDate(dates.closingDate), shortDate(dates.dueDate))}</p>
+                  <p className="card__note tone-neutral">{text.closes(shortDate(dates.closingDate))}</p>
+                  {!summary.recorded && <Badge>{text.noRecord}</Badge>}
                   <Link to={`/contas/cartoes/${card.id}`} className="btn btn--ghost" aria-label={text.openCard(card.name)}>
                     {text.openCardLabel}
                   </Link>

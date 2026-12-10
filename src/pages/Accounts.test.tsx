@@ -462,7 +462,7 @@ describe('Accounts', () => {
   })
 
   describe('cards (T12)', () => {
-    // Closes on the 5th, due on the 12th; "today" is 2026-12-09, so the Jan/2027 statement is open.
+    // Closes on the 5th, due on the 12th; "today" is 2026-12-09, so December shows the statement due 12/12.
     const card = account({ id: 'card-1', type: 'card', name: 'Cartão A', bank: 'Banco Z', openingBalanceCents: 0, closingDay: 5, dueDay: 12 })
 
     function renderPage() {
@@ -473,7 +473,7 @@ describe('Accounts', () => {
       )
     }
 
-    it("lists each card with its current statement and a link to its statements", async () => {
+    it("lists each card with the statement due in the month and a link to its statements", async () => {
       setData([checking, card])
       txApi.listTransactions.mockImplementation(async (filter: { accountId: string; from?: string }) =>
         filter.accountId === 'card-1'
@@ -486,8 +486,9 @@ describe('Accounts', () => {
       renderPage()
       const region = within(await screen.findByRole('region', { name: 'Cartão A' }))
       expect(region.getByText('Banco Z')).toBeInTheDocument()
-      expect(region.getByLabelText('Fatura atual · jan/2027: R$ 33,34')).toBeInTheDocument()
-      expect(region.getByText('fecha 05/01 · vence 12/01')).toBeInTheDocument()
+      expect(region.getByLabelText('Fatura do mês · vence 12/12: R$ 99,99')).toBeInTheDocument()
+      expect(region.getByText('fecha 05/12')).toBeInTheDocument()
+      expect(region.queryByText('Sem registro')).not.toBeInTheDocument()
       expect(region.getByRole('link', { name: 'Ver faturas de Cartão A' })).toHaveAttribute('href', '/contas/cartoes/card-1')
       expect(txApi.listTransactions).toHaveBeenCalledWith({ accountId: 'card-1' })
       // A card is not a savings box nor the checking account.
@@ -585,11 +586,11 @@ describe('Accounts', () => {
     it("lists the purchases of a card's selected statement, without its payments", async () => {
       const card = account({ id: 'card-1', type: 'card', name: 'Cartão A', openingBalanceCents: 0, closingDay: 5, dueDay: 12 })
       setData([card])
-      const onCard = { accountId: 'card-1', monthEntryId: null, invoiceMonth: '2027-01-01' }
+      const onCard = { accountId: 'card-1', monthEntryId: null, invoiceMonth: '2026-12-01' }
       txApi.listTransactions.mockResolvedValue([
         transaction({ ...onCard, id: 'p1', type: 'expense', amountCents: -3_334, description: 'Livro' }),
         transaction({ ...onCard, id: 'pay', type: 'transfer', amountCents: 3_334, description: null }),
-        transaction({ ...onCard, id: 'old', type: 'expense', amountCents: -100, description: 'Café', invoiceMonth: '2026-12-01' }),
+        transaction({ ...onCard, id: 'old', type: 'expense', amountCents: -100, description: 'Café', invoiceMonth: '2027-01-01' }),
       ])
       render(
         <MemoryRouter>
@@ -597,7 +598,7 @@ describe('Accounts', () => {
         </MemoryRouter>,
       )
       await expand('Cartão A')
-      const list = within(screen.getByRole('list', { name: 'Cartão A · Compras da fatura de jan/2027' }))
+      const list = within(screen.getByRole('list', { name: 'Cartão A · Compras da fatura de dez/2026' }))
       expect(list.getAllByRole('listitem')).toHaveLength(1)
       expect(list.getByText('Livro')).toBeInTheDocument()
     })

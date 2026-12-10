@@ -170,6 +170,8 @@ export type StatementSummary = {
   /** total − paid, never below zero. */
   remainingCents: number
   status: StatementStatus
+  /** Something was recorded on it (charge or payment); false = "Sem registro". */
+  recorded: boolean
 }
 
 /** A statement payment is the card leg of a transfer; everything else on a statement is a charge. */
@@ -181,8 +183,10 @@ export function isStatementPayment(transaction: Pick<CardTransaction, 'type'>): 
 export function statementSummary(transactions: readonly CardTransaction[], invoiceMonth: Month): StatementSummary {
   let totalCents = 0
   let paidCents = 0
+  let recorded = false
   for (const transaction of transactions) {
     if (transaction.invoiceMonth === null || compareMonths(transaction.invoiceMonth, invoiceMonth) !== 0) continue
+    recorded = true
     if (isStatementPayment(transaction)) paidCents += transaction.amountCents
     else totalCents -= transaction.amountCents
   }
@@ -191,7 +195,7 @@ export function statementSummary(transactions: readonly CardTransaction[], invoi
   if (totalCents <= 0 && paidCents === 0) status = 'empty'
   else if (remainingCents === 0) status = 'paid'
   else status = paidCents > 0 ? 'partial' : 'open'
-  return { invoiceMonth, totalCents, paidCents, remainingCents, status }
+  return { invoiceMonth, totalCents, paidCents, remainingCents, status, recorded }
 }
 
 /**

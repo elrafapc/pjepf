@@ -150,6 +150,7 @@ function data(overrides: Partial<DashboardData> = {}): DashboardData {
       { id: 'fun', householdId: 'home', name: 'Lazer', icon: null, archived: true },
     ],
     closed: false,
+    startMonth: '2026-10-01',
     ...overrides,
   }
 }
@@ -322,9 +323,36 @@ describe('Início', () => {
     await loaded()
     const cards = card('Cartões')
     expect(within(cards).getByRole('link', { name: /Cartão Exemplo/ })).toHaveAttribute('href', '/contas/cartoes/card')
-    // Closes on the 1st, due on the 8th: on 10/12 the open statement is January's.
-    expect(textOf(cards)).toContain('Fatura atual · vence 08/01R$ 500,00')
-    expect(textOf(cards)).toContain('Comprometido nos próximos 6 mesesR$ 500,00')
+    // Closes on the 1st, due on the 8th: December shows the statement due on 08/12.
+    expect(textOf(cards)).toContain('Fatura do mês · vence 08/12R$ 2.100,00')
+    // December 2,100 + January 500, both still unpaid.
+    expect(textOf(cards)).toContain('Comprometido nos próximos 6 mesesR$ 2.600,00')
+  })
+
+  it('shows R$ 0,00 and "Sem registro" when the month\'s statement has nothing on it', async () => {
+    api.getDashboard.mockResolvedValue(
+      data({ cardTransactions: [transaction({ id: 'jan', accountId: 'card', amountCents: -50_000, invoiceMonth: '2027-01-01' })] }),
+    )
+    renderDashboard()
+    await loaded()
+    const cards = card('Cartões')
+    expect(textOf(cards)).toContain('Sem registro')
+    expect(textOf(cards)).toContain('Fatura do mês · vence 08/12R$ 0,00')
+  })
+
+  it('says "Sem dados neste mês" in the pill and the plan before the household\'s first month', async () => {
+    api.getDashboard.mockResolvedValue(data({ startMonth: '2027-01-01' }))
+    renderDashboard()
+    await loaded()
+    // December is the current month, so it always has data.
+    expect(screen.queryByText('Sem dados neste mês')).not.toBeInTheDocument()
+
+    api.getDashboard.mockResolvedValue(data({ startMonth: '2026-12-01' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Mês anterior' }))
+    await screen.findByRole('region', { name: 'A pagar' })
+    expect(await screen.findAllByText('Sem dados neste mês')).toHaveLength(2)
+    expect(textOf(card('Planejamento'))).toContain('Sem dados neste mês')
+    expect(screen.queryByText(/▲ R\$|▼ R\$/)).not.toBeInTheDocument()
   })
 
   it('says in words when a group is short', async () => {

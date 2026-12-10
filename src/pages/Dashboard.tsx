@@ -19,7 +19,7 @@ import { localDate } from '../data/transactions.ts'
 import { formatShare, shareOf, type Budget, type BudgetGroup, type BudgetRow } from '../domain/budget.ts'
 import { netProfit, personalToReceive, suggestedDistribution } from '../domain/business.ts'
 import { envelopeRemaining } from '../domain/daily.ts'
-import { cardOutlook, dueStatus, runningBalance, type CardOutlook } from '../domain/dashboard.ts'
+import { cardOutlook, dueStatus, hasMonthData, runningBalance, type CardOutlook } from '../domain/dashboard.ts'
 import { currentMonth, isMonth, monthLabel, type Month } from '../domain/month.ts'
 import {
   buildMonthPlan,
@@ -56,6 +56,7 @@ const text = {
   backupPending: '● Backup da semana pendente ·',
   backupNow: 'Fazer agora',
   economic: 'Saldo econômico',
+  noData: 'Sem dados neste mês',
   goToAccounts: 'Cadastrar em Contas',
 
   checking: 'Conta corrente',
@@ -107,8 +108,8 @@ const text = {
   cards: 'Cartões',
   allStatements: 'Ver todas as faturas',
   noCards: 'Nenhum cartão ainda.',
-  status: { open: 'Aberta', closed: 'Fechada', paid: 'Paga' },
-  currentStatement: (date: string) => `Fatura atual · vence ${date}`,
+  status: { open: 'Aberta', closed: 'Fechada', paid: 'Paga', none: 'Sem registro' },
+  currentStatement: (date: string) => `Fatura do mês · vence ${date}`,
   bars: (name: string) => `Próximas faturas de ${name}`,
   barsCaption: 'Próximos 6 meses · parcelas já assumidas',
   committed: 'Comprometido nos próximos 6 meses',
@@ -185,11 +186,21 @@ export default function Dashboard() {
 
   const data = loaded?.month === month ? loaded.data : undefined
   const plan = data ? planOf(data) : null
+  // Before the household's first month there is nothing to compute a balance from.
+  const withData = data ? hasMonthData(month, data.startMonth, localDate()) : true
 
   const picker = (
     <MonthPicker month={month} onChange={(value) => setSearchParams({ mes: value.slice(0, 7) }, { replace: true })} />
   )
-  const pill = plan && <EconomicPill month={month} budget={plan.budget} />
+  const pill = plan &&
+    (withData ? (
+      <EconomicPill month={month} budget={plan.budget} />
+    ) : (
+      <div className="economic-pill">
+        <span>{text.economic}</span>
+        <strong>{text.noData}</strong>
+      </div>
+    ))
 
   return (
     <div className="month-screen">
@@ -231,7 +242,7 @@ export default function Dashboard() {
       )}
       {data && plan && (
         // A reload after a change keeps the screen: only the month change shows "Carregando".
-        <Overview month={month} data={data} plan={plan} onChanged={() => setAttempt((value) => value + 1)} />
+        <Overview month={month} data={data} plan={plan} withData={withData} onChanged={() => setAttempt((value) => value + 1)} />
       )}
     </div>
   )
@@ -252,9 +263,9 @@ function EconomicPill({ month, budget }: { month: Month; budget: Budget }) {
   )
 }
 
-type OverviewProps = { month: Month; data: DashboardData; plan: MonthPlan; onChanged: () => void }
+type OverviewProps = { month: Month; data: DashboardData; plan: MonthPlan; withData: boolean; onChanged: () => void }
 
-function Overview({ month, data, plan, onChanged }: OverviewProps) {
+function Overview({ month, data, plan, withData, onChanged }: OverviewProps) {
   const { accounts, balances } = data
   const checking = accounts.find((account) => account.type === 'checking') ?? null
   const cards = accounts.filter(isCard)
@@ -277,7 +288,7 @@ function Overview({ month, data, plan, onChanged }: OverviewProps) {
       <PayBlock month={month} bills={unpaidBills(data.items, cards, data.statementTransactions, month)} today={today} />
       <ReceiveBlock month={month} data={data} onChanged={onChanged} />
       <CardsBlock month={month} cards={cards} data={data} today={today} />
-      <PlanBlock month={month} budget={plan.budget} />
+      <PlanBlock month={month} budget={plan.budget} withData={withData} />
       <div className="dash-stack span-5">
         <SavingsBlock boxes={boxes} balances={balances} />
         {unknown.totalCents !== 0 && (
@@ -656,7 +667,14 @@ function CardTile({ card, outlook, max, color }: { card: Card; outlook: CardOutl
   )
 }
 
-function PlanBlock({ month, budget }: { month: Month; budget: Budget }) {
+function PlanBlock({ month, budget, withData }: { month: Month; budget: Budget; withData: boolean }) {
+  if (!withData) {
+    return (
+      <DashCard title={text.plan} className="span-7">
+        <p className="card__empty">{text.noData}</p>
+      </DashCard>
+    )
+  }
   const itemGroups = budget.rows.filter((row) => row.group.kind === 'items').map((row) => row.group.id)
   const color = (group: BudgetGroup) =>
     group.kind === 'items' ? itemGroupColor(itemGroups.indexOf(group.id)) : KIND_COLORS[group.kind]

@@ -106,6 +106,11 @@ Legend: [ ] todo · [~] in progress · [x] done · ∥ can run in parallel
   - Files: `src/domain/weekly.ts` + test, `src/components/WeekCard.tsx` + test, `src/components/QuickExpense.tsx`
   - Depends on: T11, T14b (envelope = Dia a dia group), T14a (Money)
   - Acceptance: source = the month's daily envelope, i.e. the Dia a dia group's amount for that month (ADR-030); daily rate = envelope ÷ days in the month; weekly limit = daily rate × days of that week inside the month (weeks Mon–Sun; partial first/last weeks get fewer days; a month touching 5 or 6 weeks works without special cases); week spending = daily expenses from checking (debit/Pix, ADR-020) only, card purchases excluded; no rollover between weeks (ADR-029); "Esta semana" card with `ProgressBar` (spent / limit) and one message: < 80% "Você está R$ X abaixo do limite da semana", 80–100% "Atenção: restam R$ X até domingo", > 100% "▲ Passou R$ X do limite da semana" (`clay`); InfoTip "Conta só débito e Pix. Compras no cartão aparecem em Cartões."; month pace line: spent so far vs daily rate × days elapsed; shown in the "+ Gasto" sheet now and on Início after the projection card (wired in T17); `src/domain/weekly.ts` pure and tested with fake data: 31-day month, a month spanning 5 weeks, partial first and last week, rounding half up to the cent
+- [ ] T16b — Household members
+  - Files: to be listed when the task is planned (invite flow, author label, any migration)
+  - Depends on: T16a
+  - Acceptance: an existing member invites another by email into the same household; the invited user logs in and sees the same household; transactions and month items record `created_by`; each new entry shows its author ("por Rafael" / "por <nome>"); RLS unchanged (is_member)
+
 - [x] T15 — Month close
   - Files: `src/components/MonthClose.tsx` + test
   - Depends on: T14
@@ -198,14 +203,19 @@ Legend: [ ] todo · [~] in progress · [x] done · ∥ can run in parallel
   - Files: `src/domain/budget.ts` + test, `src/components/BudgetValuesForm.tsx`, `src/components/BudgetSection.tsx` + test, `design/SCREENS.md`
   - Acceptance: validation in cents (Σ group amounts = personal income); total "100,0% · R$ 0,00 sem destino" or "sobram/faltam R$ X", never a rounded % as the error; % → R$ half up with the rounding remainder on one group; "Completar" beside Poupança and in the total line; R$ groups show % with 2 decimals; ADR-043; no migration
 
+- [x] P-4 — A month's card statement is the one due in it; "Sem dados" before the first month
+  - Files: `src/domain/installments.ts` + test, `src/domain/dashboard.ts` + test, `src/data/dashboard.ts` + test, `src/pages/Dashboard.tsx` + test, `src/pages/Accounts.tsx` + test, `src/pages/Month.tsx` + test, `src/components/CardSheets.tsx`, `src/components/CardSection.tsx` + test, `design/SCREENS.md`
+  - Acceptance: Início, Contas and Mês → Cartões show the statement due in the selected month, "Fatura do mês · vence dd/mm" (closing 25/due 5: dez → 05/12, jan → 05/01); no record → R$ 0,00 + "Sem registro"; 6-month bars and committed total start there; months before the household's first month show "Sem dados neste mês" in Início's pill and Planejamento and in Mês → Plano (ADR-045); no migration
+
 ## Post-MVP (suggested order)
 - [ ] T25 — PWA (home-screen icon, opens directly); replace re-login after auto-logout with passkey/biometric unlock (ADR-028)
 - [ ] T26 — Insights: category trends, overspend alert before month end
 - [ ] T27 — Card statement import (CSV/OFX)
-- [ ] T28 — Read-only Open Finance (ADR first: aggregator, cost, LGPD)
-- [ ] T29 — Public sign-up and multiple households
+- [ ] T28 — Read-only Open Finance: sync for Inter and Santander (checking + card) via an aggregator; to be discussed before planning (ADR first: aggregator, cost, LGPD)
+- [ ] T29 — Public sign-up + onboarding wizard (PJ+PF or PF-only; salary as income; initial fixed expenses; plan defaults) and multiple households
 - [ ] T30 — Investments (BTC, fixed income)
 - [ ] T31 — AI savings coach: suggests strategies from superfluous spending (ADR first: model, cost, privacy)
+- [ ] T32 — AI assistant on Início: answers "why is this number like this", remembers notes the user gives, suggests existing reports; to be discussed before planning (ADR first: model, cost, privacy)
 
 ---
 

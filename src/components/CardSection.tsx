@@ -174,6 +174,7 @@ export default function CardSection({ month, onChanged }: CardSectionProps) {
             card={card}
             summary={summary}
             today={today}
+            ofMonth
             onReconcile={() => {
               setError(null)
               setSheet({ kind: 'reconcile', card })

@@ -2,11 +2,12 @@
 // on Início is the same one those screens show.
 
 import { balancesByAccount } from '../domain/balances.ts'
-import { addMonths, type Month } from '../domain/month.ts'
+import { addMonths, compareMonths, type Month } from '../domain/month.ts'
 import type { MonthItem } from '../domain/recurrence.ts'
 import { listAccounts, type Account } from './accounts.ts'
 import { getBudgetMonth, type BudgetMonth } from './budget.ts'
 import { isCard, listStatementTransactions } from './cards.ts'
+import { getClient } from './client.ts'
 import { listCategories, type Category } from './categories.ts'
 import { isMonthClosed } from './monthClose.ts'
 import { getMonth } from './monthEntries.ts'
@@ -33,10 +34,40 @@ export type DashboardData = {
   categories: Category[]
   /** The month was closed (ADR-032). */
   closed: boolean
+  /** The household's first month with data in the app (null = none yet). */
+  startMonth: Month | null
+}
+
+// Where a month's data lives: plan items, monthly entries and transactions.
+const START_SOURCES = [
+  { table: 'recurring_items', column: 'start_month' },
+  { table: 'month_entries', column: 'month' },
+  { table: 'transactions', column: 'competence_month' },
+] as const
+
+/** The earliest month with a plan item, a monthly entry or a transaction; null when there is none. */
+export async function getHouseholdStartMonth(): Promise<Month | null> {
+  const client = getClient()
+  const firsts = await Promise.all(
+    START_SOURCES.map(async ({ table, column }) => {
+      const { data, error } = await client
+        .from(table)
+        .select(column)
+        .order(column)
+        .limit(1)
+        .maybeSingle<Record<string, Month | null>>()
+      if (error) throw new Error(`Failed to load the first month: ${error.message}`)
+      return data?.[column] ?? null
+    }),
+  )
+  return firsts.reduce<Month | null>(
+    (first, month) => (month !== null && (first === null || compareMonths(month, first) < 0) ? month : first),
+    null,
+  )
 }
 
 export async function getDashboard(month: Month): Promise<DashboardData> {
-  const [items, business, budgetMonth, accounts, movements, monthTransactions, statementTransactions, closed, categories] =
+  const [items, business, budgetMonth, accounts, movements, monthTransactions, statementTransactions, closed, categories, startMonth] =
     await Promise.all([
       getMonth(month),
       getBusinessMonth(month),
@@ -47,6 +78,7 @@ export async function getDashboard(month: Month): Promise<DashboardData> {
       listStatementTransactions(month),
       isMonthClosed(month),
       listCategories({ includeArchived: true }),
+      getHouseholdStartMonth(),
     ])
   const checking = accounts.find((account) => account.type === 'checking')
   const [cardTransactions, checkingSinceMonth] = await Promise.all([
@@ -65,5 +97,6 @@ export async function getDashboard(month: Month): Promise<DashboardData> {
     checkingSinceMonth,
     categories,
     closed,
+    startMonth,
   }
 }

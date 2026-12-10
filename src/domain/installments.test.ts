@@ -194,6 +194,10 @@ describe('statementSummary', () => {
     tx(null, -999),
   ]
 
+  it('is not recorded when nothing is on that statement', () => {
+    expect(statementSummary(transactions, '2027-05-01')).toMatchObject({ totalCents: 0, status: 'empty', recorded: false })
+  })
+
   it('adds the charges of that statement only', () => {
     expect(statementSummary(transactions, '2026-12-01')).toEqual({
       invoiceMonth: '2026-12-01',
@@ -201,6 +205,7 @@ describe('statementSummary', () => {
       paidCents: 0,
       remainingCents: 9_334,
       status: 'open',
+      recorded: true,
     })
   })
 

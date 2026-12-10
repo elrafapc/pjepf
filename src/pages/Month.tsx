@@ -7,15 +7,19 @@ import IncomeSection from '../components/IncomeSection.tsx'
 import MonthClose from '../components/MonthClose.tsx'
 import { tabContext, type PlanAccounts } from '../components/moneyContext.ts'
 import { listAccounts } from '../data/accounts.ts'
+import { getHouseholdStartMonth } from '../data/dashboard.ts'
 import { getCurrentHousehold, type Household } from '../data/household.ts'
 import { isMonthClosed, reopenMonth } from '../data/monthClose.ts'
 import { getMonth } from '../data/monthEntries.ts'
 import { getBusinessMonth, type BusinessMonth } from '../data/profitDistribution.ts'
+import { localDate } from '../data/transactions.ts'
+import { hasMonthData } from '../domain/dashboard.ts'
 import { currentMonth, isMonth, monthLabel, type Month as MonthValue } from '../domain/month.ts'
 import type { MonthItem } from '../domain/recurrence.ts'
 import { AccentCaption } from '../ui/AccentCaption.tsx'
 import { BottomSheet } from '../ui/BottomSheet.tsx'
 import { Button } from '../ui/Button.tsx'
+import { Card } from '../ui/Card.tsx'
 import { MonthPicker } from '../ui/MonthPicker.tsx'
 import { Tabs } from '../ui/Tabs.tsx'
 
@@ -40,6 +44,7 @@ const text = {
   reopen: 'Reabrir mês',
   reopenError: 'Não foi possível reabrir o mês. Tente novamente.',
   cancel: 'Cancelar',
+  noData: 'Sem dados neste mês',
 }
 
 /** Anything the user taps to change something; plain text and links pass through. */
@@ -66,6 +71,7 @@ type Loaded = {
   business: BusinessMonth | null
   closed: boolean
   accounts: PlanAccounts
+  startMonth: MonthValue | null
 }
 
 export default function Month() {
@@ -97,15 +103,21 @@ export default function Month() {
 
   useEffect(() => {
     let active = true
-    Promise.all([getMonth(month), getBusinessMonth(month), isMonthClosed(month), listAccounts()]).then(
-      ([items, business, closed, list]) => {
+    Promise.all([
+      getMonth(month),
+      getBusinessMonth(month),
+      isMonthClosed(month),
+      listAccounts(),
+      getHouseholdStartMonth(),
+    ]).then(
+      ([items, business, closed, list, startMonth]) => {
         const accounts = {
           business: list.find((account) => account.type === 'business'),
           checking: list.find((account) => account.type === 'checking'),
         }
-        if (active) setLoaded({ month, items, business, closed, accounts })
+        if (active) setLoaded({ month, items, business, closed, accounts, startMonth })
       },
-      () => active && setLoaded({ month, items: null, business: null, closed: false, accounts: {} }),
+      () => active && setLoaded({ month, items: null, business: null, closed: false, accounts: {}, startMonth: null }),
     )
     return () => {
       active = false
@@ -185,6 +197,13 @@ export default function Month() {
     )
   } else if (tab === 'cartoes') {
     content = <CardSection month={month} onChanged={reload} />
+  } else if (!hasMonthData(month, ready.startMonth, localDate())) {
+    // Before the first month there is no plan to compute (ADR-045).
+    content = (
+      <Card>
+        <p className="card__empty">{text.noData}</p>
+      </Card>
+    )
   } else {
     content = (
       <BudgetSection
