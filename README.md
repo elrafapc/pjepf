@@ -142,4 +142,52 @@ Google Cloud setup (once):
 
 ## Deployment
 
-Vercel, automatic deploy on every push to `main`. Details in T24.
+Vercel (Hobby), automatic deploy on every push to `main`, served at https://pjepf.com.br. `vercel.json` rewrites every route to `/index.html`, so reloading a page such as `/mes` works.
+
+Do these once, in order.
+
+### 1. Vercel project
+
+Import `elrafapc/pjepf` in Vercel. Framework preset **Vite** (build `npm run build`, output `dist`). Before the first deploy, add these under Settings → Environment Variables:
+
+| Variable | Value |
+|---|---|
+| `VITE_SUPABASE_URL` | Supabase Project URL |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | Supabase Publishable key |
+| `VITE_GOOGLE_CLIENT_ID` | Google OAuth client ID (without it only the Drive backup is unavailable) |
+
+These three are all the build reads, and they end up in the public JavaScript. **Never add `SUPABASE_SECRET_KEY` to Vercel**: it bypasses row-level security and is only for local scripts. Values are baked in at build time, so redeploy after changing one.
+
+The database is not deployed by Vercel: apply new migrations with `npx supabase db push --remote`.
+
+### 2. Domain (Cloudflare DNS)
+
+1. Vercel → Settings → Domains: add `pjepf.com.br` and `www.pjepf.com.br` (redirecting to `pjepf.com.br`).
+2. Cloudflare → DNS → Records: create the records Vercel shows for each domain, an `A` record for `@` and a `CNAME` for `www`. Remove other `A`, `AAAA` or `CNAME` records on those two names.
+3. Set both to **DNS only** (grey cloud), not Proxied: Vercel issues the HTTPS certificate and serves the CDN itself.
+4. Wait until Vercel shows both domains as valid.
+
+### 3. Supabase URLs
+
+Authentication → URL Configuration:
+
+- Site URL: `https://pjepf.com.br`
+- Redirect URLs: `https://pjepf.com.br/**`, `https://<project>.vercel.app/**` (if you use that address), and keep `http://127.0.0.1:5173` for local development
+
+Public sign-up stays disabled.
+
+### 4. Google authorized origins
+
+Google Cloud Console → Credentials → the OAuth client ID → Authorized JavaScript origins:
+
+- `https://pjepf.com.br`
+- `https://<project>.vercel.app` (if you use that address)
+- keep `http://127.0.0.1:5173` for local development
+
+Origins have no path or trailing slash, and no redirect URI is needed. Preview deployments get new addresses, so Drive backup does not work on them.
+
+### 5. Check
+
+- Log in at https://pjepf.com.br on the phone.
+- Open `/mes` and reload: the app loads, not a 404.
+- On the computer, Mais → Backup → "Fazer backup no Google Drive" succeeds.
