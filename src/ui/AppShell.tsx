@@ -4,7 +4,7 @@ import { BottomNav } from './BottomNav.tsx'
 import { FabGasto } from './FabGasto.tsx'
 import { HideValuesProvider, HideValuesToggle } from './HideValues.tsx'
 import { HeaderSlotsContext } from './headerSlots.ts'
-import { PlusIcon } from './icons.tsx'
+import { HelpIcon, PlusIcon } from './icons.tsx'
 import { tabForPath } from './nav.tsx'
 import { scrollToTop } from './scrollToTop.ts'
 import { TopNav } from './TopNav.tsx'
@@ -21,11 +21,11 @@ type AppShellProps = {
   expenseSheet: (state: ExpenseSheetState) => ReactNode
 }
 
-const text = { expense: 'Gasto' }
+const text = { expense: 'Gasto', help: 'Ajuda' }
 
 /**
  * Around every protected screen. Below 1024px: header (hide-values toggle) + scroll area +
- * BottomNav + FabGasto. From 1024px: a top bar with the logo, nav, toggle, "+ Gasto" and two slots
+ * BottomNav + FabGasto. From 1024px: a top bar with the logo, nav, "Ajuda", toggle, "+ Gasto" and two slots
  * a screen may fill (month picker, balance pill).
  */
 export function AppShell({ children, expenseSheet }: AppShellProps) {
@@ -52,6 +52,10 @@ export function AppShell({ children, expenseSheet }: AppShellProps) {
                 </div>
                 <div className="top-bar__group">
                   <div ref={setAside} />
+                  <a href="/ajuda" target="_blank" rel="noopener noreferrer" className="top-bar__help">
+                    <HelpIcon size={20} />
+                    {text.help}
+                  </a>
                   <HideValuesToggle />
                   <button type="button" className="btn btn--primary top-bar__expense" onClick={() => setAdding(true)}>
                     <PlusIcon size={20} />

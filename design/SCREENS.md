@@ -3,12 +3,12 @@
 Mobile-first (390px reference). Desktop (≥ 1024px): a top header nav replaces the bottom nav and the "+ Gasto" button moves into it. All screens use `AppShell` and the UI kit in @design/DESIGN.md. UI copy in pt-BR.
 
 ## Header (every protected screen)
-Below 1024px: eye toggle on top, bottom nav, floating "+ Gasto". From 1024px: one top bar with the logo "PJ&PF", the month picker (Início), the nav links (current one on `pine-soft`), the "Saldo econômico" pill (Início), the eye toggle and "+ Gasto" (§3), the only way to log spending, card purchases included. Tapping any nav item, in either bar, scrolls the page to the top, including the current one.
+Below 1024px: eye toggle on top, bottom nav, floating "+ Gasto". From 1024px: one top bar with the logo "PJ&PF", the month picker (Início), the nav links (current one on `pine-soft`), the "Saldo econômico" pill (Início), "Ajuda" (help icon + label, opens `/ajuda` in a new tab), the eye toggle and "+ Gasto" (§3), the only way to log spending, card purchases included. Tapping any nav item, in either bar, scrolls the page to the top, including the current one.
 
 `AppShell` header, eye toggle: eye toggle (icon button, 44px, `aria-label` "Ocultar valores" / "Mostrar valores", `aria-pressed`). On: every amount shows "R$ •••••" (through `Money`); inputs being edited stay visible. Saved per device. Session ends after 15 min idle or 15 min with the tab hidden → Login (ADR-028).
 
 ## 0. Login
-Email, password, "Entrar". No sign-up link.
+Email, password, "Entrar". No sign-up link. Below the form, a small "Como funciona" link to the help page (§8).
 
 ## 1. Início (home, `/`)
 Approved mockup: canvas "Finanças — Telas", artboard "Início — computador (v2)". Every number is the one Mês and Contas show for the same month. Desktop backup banner (ADR-034) above everything.
@@ -100,12 +100,15 @@ Tabs: Ano (months × groups table, expandable rows, total, average; table scroll
 - Onde economizar: `StatCard` "Supérfluos no mês" with hint vs previous month and average ("▲ R$ X acima da média" in `clay` / "R$ X abaixo da média"); top superfluous categories (bars, amount right); per category a simulation line "Cortando 30% de <categoria>: R$ X/mês, R$ Y/ano" (from the category's monthly average). Empty: "Nenhum gasto supérfluo neste mês".
 
 ## 6. Mais (`/mais`)
-Dívidas (`/mais/dividas`, ADR-033; see below) · Categorias (each row: name + switch "Essencial" / "Supérfluo", label always written, not color alone) · Planejamento padrão · Sair.
+Dívidas (`/mais/dividas`, ADR-033; see below) · Categorias (each row: name + switch "Essencial" / "Supérfluo", label always written, not color alone) · Planejamento padrão · Ajuda (below 1024px only; from 1024px it is in the top bar) · Sair.
 - Dívidas (`/mais/dividas`, ADR-033): title with `InfoTip` "Dívidas pagas fora do cartão. Atualize o saldo devedor todo mês pelo extrato do banco."; card "Em aberto": one row per debt (name, what is owed, `ProgressBar` "Pago", caption "Credor: X · 37,5% pago · Atualizado em mar/2026" or "Sem saldo informado") + "Nova dívida" (sheet: Nome, Credor, Valor original, Mês de início, Valor da parcela and Número de parcelas, both optional); card "Quitadas" for archived debts. Detail (`/mais/dividas/:id`): "Saldo devedor" card (amount, % paid, original amount, last update, "Atualizar saldo do mês", "Editar dívida", "Arquivar dívida quitada" only at zero / "Reativar dívida"); "Ritmo" card: "No ritmo atual, quitada em ~N meses (mmm/aaaa)" and the average monthly reduction of the last 6 balances; "Evolução do saldo" (inline SVG line, amounts in the text alternative); "Saldos informados" (one per month, tap to edit or delete); "Pagamentos" (paid Saídas items linked through "Dívida vinculada", with their total).
 - Planejamento padrão (`/mais/planejamento`, ADR-030): `MonthPicker` for the month whose base is used for the conversion ("Base de dez/2026: R$ X"); one row per group: name, segmented "%" | "R$", the value input, and next to it the other unit computed with that base ("= R$ 8.511,11" / "= 21,6%"); "Total 99,9% de R$ X" (informative: an R$ default makes the total depend on the base); one primary "Salvar". Each row's "Editar" opens a sheet to rename and, for groups of items only, "Arquivar" (Cartões, Dia a dia and Poupança can't be archived); "+ Adicionar grupo" (name + default). The envelope lives here as Dia a dia's default; there is no Configurações do lar.
 
 ## 7. Fechamento do mês (sheet)
 "Fechar mês" next to the month picker (ADR-032, ADR-040). Sheet: Falta pagar (count + total, "Ver os itens" → Saídas), Poupança destinado · já transferido · falta transferir, Sobra além do plano (economic balance when positive); "Valor a mover para a caixinha" prefilled with falta transferir + sobra, editable; "Caixinha" select (first below its goal, else "Excedente", else the first); `brass` "▲ Mais do que a conta corrente tem agora" when the amount is above checking. "Transferir e fechar" (primary) · "Fechar sem transferir". A closed month is read-only until reopened (see §2); reopening changes no data and keeps any transfer made.
+
+## 8. Ajuda (`/ajuda`)
+Public (no login, ADR-046), without the `AppShell`. Renders `docs/GUIDE.md` itself, so the text lives in one place. One column, max-width 720px, `ink` text, line height 1.65, light and dark from the tokens. Top: "Voltar ao app" link; the guide's title; a "Sumário" card with a link per section and subsection. Every heading has an id from its title without the number and accents (`/ajuda#cartoes`). Wide tables scroll inside their own box.
 
 ## States
 Empty ("Nenhuma caixinha ainda" + create button), loading (skeleton rows), alerts (overspend, high unidentified, withdrawal), paid vs pending never by color alone.

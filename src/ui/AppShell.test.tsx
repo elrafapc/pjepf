@@ -102,6 +102,25 @@ describe('AppShell layout', () => {
   })
 })
 
+describe('AppShell help', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('has "Ajuda" in the top bar, opening the guide in a new tab', () => {
+    viewport(1024)
+    renderAt('/')
+    const link = screen.getByRole('link', { name: 'Ajuda' })
+    expect(link).toHaveAttribute('href', '/ajuda')
+    expect(link).toHaveAttribute('target', '_blank')
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+  })
+
+  it('has no "Ajuda" in the header below 1024px', () => {
+    viewport(1023)
+    renderAt('/')
+    expect(screen.queryByRole('link', { name: 'Ajuda' })).not.toBeInTheDocument()
+  })
+})
+
 describe('AppShell quick entry', () => {
   afterEach(() => vi.unstubAllGlobals())
 

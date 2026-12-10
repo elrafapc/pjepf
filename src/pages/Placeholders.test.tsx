@@ -30,6 +30,22 @@ describe('placeholder pages', () => {
     expect(screen.getByRole('link', { name: 'Categorias' })).toHaveAttribute('href', '/mais/categorias')
   })
 
+  it.each([
+    ['phone', false],
+    ['computer', true],
+  ])('Mais shows Ajuda only on a phone (%s)', (_, desktop) => {
+    vi.stubGlobal('matchMedia', () => ({ matches: desktop, addEventListener: () => {}, removeEventListener: () => {} }))
+    render(
+      <MemoryRouter>
+        <More />
+      </MemoryRouter>,
+    )
+    const link = screen.queryByRole('link', { name: 'Ajuda' })
+    if (desktop) expect(link).not.toBeInTheDocument()
+    else expect(link).toHaveAttribute('href', '/ajuda')
+    vi.unstubAllGlobals()
+  })
+
   it('Mais has the Sair button', () => {
     render(
       <MemoryRouter>

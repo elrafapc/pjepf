@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
 import { signIn, type SignInError } from '../data/auth.ts'
 
 const text = {
@@ -9,6 +10,7 @@ const text = {
   password: 'Senha',
   submit: 'Entrar',
   submitting: 'Entrando…',
+  help: 'Como funciona',
   errors: {
     invalid_credentials: 'E-mail ou senha incorretos.',
     unknown: 'Não foi possível entrar. Tente novamente.',
@@ -70,6 +72,11 @@ export default function Login({ notice }: { notice?: string }) {
           {submitting ? text.submitting : text.submit}
         </button>
       </form>
+      <p className="t-label">
+        <Link to="/ajuda" className="back-link">
+          {text.help}
+        </Link>
+      </p>
     </main>
   )
 }

@@ -10,6 +10,7 @@ import Categories from './pages/Categories.tsx'
 import Dashboard from './pages/Dashboard.tsx'
 import DebtDetail from './pages/DebtDetail.tsx'
 import Debts from './pages/Debts.tsx'
+import Help from './pages/Help.tsx'
 import Login from './pages/Login.tsx'
 import Month from './pages/Month.tsx'
 import More from './pages/More.tsx'
@@ -77,6 +78,10 @@ function ProtectedLayout() {
 }
 
 export default function App() {
+  const onHelp = useLocation().pathname === '/ajuda'
+  // A tab opened straight on the guide (the top bar's "Ajuda") shows no household data. Its idle
+  // timer would sign out the session while the app is in use in another tab (ADR-046).
+  const [openedOnHelp] = useState(onHelp)
   // undefined = session not resolved yet; null = signed out
   const [user, setUser] = useState<AuthUser | null | undefined>(undefined)
   // Set when the idle timer ended the session, so Login can say why (ADR-028).
@@ -100,16 +105,18 @@ export default function App() {
         // Offline: the local session is dropped by the next auth event.
       }
     })()
-  }, Boolean(user))
+  }, Boolean(user) && !(openedOnHelp && onHelp))
 
-  if (user === undefined) return <p>{text.loading}</p>
+  // The guide is public, so it does not wait for the session.
+  if (user === undefined && !onHelp) return <p>{text.loading}</p>
 
   return (
     <Routes>
-      <Route path="/login" element={<LoginRoute user={user} notice={idleSignedOut ? text.idleSignedOut : undefined} />} />
+      <Route path="/ajuda" element={<Help />} />
+      <Route path="/login" element={<LoginRoute user={user ?? null} notice={idleSignedOut ? text.idleSignedOut : undefined} />} />
       <Route
         element={
-          <RequireAuth user={user}>
+          <RequireAuth user={user ?? null}>
             <ProtectedLayout />
           </RequireAuth>
         }

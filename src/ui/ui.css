@@ -2253,3 +2253,106 @@ a.btn {
   padding: 0;
   list-style: none;
 }
+
+/* ---------- Ajuda (the user guide) ---------- */
+.help {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: var(--space-4) var(--space-4) var(--space-8);
+  color: var(--ink);
+  line-height: 1.65;
+  overflow-wrap: break-word;
+}
+
+.help h1 {
+  margin: var(--space-4) 0 var(--space-6);
+  font: var(--text-amount-xl);
+}
+
+.help__contents {
+  margin-bottom: var(--space-6);
+}
+
+.help__contents ul {
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.help__contents a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: none;
+}
+
+.help__sub {
+  padding-left: var(--space-4);
+}
+
+.help__body h2 {
+  margin: var(--space-8) 0 var(--space-4);
+  font: var(--text-title);
+}
+
+.help__body h3 {
+  margin: var(--space-6) 0 var(--space-3);
+  font: var(--text-heading);
+}
+
+.help__body p,
+.help__body ul,
+.help__body ol,
+.help__body blockquote,
+.help__table {
+  margin: 0 0 var(--space-4);
+}
+
+.help__body ul,
+.help__body ol {
+  padding-left: var(--space-6);
+}
+
+.help__body li {
+  margin-bottom: var(--space-1);
+}
+
+.help__body blockquote {
+  padding-left: var(--space-4);
+  border-left: 4px solid var(--line);
+  color: var(--ink-muted);
+}
+
+.help__body hr {
+  margin: var(--space-6) 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+
+.help__table {
+  overflow-x: auto;
+}
+
+.help__table table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.help__table th,
+.help__table td {
+  padding: var(--space-2);
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+/* "Ajuda" next to the eye toggle in the top bar. */
+.top-bar__help {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 44px;
+  color: var(--ink-muted);
+  font: var(--text-label);
+  text-decoration: none;
+}

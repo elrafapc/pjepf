@@ -30,6 +30,7 @@ Household finance manager (2 users, same view): business income, checking accoun
 ## Language
 - Code, comments, commits, tests and docs in English.
 - UI text in pt-BR. Domain terms follow the glossary in README.md (e.g. savings box = "caixinha", tithe = "dízimo").
+- Exception: `docs/GUIDE.md` (user guide and business rules) is in pt-BR, because it is end-user material like the UI copy.
 
 ## Personal data stays out of Git
 - Mandatory `.gitignore`: `data/`, `*.xlsx`, `*.xls`, `*.csv`, `*.ods`, `*.ofx`, `.env*` (except `.env.example`), `supabase/.temp/`
@@ -53,3 +54,5 @@ Household finance manager (2 users, same view): business income, checking accoun
 ## Workflow
 - Backlog: @TASKS.md · Decisions: @DECISIONS.md (record new ones there)
 - When done: `npm run validate` and check the task in TASKS.md.
+- Any change to a business rule or screen must update docs/GUIDE.md in the same commit.
+- No PR or commit checklist exists in the repo; if one is added, include this line in it.

@@ -64,6 +64,29 @@ beforeEach(() => {
 })
 
 describe('App', () => {
+  it.each([
+    ['before the session is known', false],
+    ['signed out', true],
+  ])('shows the guide at /ajuda without a session (%s)', (_, resolved) => {
+    renderAt('/ajuda')
+    if (resolved) act(() => emit(null))
+    expect(screen.getByRole('heading', { level: 1, name: 'Guia do PJ&PF' })).toBeInTheDocument()
+    expect(screen.getByRole('navigation', { name: 'Sumário' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Entrar' })).not.toBeInTheDocument()
+  })
+
+  it('a tab opened on the guide never signs the session out for being idle', () => {
+    vi.useFakeTimers()
+    try {
+      renderAt('/ajuda')
+      act(() => emit(user))
+      act(() => vi.advanceTimersByTime(60 * 60 * 1000))
+      expect(signOut).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('signs out after 15 minutes idle and tells why on Login', () => {
     vi.useFakeTimers()
     try {

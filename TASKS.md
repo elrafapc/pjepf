@@ -207,6 +207,13 @@ Legend: [ ] todo · [~] in progress · [x] done · ∥ can run in parallel
   - Files: `src/domain/installments.ts` + test, `src/domain/dashboard.ts` + test, `src/data/dashboard.ts` + test, `src/pages/Dashboard.tsx` + test, `src/pages/Accounts.tsx` + test, `src/pages/Month.tsx` + test, `src/components/CardSheets.tsx`, `src/components/CardSection.tsx` + test, `design/SCREENS.md`
   - Acceptance: Início, Contas and Mês → Cartões show the statement due in the selected month, "Fatura do mês · vence dd/mm" (closing 25/due 5: dez → 05/12, jan → 05/01); no record → R$ 0,00 + "Sem registro"; 6-month bars and committed total start there; months before the household's first month show "Sem dados neste mês" in Início's pill and Planejamento and in Mês → Plano (ADR-045); no migration
 
+## Docs
+- [x] DOC-1 — User guide and business rules (`docs/GUIDE.md`, pt-BR)
+  - Files: `docs/GUIDE.md`, `CLAUDE.md`, `TASKS.md`
+  - Depends on: none (reads `src/domain/`, DECISIONS.md, design/SCREENS.md)
+  - Acceptance: quick guide (monthly flow in 5 steps); concepts (accounts, personal vs PJ income, the three month-end numbers, Dia a dia, não identificado); business rules with the ADR number next to each one; screens (Início, Mês, Contas, Relatórios, Mais) with each block and button; 5–8 FAQ entries; fake values only; features not built yet are marked as such; contradictions between code and ADRs are listed in the reply, not fixed; CLAUDE.md states that business rule or screen changes update the guide in the same commit
+  - Follow-up done: in-app help page. `/ajuda` renders `docs/GUIDE.md` (`?raw`, `react-markdown` + `remark-gfm`) with a table of contents and anchors, public, linked from the top bar (new tab), Mais on phones and Login (ADR-046). Files: `src/pages/Help.tsx`, `src/pages/helpHeadings.ts` + `Help.test.tsx`, `src/App.tsx`, `src/ui/AppShell.tsx`, `src/ui/icons.tsx`, `src/ui/ui.css`, `src/pages/More.tsx`, `src/pages/Login.tsx`, `design/SCREENS.md`
+
 ## Post-MVP (suggested order)
 - [ ] T25 — PWA (home-screen icon, opens directly); replace re-login after auto-logout with passkey/biometric unlock (ADR-028)
 - [ ] T26 — Insights: category trends, overspend alert before month end
