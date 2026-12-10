@@ -1,11 +1,13 @@
-// RLS check (T04, T05, T14b, T09b): proves a signed-in user outside a household can neither read nor change
+// RLS check (T04, T05, T14b, T09b, T16c): proves a signed-in user outside a household can neither read nor change
 // it or any of its finance rows, while members can.
 // Run: npm run rls-check   (needs VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY and
 // SUPABASE_SECRET_KEY in .env.local; migrations already pushed).
 //
-// Everything it creates is temporary and removed at the end: a household, an "insider" member
-// (positive control: policies must let members in), an "outsider" user (must see nothing) and a
-// "neighbor" with a household of their own (must not be able to point at the insider's rows).
+// Everything it creates is temporary and removed at the end: an "insider" member (positive
+// control: policies must let members in), an "outsider" user (must see nothing) and a "neighbor"
+// with a household of their own (must not be able to point at the insider's rows). Every user is
+// created with an invite code (0012 trigger, ADR-048): the insider's and the neighbor's households
+// are the ones the trigger creates; the outsider's code creates none.
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 
 const url = process.env.VITE_SUPABASE_URL
@@ -31,10 +33,28 @@ function check(label: string, ok: boolean, detail?: unknown) {
 
 type TempUser = { id: string; email: string; password: string }
 
-async function createTempUser(role: string): Promise<TempUser> {
+const inviteCodes: string[] = []
+
+/** A fresh invite code, inserted with the secret key (clients can't touch invite_codes). */
+async function createInviteCode(createsHousehold: boolean): Promise<string> {
+  const code = `RLSCHECK${crypto.randomUUID().replaceAll('-', '').toUpperCase()}`
+  const { error } = await admin.from('invite_codes').insert({ code, creates_household: createsHousehold })
+  if (error) throw new Error(`Could not create an invite code: ${error.message}`)
+  inviteCodes.push(code)
+  return code
+}
+
+/** Creates an auth user the way a sign-up does as far as the trigger can see: metadata only. */
+async function createAuthUser(role: string, userMetadata: Record<string, unknown>) {
   const email = `rls-check-${role}-${crypto.randomUUID()}@example.com`
   const password = crypto.randomUUID()
-  const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true })
+  const result = await admin.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: userMetadata })
+  return { email, password, ...result }
+}
+
+async function createTempUser(role: string, createsHousehold: boolean): Promise<TempUser> {
+  const code = await createInviteCode(createsHousehold)
+  const { email, password, data, error } = await createAuthUser(role, { invite_code: code })
   if (error || !data.user) throw new Error(`Could not create ${role} user: ${error?.message}`)
   return { id: data.user.id, email, password }
 }
@@ -46,14 +66,73 @@ async function signInAs(user: TempUser): Promise<SupabaseClient> {
   return client
 }
 
-async function createHousehold(name: string, member: TempUser, created: string[]): Promise<string> {
-  const h = await admin.from('households').insert({ name }).select('id').single()
-  if (h.error) throw new Error(`Could not create household: ${h.error.message}`)
-  const id = h.data.id as string
-  created.push(id)
-  const linked = await admin.from('household_members').insert({ household_id: id, user_id: member.id })
-  if (linked.error) throw new Error(`Could not link ${member.email}: ${linked.error.message}`)
-  return id
+/** The households the trigger linked the user to (none, or exactly one). */
+async function householdsOf(user: TempUser, created: string[]): Promise<string[]> {
+  const { data, error } = await admin.from('household_members').select('household_id').eq('user_id', user.id)
+  if (error) throw new Error(`Could not read ${user.email}'s households: ${error.message}`)
+  const ids = (data ?? []).map((row) => row.household_id as string)
+  created.push(...ids)
+  return ids
+}
+
+/**
+ * T16c (ADR-048): sign-up needs an unused invite code; a household code gives the new user a
+ * household of their own with only the seeded defaults; nobody but the secret key sees the codes.
+ */
+async function checkInviteSignUp(
+  insider: TempUser,
+  hid: string,
+  outsiderHouseholds: string[],
+  clients: Record<'insider' | 'outsider' | 'anonymous', SupabaseClient>,
+  users: TempUser[],
+) {
+  // Refused sign-ups: no user may be created without a valid, unused code.
+  const used = inviteCodes[0]!
+  const attempts: [string, Record<string, unknown>][] = [
+    ['without a code', {}],
+    ['with an unknown code', { invite_code: 'RLSCHECKUNKNOWN0' }],
+    ['with a code already used', { invite_code: used }],
+  ]
+  for (const [label, metadata] of attempts) {
+    const res = await createAuthUser('refused', metadata)
+    if (res.data.user) users.push({ id: res.data.user.id, email: res.email, password: res.password })
+    check(`sign-up ${label} is refused`, Boolean(res.error) && !res.data.user, res.error?.message)
+  }
+
+  // The used code records who used it.
+  const code = await admin.from('invite_codes').select('used_by, used_at').eq('code', used).single()
+  check('invite code: marked used by the insider', code.data?.used_by === insider.id && Boolean(code.data?.used_at), code)
+
+  // The trigger's household: the insider alone, the seeded defaults and nothing else.
+  const members = await admin.from('household_members').select('user_id').eq('household_id', hid)
+  check('trigger household: the new user is its only member', members.data?.length === 1, members)
+  for (const table of ['accounts', 'transactions', 'recurring_items', 'month_entries', 'debts']) {
+    const rows = await admin.from(table).select('id').eq('household_id', hid)
+    check(`trigger household: starts with no ${table}`, !rows.error && rows.data?.length === 0, rows)
+  }
+  check('outsider code: creates no household', outsiderHouseholds.length === 0, outsiderHouseholds)
+
+  // A user created through the trigger sees only their own household.
+  const visible = await clients.insider.from('households').select('id')
+  check(
+    'trigger household: the new user sees only their own household',
+    !visible.error && visible.data?.length === 1 && visible.data[0]?.id === hid,
+    visible,
+  )
+
+  // invite_codes: no client role reads, adds, changes or deletes a code.
+  for (const [who, client] of Object.entries(clients)) {
+    const read = await client.from('invite_codes').select('*')
+    check(`invite_codes: ${who} reads nothing`, Boolean(read.error) || read.data?.length === 0, read)
+    const ins = await client.from('invite_codes').insert({ code: `RLSCHECK${crypto.randomUUID().slice(0, 8).toUpperCase()}` })
+    check(`invite_codes: ${who} cannot add a code`, Boolean(ins.error), ins)
+    const upd = await client.from('invite_codes').update({ used_at: null, used_by: null }).eq('code', used).select('code')
+    check(`invite_codes: ${who} cannot reset a code`, Boolean(upd.error) || upd.data?.length === 0, upd)
+    const del = await client.from('invite_codes').delete().eq('code', used).select('code')
+    check(`invite_codes: ${who} cannot delete a code`, Boolean(del.error) || del.data?.length === 0, del)
+  }
+  const still = await admin.from('invite_codes').select('used_by').eq('code', used).single()
+  check('invite_codes: the used code is unchanged', still.data?.used_by === insider.id, still)
 }
 
 // Postgres error codes as PostgREST reports them.
@@ -492,16 +571,21 @@ async function run() {
   const users: TempUser[] = []
   const householdIds: string[] = []
   try {
-    const insider = await createTempUser('insider')
+    // The insider is created first, so its code is inviteCodes[0] (reused by the "already used" check).
+    const insider = await createTempUser('insider', true)
     users.push(insider)
-    const outsider = await createTempUser('outsider')
+    const outsider = await createTempUser('outsider', false)
     users.push(outsider)
 
-    const neighbor = await createTempUser('neighbor')
+    const neighbor = await createTempUser('neighbor', true)
     users.push(neighbor)
 
-    const hid = await createHousehold('RLS check (temporary)', insider, householdIds)
-    const neighborHid = await createHousehold('RLS check neighbor (temporary)', neighbor, householdIds)
+    const [hid] = await householdsOf(insider, householdIds)
+    const [neighborHid] = await householdsOf(neighbor, householdIds)
+    const outsiderHouseholds = await householdsOf(outsider, householdIds)
+    if (!hid || !neighborHid) throw new Error('The invite trigger did not create the households')
+    const original = await admin.from('households').select('name').eq('id', hid).single()
+    const householdName = original.data?.name as string
 
     // Positive control: a member can see the household.
     const asInsider = await signInAs(insider)
@@ -558,13 +642,15 @@ async function run() {
       check('anonymous reads no household members', Boolean(m.error) || m.data?.length === 0, m)
     }
 
+    await checkInviteSignUp(insider, hid, outsiderHouseholds, { insider: asInsider, outsider: asOutsider, anonymous: anon }, users)
+
     const asNeighbor = await signInAs(neighbor)
     await checkFinanceTables(hid, asInsider, asOutsider, anon, asNeighbor, neighborHid)
     await checkBusinessAccount(hid, asInsider, asOutsider, asNeighbor, neighborHid)
 
     // Nothing actually changed.
     const after = await admin.from('households').select('name').eq('id', hid).single()
-    check('household is unchanged', after.data?.name === 'RLS check (temporary)', after)
+    check('household is unchanged', after.data?.name === householdName, after)
     const members = await admin.from('household_members').select('user_id').eq('household_id', hid)
     check(
       'membership is unchanged',
@@ -579,6 +665,10 @@ async function run() {
     for (const user of users) {
       const { error } = await admin.auth.admin.deleteUser(user.id)
       if (error) console.error(`Cleanup: could not delete user ${user.email}: ${error.message}`)
+    }
+    if (inviteCodes.length > 0) {
+      const { error } = await admin.from('invite_codes').delete().in('code', inviteCodes)
+      if (error) console.error(`Cleanup: could not delete the invite codes: ${error.message}`)
     }
   }
 }

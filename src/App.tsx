@@ -15,6 +15,7 @@ import Login from './pages/Login.tsx'
 import Month from './pages/Month.tsx'
 import More from './pages/More.tsx'
 import Reports from './pages/Reports.tsx'
+import SignUp from './pages/SignUp.tsx'
 import { AppShell } from './ui/AppShell.tsx'
 import { useMoneyText } from './ui/useMoneyText.ts'
 import { useIdleLogout } from './ui/useIdleLogout.ts'
@@ -113,6 +114,7 @@ export default function App() {
   return (
     <Routes>
       <Route path="/ajuda" element={<Help />} />
+      <Route path="/cadastro" element={user ? <Navigate to="/" replace /> : <SignUp />} />
       <Route path="/login" element={<LoginRoute user={user ?? null} notice={idleSignedOut ? text.idleSignedOut : undefined} />} />
       <Route
         element={

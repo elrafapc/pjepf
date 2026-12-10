@@ -1020,6 +1020,18 @@ a.btn {
   color: var(--ink-muted);
 }
 
+/* Sign-up page (/cadastro), outside the AppShell. */
+.auth-page {
+  max-width: 360px;
+  margin: 0 auto;
+  padding: var(--space-4);
+}
+
+.auth-page form {
+  display: grid;
+  gap: var(--space-3);
+}
+
 .back-link {
   display: inline-flex;
   align-items: center;

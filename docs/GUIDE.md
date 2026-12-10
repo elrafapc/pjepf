@@ -22,7 +22,30 @@ O **ⓘ** ao lado de um nome abre uma explicação curta.
 
 Se você divide as contas de casa com outra pessoa, cada uma entra com o próprio e-mail e as duas veem os mesmos dados.
 
-### 1.2 Primeiros passos
+### 1.2 Criar sua conta
+
+O PJ&PF só aceita cadastro com convite. Peça um **código de convite** a quem cuida do app. Cada código serve para uma conta só.
+
+1. Na tela de entrada, toque em **Criar conta**.
+2. Preencha o seu e-mail.
+3. Crie uma senha com pelo menos 8 caracteres e repita em **Confirmar senha**.
+4. Digite o **código de convite**. Tanto faz usar letras maiúsculas ou minúsculas.
+5. Toque em **Criar conta**.
+6. Abra o seu e-mail e toque no link de confirmação. Se não achar a mensagem, olhe a pasta de spam.
+7. Volte ao app e entre com seu e-mail e sua senha.
+
+A sua conta começa vazia: sem contas, sem saldos e sem itens. Ela já vem com as categorias de gasto e o planejamento padrão, e você pode mudar os dois depois. Siga os **Primeiros passos** para começar.
+
+Se algo der errado, o app avisa:
+
+- **Código de convite inválido ou já usado.** Confira o código. Se ele já foi usado, peça outro.
+- **Este e-mail já tem uma conta.** Entre pela tela de entrada. Se esqueceu a senha, peça ajuda a quem cuida do app.
+- **Senha fraca.** Use uma senha mais longa, misturando letras e números.
+- **Confirme seu e-mail antes de entrar.** Falta tocar no link que chegou no seu e-mail.
+
+Quem já usa o app com outra pessoa da casa não precisa de convite novo para ela: peça a quem cuida do app para colocar as duas no mesmo lar.
+
+### 1.3 Primeiros passos
 
 Faça isso uma vez só:
 
@@ -34,7 +57,7 @@ Faça isso uma vez só:
 6. Em **Mês → Entradas**, adicione o que a empresa recebe e paga, incluindo o seu pró-labore.
 7. Em **Mês → Saídas**, adicione suas contas do mês.
 
-### 1.3 O seu mês em 5 passos
+### 1.4 O seu mês em 5 passos
 
 1. **Planeje.** Em **Mês → Plano**, veja quanto vai para cada parte da sua vida. Ajuste se precisar.
 2. **Marque o que a empresa recebeu e pagou.** Faça isso em **Mês → Entradas**.
@@ -815,7 +838,7 @@ Ainda não há um botão para recuperar os dados de uma cópia. Se precisar, pe�
 
 ## 4. Segurança e privacidade
 
-**Para entrar**, use seu e-mail e sua senha. As contas são criadas por quem cuida do app.
+**Para entrar**, use seu e-mail e sua senha. Só cria conta quem tem um código de convite (ver **Criar sua conta**). Cada conta nova ganha um lar só dela, e ninguém de fora vê os seus dados.
 
 **Saída automática.** Depois de 15 minutos sem uso, o app pede a senha de novo. Isso protege você se o celular ficar desbloqueado.
 

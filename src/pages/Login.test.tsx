@@ -48,10 +48,16 @@ describe('Login', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível entrar.')
   })
 
-  it('links to the guide and has no sign-up link', () => {
+  it('says when the email is not confirmed yet', async () => {
+    signIn.mockResolvedValue('email_not_confirmed')
     show(<Login />)
-    expect(screen.getAllByRole('link')).toEqual([screen.getByRole('link', { name: 'Como funciona' })])
+    fillAndSubmit('a@example.com', 'secret')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Confirme seu e-mail antes de entrar.')
+  })
+
+  it('links to sign-up and to the guide', () => {
+    show(<Login />)
+    expect(screen.getByRole('link', { name: 'Criar conta' })).toHaveAttribute('href', '/cadastro')
     expect(screen.getByRole('link', { name: 'Como funciona' })).toHaveAttribute('href', '/ajuda')
-    expect(screen.queryByText(/cadastr|criar conta/i)).not.toBeInTheDocument()
   })
 })

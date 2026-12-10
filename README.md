@@ -128,7 +128,7 @@ Google Cloud setup (once):
 
 - Run `npm run backup` once a week. It writes `backups/backup-YYYY-MM-DD-HHmm.json` and prints the row count of each table.
 - Keep a copy outside the computer, e.g. in a private cloud folder. The file holds real financial data: `backups/` is ignored by Git and `npm run validate` fails if anything under it is tracked.
-- Auth users are not exported (no passwords). To restore, create a new, empty Supabase project, apply the migrations (`npx supabase db push --remote`), and create the users again in the dashboard with the same emails. Restore matches them by email.
+- Auth users are not exported (no passwords). To restore, create a new, empty Supabase project, apply the migrations (`npx supabase db push --remote`), and create the users again with the same emails. Since migration 0012 every new user needs an invite code (ADR-048): insert one code per member with `creates_household = false` and sign up at `/cadastro` (or use the admin API with `user_metadata.invite_code`); the dashboard's "Add user" sends no code and fails. Restore matches the users by email.
 - `npm run restore -- backups/<file>.json --dry-run` checks the file and prints the counts without touching anything. Without `--dry-run` it inserts everything in foreign-key order, and refuses if any app table already has rows. The file's schema version must match the latest migration.
 
 ## Documentation

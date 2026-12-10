@@ -8,7 +8,10 @@ Below 1024px: eye toggle on top, bottom nav, floating "+ Gasto". From 1024px: on
 `AppShell` header, eye toggle: eye toggle (icon button, 44px, `aria-label` "Ocultar valores" / "Mostrar valores", `aria-pressed`). On: every amount shows "R$ •••••" (through `Money`); inputs being edited stay visible. Saved per device. Session ends after 15 min idle or 15 min with the tab hidden → Login (ADR-028).
 
 ## 0. Login
-Email, password, "Entrar". No sign-up link. Below the form, a small "Como funciona" link to the help page (§8).
+Email, password, "Entrar". Below the form, small links "Criar conta" (→ `/cadastro`) · "Como funciona" (help page, §8). An unconfirmed email: "Confirme seu e-mail antes de entrar. …".
+
+## 0a. Criar conta (`/cadastro`)
+Public, without the `AppShell`; a signed-in user goes to Início. Invite-only (ADR-048). Title "Criar conta", the line "O cadastro é só com convite. Use o código que você recebeu.", `Field`s: E-mail, Senha (help "Pelo menos 8 caracteres."), Confirmar senha, Código de convite (any case, spaces ignored); one primary "Criar conta". Checked before sending: "A senha precisa ter pelo menos 8 caracteres.", "As senhas não são iguais.". From Supabase: "Código de convite inválido ou já usado.", "Este e-mail já tem uma conta. Entre pelo login.", "Senha fraca. …", "E-mail inválido.", "Muitas tentativas. …", else "Não foi possível criar a conta. Tente novamente.". Success replaces the form: "Confira seu e-mail para confirmar a conta", "Enviamos um link para <e-mail>. …" and "Ir para o login". Links "Já tenho conta" · "Como funciona".
 
 ## 1. Início (home, `/`)
 Approved mockup: canvas "Finanças — Telas", artboard "Início — computador (v2)". Every number is the one Mês and Contas show for the same month. Desktop backup banner (ADR-034) above everything.

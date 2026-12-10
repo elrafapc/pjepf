@@ -11,8 +11,10 @@ const text = {
   submit: 'Entrar',
   submitting: 'Entrando…',
   help: 'Como funciona',
+  signUp: 'Criar conta',
   errors: {
     invalid_credentials: 'E-mail ou senha incorretos.',
+    email_not_confirmed: 'Confirme seu e-mail antes de entrar. O link está na mensagem que enviamos.',
     unknown: 'Não foi possível entrar. Tente novamente.',
   } satisfies Record<SignInError, string>,
 }
@@ -73,6 +75,10 @@ export default function Login({ notice }: { notice?: string }) {
         </button>
       </form>
       <p className="t-label">
+        <Link to="/cadastro" className="back-link">
+          {text.signUp}
+        </Link>
+        {' · '}
         <Link to="/ajuda" className="back-link">
           {text.help}
         </Link>

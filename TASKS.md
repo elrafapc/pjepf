@@ -112,6 +112,12 @@ Legend: [ ] todo · [~] in progress · [x] done · ∥ can run in parallel
   - Depends on: T16a
   - Acceptance: an existing member invites another by email into the same household; the invited user logs in and sees the same household; transactions and month items record `created_by`; each new entry shows its author ("por Rafael" / "por <nome>"); RLS unchanged (is_member)
 
+- [x] T16c — Invite-only sign-up, no onboarding
+  - Files: `supabase/migrations/0012_invite_codes.sql`, `scripts/rls-check.ts`, `src/data/auth.ts` + test, `src/pages/SignUp.tsx` + test, `src/pages/Login.tsx` + test, `src/App.tsx`, `src/ui/ui.css`, `src/domain/backup.ts`, `scripts/backup/backup.test.ts`, `design/SCREENS.md`, `docs/GUIDE.md`
+  - Depends on: T04 · no new dependencies
+  - Acceptance: `invite_codes` (code pk, created_at, used_by, used_at) with RLS and no client access; a security-definer trigger on `auth.users` insert reads `raw_user_meta_data.invite_code`, refuses the sign-up when it is missing, unknown or used, else marks it used, creates a household with the user as member and only the seeded defaults (categories, budget groups; no accounts, no balances); `/cadastro` (e-mail, senha, confirmar senha, código de convite) calls `signUp` with the code in the metadata, success "Confira seu e-mail para confirmar a conta", pt-BR errors for invalid code, email already registered, weak password; Login links "Criar conta"; rls-check: users created through the trigger see only their own household, refused sign-ups, `invite_codes` unreadable and unwritable by clients; GUIDE "Criar sua conta"
+  - Done: also `invite_codes.creates_household` (false = a user without a household, for a second member linked by `scripts/setup-household.sql` or users recreated before a restore), because Supabase Auth inserts dashboard/admin users exactly like sign-ups and the trigger can't exempt them; Login maps `email_not_confirmed`; `invite_codes` is not backed up (ADR-048); migration pushed with `npx supabase db push --remote`, rls-check passes
+
 - [x] T15 — Month close
   - Files: `src/components/MonthClose.tsx` + test
   - Depends on: T14
