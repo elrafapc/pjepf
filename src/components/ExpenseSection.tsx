@@ -7,6 +7,7 @@ import { NoCheckingAccountError } from '../data/accounts.ts'
 import { listItemGroups } from '../data/budget.ts'
 import { listDebts, type Debt } from '../data/debts.ts'
 import { deleteOneOff, markDone, markPending } from '../data/monthEntries.ts'
+import { itemContext, type PlanAccounts } from './moneyContext.ts'
 import { createPlanItem, editableItem, itemCaption, saveItemEdit } from './planItemActions.ts'
 import { Badge } from '../ui/Badge.tsx'
 import { Button } from '../ui/Button.tsx'
@@ -63,6 +64,8 @@ export type ExpenseSectionProps = {
   month: Month
   householdId: string
   items: readonly MonthItem[]
+  /** For the sheets' "where the money moves" (ADR-041). */
+  accounts?: PlanAccounts
   /** Called after any change, so the month is loaded again. */
   onChanged: () => void
 }
@@ -72,7 +75,7 @@ export type ExpenseSectionProps = {
  * belongs to a budget group (ADR-030); one outside its card's default group says which. Marking an
  * item paid takes it out of the checking account; undo puts it back (ADR-018).
  */
-export default function ExpenseSection({ month, householdId, items, onChanged }: ExpenseSectionProps) {
+export default function ExpenseSection({ month, householdId, items, accounts = {}, onChanged }: ExpenseSectionProps) {
   const money = useMoneyText()
   const [editing, setEditing] = useState<MonthItem | null>(null)
   const [adding, setAdding] = useState<OutflowKind | null>(null)
@@ -221,6 +224,7 @@ export default function ExpenseSection({ month, householdId, items, onChanged }:
 
       <EditAmountSheet
         item={editing && editableItem(editing)}
+        context={editing ? itemContext(editing.kind, accounts) : undefined}
         onSave={(scope, value, name) => editing && void saveAmount(editing, scope, value, name)}
         onDelete={() => editing && void removeOneOff(editing)}
         deleteMessage={editing?.transactionId ? text.deletePaid : text.deletePending}
@@ -232,6 +236,7 @@ export default function ExpenseSection({ month, householdId, items, onChanged }:
       <ItemFormSheet
         open={addingGroup !== undefined}
         kind={addingGroup?.kind ?? 'fixed'}
+        context={() => itemContext(addingGroup?.kind ?? 'fixed', accounts)}
         title={addingGroup?.newTitle ?? ''}
         month={month}
         busy={busy}

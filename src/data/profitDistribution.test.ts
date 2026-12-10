@@ -54,7 +54,27 @@ function seed({ business = 500_000, checking = true } = {}) {
 
 describe('getBusinessMonth', () => {
   it('has no account, balance or distributions without a business account', async () => {
-    expect(await getBusinessMonth(MONTH)).toEqual({ account: null, balanceCents: null, distributions: [], distributedCents: 0 })
+    expect(await getBusinessMonth(MONTH)).toEqual({
+      account: null,
+      balanceCents: null,
+      distributions: [],
+      distributedCents: 0,
+      toOwnerCents: 0,
+      checkingBalanceCents: null,
+    })
+  })
+
+  it("counts the owner's salary paid in what went to the owner, not as a distribution", async () => {
+    const { business, checking } = seed()
+    await createBusinessTransfer({ business, checking: checking!, amountCents: 30_000, month: MONTH, description: 'Pró-labore', monthEntryId: 'entry-1', date: DATE })
+    expect(await getBusinessMonth(MONTH)).toMatchObject({ toOwnerCents: 30_000, distributedCents: 0, distributions: [] })
+    await createDistribution(MONTH, { amountCents: 100_000, date: DATE })
+    expect(await getBusinessMonth(MONTH)).toMatchObject({
+      toOwnerCents: 130_000,
+      distributedCents: 100_000,
+      balanceCents: 370_000,
+      checkingBalanceCents: 130_000,
+    })
   })
 
   it("lists only the month's distributions, not the owner's salary nor other months", async () => {
@@ -70,6 +90,8 @@ describe('getBusinessMonth', () => {
       ['2026-03-20', 50_000],
     ])
     expect(result.distributedCents).toBe(150_000)
+    // + 300 of owner's salary; April's distribution stays out
+    expect(result.toOwnerCents).toBe(180_000)
     // 5,000 − 1,000 − 500 − 700 − 300
     expect(result.balanceCents).toBe(250_000)
   })

@@ -24,6 +24,7 @@ import {
   type DistributionInput,
 } from '../data/profitDistribution.ts'
 import { localDate } from '../data/transactions.ts'
+import { itemContext, type PlanAccounts } from './moneyContext.ts'
 import { createPlanItem, editableItem, itemCaption, saveItemEdit } from './planItemActions.ts'
 import { AmountInput } from '../ui/AmountInput.tsx'
 import { Badge } from '../ui/Badge.tsx'
@@ -80,10 +81,13 @@ const text = {
   netProfit: 'Saldo final previsto',
   netProfitHelp: 'Receitas − custos do mês.',
   distributed: 'Já distribuído no mês',
-  distributedHelp: 'Distribuições de lucro da Conta PJ para a conta corrente neste mês.',
-  businessBalance: 'Saldo da Conta PJ',
+  distributedHelp: 'Tudo o que saiu da Conta PJ para a conta corrente neste mês: pró-labore pago e distribuições de lucro.',
+  businessBalance: 'Conta PJ',
   businessBalanceHelp: 'Dinheiro que está na empresa agora. É o máximo que dá para distribuir.',
   noBusinessBalance: 'Sem Conta PJ',
+  checkingBalance: 'Conta corrente',
+  checkingBalanceHelp: 'Saldo atual da sua conta corrente.',
+  noCheckingBalance: 'Sem conta corrente',
   personalIncome: 'Renda pessoal',
   personalIncomeHelp: 'Pró-labore + saldo final. Base do planejamento e dos itens em % da renda.',
   empty: 'Nenhum item neste mês.',
@@ -133,12 +137,21 @@ export type IncomeSectionProps = {
   items: readonly MonthItem[]
   /** The Conta PJ's balance and the month's distributions (ADR-031); omitted = no business account. */
   business?: BusinessMonth
+  /** For the sheets' "where the money moves" (ADR-041). */
+  accounts?: PlanAccounts
   /** Called after any change, so the month is loaded again. */
   onChanged: () => void
 }
 
 /** "Entradas" tab: summary, then the CNPJ and Pessoa física blocks (SCREENS.md §2). */
-const NO_BUSINESS: BusinessMonth = { account: null, balanceCents: null, distributions: [], distributedCents: 0 }
+const NO_BUSINESS: BusinessMonth = {
+  account: null,
+  balanceCents: null,
+  distributions: [],
+  distributedCents: 0,
+  toOwnerCents: 0,
+  checkingBalanceCents: null,
+}
 
 function errorMessage(failure: unknown, money: (cents: number) => string): string {
   if (failure instanceof NoBusinessAccountError) return text.noBusiness
@@ -149,7 +162,7 @@ function errorMessage(failure: unknown, money: (cents: number) => string): strin
 
 type DistributionSheetState = { distribution: Distribution | null }
 
-export default function IncomeSection({ month, householdId, items, business = NO_BUSINESS, onChanged }: IncomeSectionProps) {
+export default function IncomeSection({ month, householdId, items, business = NO_BUSINESS, accounts = {}, onChanged }: IncomeSectionProps) {
   const money = useMoneyText()
   const [editing, setEditing] = useState<MonthItem | null>(null)
   const [adding, setAdding] = useState<IncomeKind | null>(null)
@@ -232,16 +245,26 @@ export default function IncomeSection({ month, householdId, items, business = NO
 
   return (
     <section aria-label={text.title} className="month-screen">
-      <div className="summary-card" role="group" aria-label={text.summary}>
-        <SummaryValue label={text.netProfit} help={text.netProfitHelp} cents={profitCents} />
-        <SummaryValue label={text.distributed} help={text.distributedHelp} cents={business.distributedCents} />
-        <SummaryValue
-          label={text.businessBalance}
-          help={text.businessBalanceHelp}
-          cents={business.balanceCents}
-          empty={text.noBusinessBalance}
-        />
-        <SummaryValue label={text.personalIncome} help={text.personalIncomeHelp} cents={personalIncome(income)} />
+      <div className="income-summary" role="group" aria-label={text.summary}>
+        <div className="income-summary__balances">
+          <SummaryValue
+            label={text.businessBalance}
+            help={text.businessBalanceHelp}
+            cents={business.balanceCents}
+            empty={text.noBusinessBalance}
+          />
+          <SummaryValue
+            label={text.checkingBalance}
+            help={text.checkingBalanceHelp}
+            cents={business.checkingBalanceCents}
+            empty={text.noCheckingBalance}
+          />
+        </div>
+        <div className="income-summary__month">
+          <SummaryValue label={text.netProfit} help={text.netProfitHelp} cents={profitCents} />
+          <SummaryValue label={text.personalIncome} help={text.personalIncomeHelp} cents={personalIncome(income)} />
+          <SummaryValue label={text.distributed} help={text.distributedHelp} cents={business.toOwnerCents} />
+        </div>
       </div>
 
       {error && !sheetOpen && (
@@ -318,6 +341,7 @@ export default function IncomeSection({ month, householdId, items, business = NO
 
       <EditAmountSheet
         item={editing && editableItem(editing)}
+        context={editing ? itemContext(editing.kind, accounts, editing.isOwnerSalary) : undefined}
         onSave={(scope, value, name) => editing && void saveAmount(editing, scope, value, name)}
         onDelete={() => editing && void removeOneOff(editing)}
         deleteMessage={
@@ -347,6 +371,7 @@ export default function IncomeSection({ month, householdId, items, business = NO
       <ItemFormSheet
         open={adding !== null}
         kind={adding ?? 'business_revenue'}
+        context={(isOwnerSalary) => itemContext(adding ?? 'business_revenue', accounts, isOwnerSalary)}
         title={adding ? GROUPS[adding].newTitle : ''}
         month={month}
         busy={busy}
@@ -370,12 +395,13 @@ function SummaryValue({ label, help, cents, empty }: { label: string; help: stri
   const money = useMoneyText()
   const value = cents === null ? (empty ?? '') : money(cents)
   return (
-    <div>
-      <p className="summary-card__label">
-        {label}
-        <InfoTip title={label} text={help} />
-      </p>
-      <p className="summary-card__amount" aria-label={`${label}: ${value}`}>
+    <div className="income-summary__item">
+      <p className="income-summary__label">{label}</p>
+      <InfoTip title={label} text={help} />
+      <p
+        className={cents !== null && cents < 0 ? 'income-summary__amount tone-alert' : 'income-summary__amount'}
+        aria-label={`${label}: ${value}`}
+      >
         {value}
       </p>
     </div>

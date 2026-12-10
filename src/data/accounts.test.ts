@@ -111,3 +111,14 @@ describe('getBusinessAccount', () => {
     expect(await requireBusinessAccount()).toMatchObject({ type: 'business', name: 'Conta PJ' })
   })
 })
+
+describe('account colors (ADR-041)', () => {
+  it('gives a new account its default color and lets "Editar" change it, never the balance', async () => {
+    const { createAccount, updateAccount } = await import('./accounts.ts')
+    const created = await createAccount('household-1', { type: 'business', name: 'Conta PJ', openingBalanceCents: 1_000 })
+    expect(created.color).toBe('yellow')
+    const updated = await updateAccount(created.id, { name: ' PJ ', bank: ' ', color: 'teal' })
+    expect(updated).toMatchObject({ name: 'PJ', bank: null, color: 'teal', openingBalanceCents: 1_000 })
+    await expect(updateAccount(created.id, { name: 'PJ', bank: null, color: 'beige' as never })).rejects.toThrow('Invalid color')
+  })
+})

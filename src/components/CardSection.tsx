@@ -14,15 +14,14 @@ import {
   type Card,
 } from '../data/cards.ts'
 import { listTransactions, localDate, type Transaction } from '../data/transactions.ts'
+import { accountColor } from '../domain/accountColor.ts'
 import { statementSummary } from '../domain/installments.ts'
 import { monthLabel, type Month } from '../domain/month.ts'
 import { Button } from '../ui/Button.tsx'
 import { Card as CardBox } from '../ui/Card.tsx'
 import { Money } from '../ui/Money.tsx'
-import { PlusIcon } from '../ui/icons.tsx'
 import { useMoneyText } from '../ui/useMoneyText.ts'
 import { CardEditButton, CardFormSheet, PayStatementSheet, StatementPanel, StatementReconcileSheet } from './CardSheets.tsx'
-import { QuickExpense } from './QuickExpense.tsx'
 
 const text = {
   loading: 'Carregando…',
@@ -37,13 +36,11 @@ const text = {
   allPaid: 'Tudo pago',
   openCard: (name: string) => `Ver compras de ${name}`,
   openCardLabel: 'Ver compras',
-  addPurchase: 'Lançar compra',
-  addPurchaseTo: (name: string) => `Lançar compra em ${name}`,
 }
 
 type Data = { cards: Card[]; transactions: Transaction[] }
 
-type Sheet = { kind: 'reconcile' | 'pay' | 'purchase'; card: Card } | { kind: 'edit'; card: Card; hasHistory: boolean }
+type Sheet = { kind: 'reconcile' | 'pay'; card: Card } | { kind: 'edit'; card: Card; hasHistory: boolean }
 
 type CardSectionProps = {
   month: Month
@@ -111,6 +108,7 @@ export default function CardSection({ month, onChanged }: CardSectionProps) {
         <p className="t-body">{text.loadError}</p>
         <Button
           variant="secondary"
+          data-closed-exempt
           onClick={() => {
             setLoaded(undefined)
             reload()
@@ -163,6 +161,7 @@ export default function CardSection({ month, onChanged }: CardSectionProps) {
       {statements.map(({ card, summary }) => (
         <CardBox
           key={card.id}
+          accent={accountColor(card, 'card')}
           title={card.name}
           aside={
             <>
@@ -184,14 +183,6 @@ export default function CardSection({ month, onChanged }: CardSectionProps) {
               setSheet({ kind: 'pay', card })
             }}
           />
-          <Button
-            variant="secondary"
-            aria-label={text.addPurchaseTo(card.name)}
-            onClick={() => setSheet({ kind: 'purchase', card })}
-          >
-            <PlusIcon size={20} />
-            {text.addPurchase}
-          </Button>
           <Link
             to={`/contas/cartoes/${card.id}?fatura=${month.slice(0, 7)}`}
             className="btn btn--ghost"
@@ -202,17 +193,6 @@ export default function CardSection({ month, onChanged }: CardSectionProps) {
         </CardBox>
       ))}
 
-      {sheet?.kind === 'purchase' && (
-        <QuickExpense
-          open
-          initialCardId={sheet.card.id}
-          onClose={() => setSheet(null)}
-          onSaved={() => {
-            reload()
-            onChanged?.()
-          }}
-        />
-      )}
       {sheet?.kind === 'edit' && (
         <CardFormSheet
           card={sheet.card}

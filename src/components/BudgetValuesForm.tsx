@@ -1,17 +1,18 @@
 // "Ajustar este mês" (SCREENS.md, ADR-030): every budget group in % or R$ (typing one updates
 // the other), with live allocated, planned and leftover, what planned asks for, the total,
-// "Mandar para a Poupança" and "Cobrir faltas (sai da Poupança)". Saving needs exactly 100,0%.
+// "Completar" and "Cobrir faltas (sai da Poupança)". Saving needs the groups to add up to the
+// personal income to the cent; % is derived for display only (ADR-043).
 
 import { useState, type FormEvent, type ReactNode } from 'react'
 import {
   buildBudget,
+  completeGroup,
   coverGaps,
   formatShare,
   hasGaps,
   parseTenthPercent,
   plannedGap,
-  sendToSavings,
-  shareOf,
+  shareNumber,
   tenthNumber,
   type BudgetInput,
   type BudgetRow,
@@ -32,11 +33,13 @@ const text = {
   asks: (share: string) => `Previsto pede ${share}`,
   short: (points: string) => `faltam ${points} pontos`,
   spare: (points: string) => `sobram ${points} pontos`,
-  total: (share: string) => `Total ${share}`,
-  totalOff: 'A soma precisa dar exatamente 100,0% da renda pessoal.',
-  unallocated: (amount: string) => `Sem destino: ${amount}`,
-  overBase: (amount: string) => `▲ ${amount} além da renda pessoal`,
-  sendToSavings: 'Mandar para a Poupança',
+  totalComplete: (share: string, amount: string) => `Total ${share} · ${amount} sem destino`,
+  totalUnder: (amount: string) => `▲ Sobram ${amount} sem destino`,
+  totalOver: (amount: string) => `▲ Faltam ${amount}: o destinado passa da renda pessoal`,
+  totalOff: 'A soma dos grupos em R$ precisa fechar na renda pessoal, ao centavo.',
+  complete: 'Completar',
+  completeLabel: (name: string) => `Completar ${name}`,
+  completeWith: (name: string) => `Completar com ${name}`,
   coverGaps: 'Cobrir faltas (sai da Poupança)',
   savingsBelow: (name: string, target: string) => `● ${name} abaixo da meta (padrão ${target})`,
   noBase: 'Sem renda pessoal planejada neste mês: informe as receitas antes de ajustar.',
@@ -102,6 +105,11 @@ export function BudgetValuesForm({ label, input, initial, busy, error, onSave, c
             row={row}
             baseCents={base}
             draft={drafts[row.group.id]}
+            onComplete={
+              row === savings && !budget.complete && base > 0
+                ? () => replaceAll(completeGroup(budget, row.group.id))
+                : undefined
+            }
             onPercent={(raw) => {
               setDrafts((current) => ({ ...current, [row.group.id]: raw }))
               const basisPoints = parseTenthPercent(raw)
@@ -119,25 +127,29 @@ export function BudgetValuesForm({ label, input, initial, busy, error, onSave, c
         ))}
       </ul>
 
-      <p className={`t-heading num ${budget.complete ? '' : 'tone-alert'}`} aria-live="polite">
-        {budget.complete ? '' : '▲ '}
-        {text.total(formatShare(budget.totalShare))}
-      </p>
-      {!budget.complete && <p className="t-caption tone-neutral">{text.totalOff}</p>}
-
-      {budget.unallocatedCents > 0 && (
-        <div className="budget-unallocated">
-          <p className="t-label">{text.unallocated(money(budget.unallocatedCents))}</p>
-          {savings && (
-            <Button variant="ghost" disabled={busy} onClick={() => replaceAll(sendToSavings(budget))}>
-              {text.sendToSavings}
+      {budget.complete ? (
+        <p className="t-heading num" aria-live="polite">
+          {text.totalComplete(formatShare(budget.totalShare), money(0))}
+        </p>
+      ) : (
+        <div className="budget-unallocated" aria-live="polite">
+          <p className="t-heading num tone-alert">
+            {budget.unallocatedCents > 0
+              ? text.totalUnder(money(budget.unallocatedCents))
+              : text.totalOver(money(-budget.unallocatedCents))}
+          </p>
+          {savings && base > 0 && (
+            <Button
+              variant="ghost"
+              disabled={busy}
+              onClick={() => replaceAll(completeGroup(budget, savings.group.id))}
+            >
+              {text.completeWith(savings.group.name)}
             </Button>
           )}
         </div>
       )}
-      {budget.unallocatedCents < 0 && (
-        <p className="t-label tone-alert">{text.overBase(money(-budget.unallocatedCents))}</p>
-      )}
+      {!budget.complete && <p className="t-caption tone-neutral">{text.totalOff}</p>}
       {savings && hasGaps(budget) && (
         <Button variant="ghost" disabled={busy} onClick={() => replaceAll(coverGaps(budget))}>
           {text.coverGaps}
@@ -166,22 +178,32 @@ type GroupEditorProps = {
   row: BudgetRow
   baseCents: number
   draft: string | undefined
+  /** "Completar" next to the group (Poupança while the month does not close). */
+  onComplete?: () => void
   onPercent: (raw: string) => void
   onPercentBlur: () => void
   onAmount: (cents: number) => void
 }
 
-function GroupEditor({ row, baseCents, draft, onPercent, onPercentBlur, onAmount }: GroupEditorProps) {
+function GroupEditor({ row, baseCents, draft, onComplete, onPercent, onPercentBlur, onAmount }: GroupEditorProps) {
   const money = useMoneyText()
   const name = row.group.name
-  const percentText = draft ?? tenthNumber(row.value.type === 'percent' ? row.value.value : shareOf(row.allocatedCents, baseCents))
+  // A typed percent keeps one decimal; an R$ group shows its share with two (21,02).
+  const percentText = draft ?? shareNumber(row.value, row.share)
   const invalid = draft !== undefined && parseTenthPercent(draft) === null
   const gap = plannedGap(row, baseCents)
   // Dia a dia and Poupança plan exactly what they get, so there is nothing to ask for.
   const showGap = row.group.kind === 'cards' || row.group.kind === 'items'
   return (
     <li className="budget-row" aria-label={name}>
-      <span className="budget-row__name">{name}</span>
+      <div className="budget-row__head">
+        <span className="budget-row__name">{name}</span>
+        {onComplete && (
+          <Button variant="ghost" aria-label={text.completeLabel(name)} onClick={onComplete}>
+            {text.complete}
+          </Button>
+        )}
+      </div>
       <div className="budget-edit__inputs">
         <label className="budget-edit__input">
           <span className="t-caption tone-neutral">%</span>

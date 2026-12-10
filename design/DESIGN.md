@@ -24,6 +24,10 @@ Font: Manrope (Google Fonts link in `index.html`, weights 400/500/600/700).
 
 Charts are inline SVG, no chart library. Amounts in them (labels, center totals, text alternatives) go through `Money` / `useMoneyText`.
 
+## Account colors
+Each account (conta corrente, Conta PJ, caixinha, card) has one of 10 colors (ADR-041): `account-red`, `-orange`, `-yellow`, `-green`, `-teal`, `-blue`, `-indigo`, `-purple`, `-pink`, `-gray`, each with a strong value (≥ 3:1 on `surface` and `surface-raised`, both themes) and a `-soft` tint (`ink` ≥ 4.5:1 on it). Defaults: Conta PJ yellow, conta corrente red, caixinhas teal, cards blue, pink, purple, orange, green, gray in turn.
+Use: borders, 4px strips, swatches, the selected tab's tint, a card's color mark and its bars. **Never text**: text stays `ink` / `ink-muted`. **Never the only cue**: the account is always named. Set `data-accent="<color|pine|neutral>"` and style with `--accent` / `--accent-soft`.
+
 ## Type
 | Class | Size/line/weight | Use |
 |---|---|---|
@@ -45,23 +49,26 @@ Charts are inline SVG, no chart library. Amounts in them (labels, center totals,
 | `PlanBar` | `paid`, `planned`, `allocated`, `color`, `label` | SVG bar: fill = paid, tick = planned, end = allocated; fill `brass` when planned > allocated, `clay` when paid > allocated |
 | `DueDate` | `date` ('YYYY-MM-DD' or null), `late?` | 44px chip with day and month ("05 DEZ"); "—" without a date; `clay-soft` when late |
 | `TopNav` | `active` | desktop (≥ 1024px) nav links of the top bar |
+| `AccentCaption` | `accent`, `caption`, `sticky?` | 4px strip in the accent over a `.t-label` caption saying where money moves; sticky at the top of a Mês tab |
+| `ColorPicker` | `value`, `onChange` | the 10 account colors as 36px circles filled with the strong value, in 44px targets, one wrapping row, gap `space-3`; chosen = 2px `ink` ring with 2px offset + white check, `aria-pressed`; its name written below |
 | `Money` | `cents`, `tone?` (`default|muted|alert`) | the only way to render an amount: `.num`, `R$ 1.234,56` / `−R$ 85,00`; shows "R$ •••••" when hide-values is on (per device); never used inside inputs |
 | `BottomNav` | `active` | 5 items: Início, Mês, Contas, Relatórios, Mais; active `pine`, others `ink-muted`; 72px tall |
 | `FabGasto` | `onClick` | floating "+ Gasto", `pine`, `radius-lg`, above nav, bottom-right |
 | `MonthPicker` | `month`, `onChange` | ‹ label ▾ ›; arrows ±1 month across years; label opens a sheet with year ‹ › and a 4×3 month grid + "Ir para o mês atual" |
-| `Card` | `title?`, `aside?`, `children` | `surface-raised`, `line`, `radius-md`, padding `space-4` |
+| `Card` | `title?`, `aside?`, `accent?`, `children` | `surface-raised`, `line`, `radius-md`, padding `space-4`; `accent` = 4px top strip in an account color |
 | `StatCard` | `label`, `amount`, `hint?`, `hintTone?` | label above `.t-amount-xl` |
 | `ItemRow` | `name`, `amount`, `badge?`, `status`, `onToggle`, `onEditAmount` | min 56px; paid = ✓ + amount `ink-muted`; pending = `brass` dot |
 | `Badge` | `tone: neutral|estimated|alert|ok` | `.t-caption`, `radius-sm`, soft bg + strong text |
 | `ProgressBar` | `value`, `max`, `label?` | 8px; track `pine-soft`; fill `pine`, `brass` > 80%, `clay` > 100%; % also written |
 | `Button` | `variant: primary|secondary|ghost` | primary `pine`/`on-pine`, `radius-md`, height 48 |
 | `Chip` | `selected`, `onClick` | selected `pine-soft` + `pine` border/text |
-| `BottomSheet` | `open`, `title`, `onClose`, `children` | below 600px: from the bottom, top radius `radius-lg`, grab handle; from 600px: centered dialog, max-width 480px, max-height 90vh with internal scroll, `radius-lg` on all corners, no handle. Both: `surface-raised`, dim backdrop, focus trapped, Esc and backdrop close |
+| `BottomSheet` | `open`, `title`, `onClose`, `children` | below 600px: from the bottom, top radius `radius-lg`, grab handle; from 600px: centered dialog, max-width 480px, max-height 90vh with internal scroll, `radius-lg` on all corners, no handle. Both: `surface-raised`, dim backdrop, focus trapped, Esc and backdrop close. `className="sheet--fit"` = full `100dvh` that never scrolls itself: its content has one scrolling area ("+ Gasto") |
 | `AmountInput` | `value` (cents), `onChange` | BRL mask from digits; numeric keypad on mobile |
 | `InfoTip` | `text` | small ⓘ icon button (44px hit area) that opens a short popover/sheet with the help text; `aria-label="Ajuda: <title>"` |
-| `ItemFormSheet` | `kind`, `onSave`, `groups?`, `debts?` | BottomSheet form: Nome, "Tipo de valor" segmented Fixo / % de… (only for a recurring item whose kind allows a base, ADR-026), Valor (AmountInput) or Percentual + base select ("Sobre": Receita do CNPJ for business costs; Lucro do CNPJ / Renda pessoal for outflows), Frequência (Todo mês / Só uma vez as a segmented control), Mês inicial (month select in pt-BR, never the browser's English date picker), "Sem data de fim" checkbox (default on) revealing Mês final, "É o pró-labore" only for business costs; "Grupo do plano" select of the household's item groups for fixed and other outflows (ADR-030); "Dívida vinculada" select (Nenhuma + the open debts, ADR-033) for the same outflows when `debts` is given; one primary "Salvar" |
+| `ItemFormSheet` | `kind`, `onSave`, `groups?`, `debts?`, `context?` | BottomSheet form: Nome, "Tipo de valor" segmented Fixo / % de… (only for a recurring item whose kind allows a base, ADR-026), Valor (AmountInput) or Percentual + base select ("Sobre": Receita do CNPJ for business costs; Lucro do CNPJ / Renda pessoal for outflows), Frequência (Todo mês / Só uma vez as a segmented control), Mês inicial (month select in pt-BR, never the browser's English date picker), "Sem data de fim" checkbox (default on) revealing Mês final, "É o pró-labore" only for business costs; "Grupo do plano" select of the household's item groups for fixed and other outflows (ADR-030); "Dívida vinculada" select (Nenhuma + the open debts, ADR-033) for the same outflows when `debts` is given; one primary "Salvar" |
 | `Field` | `label`, `help?`, `error?`, `children` | label `.t-label` above input; inputs 48px, `radius-sm`, 1px `ink-muted` border, focus ring `pine`; help/error `.t-caption` below |
-| `EditAmountSheet` | `item`, `onSave(scope)` | value + "Só este mês" / "A partir deste mês" + "Encerrar a partir deste mês"; a percent item shows its computed value and caption, "Alterar % a partir deste mês" (percent field) + "Pular este mês" (or "Voltar a calcular este mês" when skipped) instead of an amount |
+| `Toast` | `message` (null = hidden), `onDone` | `role="status"` line with ✓, `pine-soft` + `pine` border, `ink` text; calls `onDone` after 4 s; amounts in it go through `useMoneyText` |
+| `EditAmountSheet` | `item`, `onSave(scope)`, `context?` | value + "Só este mês" / "A partir deste mês" + "Encerrar a partir deste mês"; a percent item shows its computed value and caption, "Alterar % a partir deste mês" (percent field) + "Pular este mês" (or "Voltar a calcular este mês" when skipped) instead of an amount |
 
 ## Voice (UI copy pt-BR)
 Short and plain: "Falta pagar", "Conferir saldo", "Mover para caixinha". Verb-first buttons, sentence case. No exclamation marks, no emoji. Money `R$ 1.234,56`, negative `−R$ 85,00`, months `dez/2026`.

@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { getBudgetMonth, resetMonthValues, saveMonthValues, type BudgetMonth } from '../data/budget.ts'
 import {
-  formatShare,
+  formatValueShare,
   monthValuesOf,
   sendToSavings,
   type BudgetRow,
@@ -24,7 +24,6 @@ import { useMoneyText } from '../ui/useMoneyText.ts'
 import { InfoTip } from '../ui/InfoTip.tsx'
 import { formatValue } from './budgetFormat.ts'
 import { BudgetValuesForm } from './BudgetValuesForm.tsx'
-import MonthClose from './MonthClose.tsx'
 import { ProjectionCard } from './ProjectionCard.tsx'
 
 const text = {
@@ -65,12 +64,6 @@ export type BudgetSectionProps = {
   items: readonly MonthItem[]
   /** Distributed from the Conta PJ to checking in the month (ADR-031). */
   profitDistributedCents: number
-  /** The month is closed (T15). */
-  closed?: boolean
-  /** The closed flag or a close transfer changed: the month reloads. */
-  onChanged?: () => void
-  /** "Ver os itens" in the close sheet: go to the unpaid items. */
-  onShowItems?: () => void
 }
 
 export default function BudgetSection({
@@ -78,9 +71,6 @@ export default function BudgetSection({
   householdId,
   items,
   profitDistributedCents,
-  closed = false,
-  onChanged = () => undefined,
-  onShowItems = () => undefined,
 }: BudgetSectionProps) {
   const money = useMoneyText()
   // undefined = loading; null = failed
@@ -130,6 +120,7 @@ export default function BudgetSection({
         <p className="t-body">{text.loadError}</p>
         <Button
           variant="secondary"
+          data-closed-exempt
           onClick={() => {
             setLoaded(undefined)
             reload()
@@ -223,21 +214,6 @@ export default function BudgetSection({
         {null}
       </Card>
 
-      <MonthClose
-        month={month}
-        householdId={householdId}
-        items={items}
-        figures={{
-          savingsPlannedCents: savings?.plannedCents ?? 0,
-          savingsTransferredCents: data.savingsTransferredCents,
-          economicBalanceCents: budget.economicBalanceCents,
-        }}
-        checkingBalanceCents={data.checkingBalanceCents}
-        closed={closed}
-        onChanged={onChanged}
-        onShowItems={onShowItems}
-      />
-
       <BottomSheet open={adjusting} title={text.adjust} onClose={() => setAdjusting(false)}>
         <BudgetValuesForm
           label={text.adjustForm}
@@ -280,7 +256,7 @@ function BudgetGroupRow({ row }: { row: BudgetRow }) {
     <li className="budget-row" aria-label={name}>
       <div className="budget-row__head">
         <span className="budget-row__name">
-          {text.groupTitle(name, formatShare(row.share))}
+          {text.groupTitle(name, formatValueShare(row.value, row.share))}
           {row.differsFromDefault && (
             <span className="t-caption tone-neutral">{text.defaultNote(formatValue(row.group.defaultValue, money))}</span>
           )}

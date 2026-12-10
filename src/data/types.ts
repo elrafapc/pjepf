@@ -65,6 +65,8 @@ export type AccountRow = {
   closing_day: number | null
   /** Cards only. */
   due_day: number | null
+  /** A name from the account palette (ADR-041); null = the type's default. */
+  color: string | null
   archived: boolean
   created_at: Timestamp
 }

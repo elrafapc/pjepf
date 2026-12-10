@@ -5,7 +5,7 @@ import type { Account } from '../data/accounts.ts'
 import type { Transaction } from '../data/transactions.ts'
 import { addMonths, currentMonth, monthLabel } from '../domain/month.ts'
 
-const accountsApi = vi.hoisted(() => ({ listAccounts: vi.fn(), createAccount: vi.fn() }))
+const accountsApi = vi.hoisted(() => ({ listAccounts: vi.fn(), createAccount: vi.fn(), updateAccount: vi.fn() }))
 const txApi = vi.hoisted(() => ({
   listMovements: vi.fn(),
   listTransactions: vi.fn(),
@@ -88,8 +88,15 @@ function setData(accounts: Account[], movements: { accountId: string; amountCent
   )
 }
 
+/** Opens "Ver extrato (N)" of one account. */
+async function expand(name: string) {
+  fireEvent.click(await screen.findByRole('button', { name: new RegExp(`^Ver extrato \\(\\d+\\) · ${name}$`) }))
+}
+
 beforeEach(() => {
   vi.clearAllMocks()
+  sessionStorage.clear()
+  accountsApi.updateAccount.mockResolvedValue({})
   getCurrentHousehold.mockResolvedValue(household)
   listCategories.mockResolvedValue([
     { id: 'cat-1', householdId: household.id, name: 'Supermercado', icon: null, archived: false },
@@ -129,6 +136,7 @@ describe('Accounts', () => {
     expect(card.getByLabelText('Saldo: R$ 1.415,00')).toBeInTheDocument()
     expect(card.getByText('Banco X')).toBeInTheDocument()
 
+    await expand('Conta corrente')
     const month = currentMonth()
     expect(txApi.listTransactions).toHaveBeenCalledWith({ accountId: 'checking-1', from: month, before: addMonths(month, 1) })
     const statement = within(card.getByRole('list', { name: `Extrato de ${monthLabel(month)}` }))
@@ -209,7 +217,7 @@ describe('Accounts', () => {
   describe('Conta PJ (ADR-031)', () => {
     const business = account({ id: 'business-1', type: 'business', name: 'Conta PJ', bank: 'Banco PJ', openingBalanceCents: 300_000 })
 
-    it('comes first, with its balance and this month statement', async () => {
+    it('comes last, with its balance and this month statement', async () => {
       setData([checking, business], [
         { accountId: 'business-1', amountCents: 1_000_000 },
         { accountId: 'business-1', amountCents: -400_000 },
@@ -233,9 +241,11 @@ describe('Accounts', () => {
       render(<Accounts />)
       const card = within(await screen.findByRole('region', { name: 'Conta PJ' }))
       expect(card.getByLabelText('Conta PJ · Saldo: R$ 9.000,00')).toBeInTheDocument()
-      const pj = screen.getByRole('region', { name: 'Conta PJ' })
-      const pf = screen.getByRole('region', { name: 'Conta corrente' })
-      expect(pj.compareDocumentPosition(pf) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      const order = ['Conta corrente', 'Cartões', 'Caixinhas', 'Conta PJ'].map((name) => screen.getByRole('region', { name }))
+      order.slice(1).forEach((region, index) => {
+        expect(order[index]!.compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      })
+      await expand('Conta PJ')
       const statement = within(card.getByRole('list', { name: `Conta PJ · Extrato de ${monthLabel(currentMonth())}` }))
       expect(statement.getByText('Cliente A')).toBeInTheDocument()
       expect(statement.getByText('Transferência enviada')).toBeInTheDocument()
@@ -333,6 +343,17 @@ describe('Accounts', () => {
     )
   })
 
+  it('"Resgatar" on a box card transfers back to checking', async () => {
+    render(<Accounts />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Resgatar de Reserva' }))
+    const sheet = within(screen.getByRole('dialog', { name: 'Resgatar de Reserva' }))
+    fireEvent.change(sheet.getByLabelText('Valor'), { target: { value: '25000' } })
+    fireEvent.change(sheet.getByLabelText('Motivo'), { target: { value: 'Conserto' } })
+    fireEvent.click(sheet.getByRole('button', { name: 'Resgatar' }))
+    await waitFor(() => expect(txApi.withdraw).toHaveBeenCalledWith(box, checking, { amountCents: 25_000, reason: 'Conserto' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
   it('asks for the checking account before a deposit when there is none', async () => {
     setData([box])
     render(<Accounts />)
@@ -368,24 +389,25 @@ describe('Accounts', () => {
     const light = transaction({ id: 'tx-plan', type: 'expense', amountCents: -10_000, description: 'Luz', monthEntryId: 'entry-1' })
     const moveOut = transaction({ id: 'tx-transfer', type: 'transfer', amountCents: -6_000, description: null, monthEntryId: null })
 
-    function renderStatement() {
+    async function renderStatement() {
       setData([checking], [{ accountId: 'checking-1', amountCents: -2_500 }], [bread, light, moveOut])
-      return render(
+      render(
         <MemoryRouter>
           <Accounts />
         </MemoryRouter>,
       )
+      await expand('Conta corrente')
     }
 
     it('daily expenses and plan transactions open; transfers do not', async () => {
-      renderStatement()
+      await renderStatement()
       expect(await screen.findByRole('button', { name: 'Editar Padaria, −R$ 25,00' })).toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Ver Luz, −R$ 100,00' })).toBeInTheDocument()
       expect(screen.queryByRole('button', { name: /Transferência enviada/ })).not.toBeInTheDocument()
     })
 
     it('edits a daily expense from the statement and reloads the balance', async () => {
-      renderStatement()
+      await renderStatement()
       fireEvent.click(await screen.findByRole('button', { name: 'Editar Padaria, −R$ 25,00' }))
       const sheet = within(screen.getByRole('dialog', { name: 'Editar gasto' }))
       fireEvent.click(await sheet.findByRole('button', { name: 'Farmácia' }))
@@ -407,7 +429,7 @@ describe('Accounts', () => {
     })
 
     it('deletes a daily expense after confirmation and the balance updates', async () => {
-      renderStatement()
+      await renderStatement()
       expect(await screen.findByLabelText('Saldo: R$ 975,00')).toBeInTheDocument()
       fireEvent.click(screen.getByRole('button', { name: 'Editar Padaria, −R$ 25,00' }))
       const sheet = within(screen.getByRole('dialog', { name: 'Editar gasto' }))
@@ -421,7 +443,7 @@ describe('Accounts', () => {
     })
 
     it('a plan transaction points to its item in the month instead of editing', async () => {
-      renderStatement()
+      await renderStatement()
       fireEvent.click(await screen.findByRole('button', { name: 'Ver Luz, −R$ 100,00' }))
       const sheet = within(screen.getByRole('dialog', { name: 'Luz' }))
       expect(sheet.getByText('Gerado pelo item Luz do Mês.')).toBeInTheDocument()
@@ -431,7 +453,7 @@ describe('Accounts', () => {
 
     it('keeps the sheet open with an error when deleting fails', async () => {
       txApi.deleteManualTransaction.mockRejectedValue(new Error('boom'))
-      renderStatement()
+      await renderStatement()
       fireEvent.click(await screen.findByRole('button', { name: 'Editar Padaria, −R$ 25,00' }))
       fireEvent.click(screen.getByRole('button', { name: 'Excluir' }))
       fireEvent.click(within(screen.getByRole('group', { name: 'Confirmar exclusão' })).getByRole('button', { name: 'Excluir' }))
@@ -484,11 +506,21 @@ describe('Accounts', () => {
       renderPage()
       const region = within(await screen.findByRole('region', { name: 'Cartão A' }))
       fireEvent.click(region.getByRole('button', { name: 'Editar Cartão A' }))
-      const sheet = within(screen.getByRole('dialog', { name: 'Editar cartão' }))
+      let sheet = within(screen.getByRole('dialog', { name: 'Editar cartão' }))
       expect(sheet.getByLabelText('Nome do cartão')).toHaveValue('Cartão A')
       expect(sheet.getByLabelText('Banco')).toHaveValue('Banco Z')
       expect(sheet.getByLabelText('Dia do fechamento')).toHaveValue('5')
       expect(sheet.getByLabelText('Dia do vencimento')).toHaveValue('12')
+      expect(sheet.getByRole('button', { name: 'Azul' })).toHaveAttribute('aria-pressed', 'true')
+      fireEvent.click(sheet.getByRole('button', { name: 'Verde' }))
+      fireEvent.click(sheet.getByRole('button', { name: 'Salvar' }))
+      await waitFor(() =>
+        expect(cardsApi.updateCard).toHaveBeenCalledWith(card, { name: 'Cartão A', bank: 'Banco Z', closingDay: 5, dueDay: 12, color: 'green' }),
+      )
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+      fireEvent.click(within(await screen.findByRole('region', { name: 'Cartão A' })).getByRole('button', { name: 'Editar Cartão A' }))
+      sheet = within(screen.getByRole('dialog', { name: 'Editar cartão' }))
       fireEvent.click(sheet.getByRole('button', { name: 'Excluir' }))
       expect(sheet.getByText(/O cartão tem lançamentos, então é arquivado/)).toBeInTheDocument()
       fireEvent.click(within(sheet.getByRole('group', { name: 'Confirmar exclusão' })).getByRole('button', { name: 'Excluir' }))
@@ -504,7 +536,8 @@ describe('Accounts', () => {
       const sheet = within(screen.getByRole('dialog', { name: 'Novo cartão' }))
       fireEvent.click(sheet.getByRole('button', { name: 'Salvar' }))
       expect(sheet.getByText('Informe o nome.')).toBeInTheDocument()
-      expect(sheet.getAllByText('Escolha o dia.')).toHaveLength(2)
+      expect(sheet.getByText('Informe o dia do fechamento (de 1 a 31).')).toBeInTheDocument()
+      expect(sheet.getByText('Informe o dia do vencimento (de 1 a 31).')).toBeInTheDocument()
       fireEvent.change(sheet.getByLabelText('Nome do cartão'), { target: { value: 'Cartão A' } })
       fireEvent.change(sheet.getByLabelText('Banco'), { target: { value: 'Banco Z' } })
       fireEvent.change(sheet.getByLabelText('Dia do fechamento'), { target: { value: '5' } })
@@ -515,5 +548,73 @@ describe('Accounts', () => {
       )
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     })
+  })
+
+  describe('collapsible statements (P-1)', () => {
+    const bread = transaction({ id: 'tx-daily', type: 'expense', amountCents: -2_500, description: 'Padaria', categoryId: 'cat-1', monthEntryId: null })
+
+    it('starts collapsed with the count, expands, and remembers it for the session', async () => {
+      setData([checking], [], [bread])
+      const first = render(<Accounts />)
+      const toggle = await screen.findByRole('button', { name: 'Ver extrato (1) · Conta corrente' })
+      expect(toggle).toHaveAttribute('aria-expanded', 'false')
+      expect(screen.queryByText('Padaria')).not.toBeInTheDocument()
+      fireEvent.click(toggle)
+      expect(toggle).toHaveAttribute('aria-expanded', 'true')
+      expect(screen.getByText('Padaria')).toBeInTheDocument()
+
+      first.unmount()
+      render(<Accounts />)
+      const again = await screen.findByRole('button', { name: 'Ver extrato (1) · Conta corrente' })
+      expect(again).toHaveAttribute('aria-expanded', 'true')
+      fireEvent.click(again)
+      expect(screen.queryByText('Padaria')).not.toBeInTheDocument()
+    })
+
+    it("follows the selected month", async () => {
+      setData([checking])
+      render(<Accounts />)
+      await screen.findByRole('button', { name: 'Ver extrato (0) · Conta corrente' })
+      fireEvent.click(screen.getByRole('button', { name: 'Mês anterior' }))
+      const previous = addMonths(currentMonth(), -1)
+      await waitFor(() =>
+        expect(txApi.listTransactions).toHaveBeenCalledWith({ accountId: 'checking-1', from: previous, before: currentMonth() }),
+      )
+    })
+
+    it("lists the purchases of a card's selected statement, without its payments", async () => {
+      const card = account({ id: 'card-1', type: 'card', name: 'Cartão A', openingBalanceCents: 0, closingDay: 5, dueDay: 12 })
+      setData([card])
+      const onCard = { accountId: 'card-1', monthEntryId: null, invoiceMonth: '2027-01-01' }
+      txApi.listTransactions.mockResolvedValue([
+        transaction({ ...onCard, id: 'p1', type: 'expense', amountCents: -3_334, description: 'Livro' }),
+        transaction({ ...onCard, id: 'pay', type: 'transfer', amountCents: 3_334, description: null }),
+        transaction({ ...onCard, id: 'old', type: 'expense', amountCents: -100, description: 'Café', invoiceMonth: '2026-12-01' }),
+      ])
+      render(
+        <MemoryRouter>
+          <Accounts />
+        </MemoryRouter>,
+      )
+      await expand('Cartão A')
+      const list = within(screen.getByRole('list', { name: 'Cartão A · Compras da fatura de jan/2027' }))
+      expect(list.getAllByRole('listitem')).toHaveLength(1)
+      expect(list.getByText('Livro')).toBeInTheDocument()
+    })
+  })
+
+  it('"Editar" changes an account\'s name, bank and color', async () => {
+    render(<Accounts />)
+    const region = await screen.findByRole('region', { name: 'Conta corrente' })
+    expect(region).toHaveAttribute('data-accent', 'red')
+    fireEvent.click(within(region).getByRole('button', { name: 'Editar Conta corrente' }))
+    const sheet = within(screen.getByRole('dialog', { name: 'Editar conta corrente' }))
+    expect(sheet.getByRole('button', { name: 'Vermelho' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(sheet.getByRole('button', { name: 'Roxo' }))
+    expect(sheet.getByText('Cor escolhida: Roxo')).toBeInTheDocument()
+    fireEvent.click(sheet.getByRole('button', { name: 'Salvar' }))
+    await waitFor(() =>
+      expect(accountsApi.updateAccount).toHaveBeenCalledWith('checking-1', { name: 'Conta corrente', bank: 'Banco X', color: 'purple' }),
+    )
   })
 })

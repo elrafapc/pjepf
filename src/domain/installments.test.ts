@@ -5,6 +5,7 @@ import {
   isStatementPayment,
   openInvoiceMonth,
   purchaseInstallments,
+  purchasePreview,
   splitInstallments,
   statementAdjustment,
   statementDates,
@@ -48,6 +49,63 @@ describe('invoiceMonthFor', () => {
     expect(() => invoiceMonthFor('2026-12-03', { closingDay: 0, dueDay: 12 })).toThrow('closing')
     expect(() => invoiceMonthFor('2026-12-03', { closingDay: 5, dueDay: 32 })).toThrow('due')
     expect(() => invoiceMonthFor('03/12/2026', CARD)).toThrow('Invalid date')
+  })
+})
+
+describe('statement rule (P-2 examples)', () => {
+  it('closing 25, due 5: 24/12/2026 → due jan/2027; 25/12/2026 → due feb/2027', () => {
+    const card = { closingDay: 25, dueDay: 5 }
+    expect(invoiceMonthFor('2026-12-24', card)).toBe('2027-01-01')
+    expect(invoiceMonthFor('2026-12-25', card)).toBe('2027-02-01')
+  })
+
+  it('closing 3, due 10: 02/03 → due mar; 03/03 → due apr', () => {
+    const card = { closingDay: 3, dueDay: 10 }
+    expect(invoiceMonthFor('2027-03-02', card)).toBe('2027-03-01')
+    expect(invoiceMonthFor('2027-03-03', card)).toBe('2027-04-01')
+  })
+
+  it('closing 31 in February closes on the 28th (29th in a leap year)', () => {
+    const card = { closingDay: 31, dueDay: 10 }
+    expect(statementDates('2027-03-01', card).closingDate).toBe('2027-02-28')
+    expect(invoiceMonthFor('2028-02-28', card)).toBe('2028-03-01')
+    expect(invoiceMonthFor('2028-02-29', card)).toBe('2028-04-01')
+  })
+})
+
+describe('purchasePreview', () => {
+  const card = { closingDay: 25, dueDay: 5 }
+
+  it('one-time: first and last statement are the same, with its due date', () => {
+    expect(purchasePreview('2026-12-24', 10000, 1, card)).toEqual({
+      invoiceMonth: '2027-01-01',
+      dueDate: '2027-01-05',
+      lastInvoiceMonth: '2027-01-01',
+      count: 1,
+      first: 10000,
+      rest: 10000,
+    })
+  })
+
+  it('3 installments: leftover cents on the first, last one two statements later', () => {
+    expect(purchasePreview('2026-12-25', 10000, 3, card)).toEqual({
+      invoiceMonth: '2027-02-01',
+      dueDate: '2027-02-05',
+      lastInvoiceMonth: '2027-04-01',
+      count: 3,
+      first: 3334,
+      rest: 3333,
+    })
+  })
+
+  it('without an amount yet it still says the statement', () => {
+    expect(purchasePreview('2026-12-24', 0, 3, card)).toMatchObject({ invoiceMonth: '2027-01-01', first: 0, rest: 0 })
+  })
+
+  it('is null for a date being typed or an invalid count', () => {
+    expect(purchasePreview('', 10000, 1, card)).toBeNull()
+    expect(purchasePreview('2026-13-01', 10000, 1, card)).toBeNull()
+    expect(purchasePreview('2026-12-24', 10000, 0, card)).toBeNull()
   })
 })
 

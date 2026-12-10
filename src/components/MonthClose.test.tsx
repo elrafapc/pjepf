@@ -10,6 +10,12 @@ const api = vi.hoisted(() => ({
   reopenMonth: vi.fn(),
 }))
 vi.mock('../data/monthClose.ts', () => api)
+const getBudgetMonth = vi.hoisted(() => vi.fn())
+vi.mock('../data/budget.ts', () => ({ getBudgetMonth }))
+// The budget math is tested in src/domain; here only what the sheet does with it.
+vi.mock('../domain/overview.ts', () => ({
+  buildMonthPlan: () => ({ savings: { plannedCents: 100_000 }, budget: { economicBalanceCents: 30_000 } }),
+}))
 
 const { default: MonthClose } = await import('./MonthClose.tsx')
 
@@ -45,9 +51,7 @@ function setup(overrides: Partial<React.ComponentProps<typeof MonthClose>> = {})
       month={MONTH}
       householdId="household-1"
       items={[RENT]}
-      // missing savings 1.000,00 − 200,00 = 800,00; leftover 300,00 → suggested 1.100,00
-      figures={{ savingsPlannedCents: 100_000, savingsTransferredCents: 20_000, economicBalanceCents: 30_000 }}
-      checkingBalanceCents={500_000}
+      profitDistributedCents={0}
       closed={false}
       onChanged={onChanged}
       onShowItems={onShowItems}
@@ -59,6 +63,8 @@ function setup(overrides: Partial<React.ComponentProps<typeof MonthClose>> = {})
 
 beforeEach(() => {
   vi.clearAllMocks()
+  // missing savings 1.000,00 − 200,00 = 800,00; leftover 300,00 → suggested 1.100,00
+  getBudgetMonth.mockResolvedValue({ savingsTransferredCents: 20_000, checkingBalanceCents: 500_000 })
   api.getMonthClose.mockResolvedValue(STATE)
   api.closeMonth.mockResolvedValue(undefined)
   api.closeMonthWithTransfer.mockResolvedValue(undefined)
@@ -99,7 +105,8 @@ describe('MonthClose', () => {
   })
 
   it('warns when the amount is larger than the checking balance', async () => {
-    setup({ checkingBalanceCents: 50_000 })
+    getBudgetMonth.mockResolvedValue({ savingsTransferredCents: 20_000, checkingBalanceCents: 50_000 })
+    setup()
     fireEvent.click(screen.getByRole('button', { name: 'Fechar mês' }))
     expect(await screen.findByRole('status')).toHaveTextContent('Mais do que a conta corrente tem agora')
   })
@@ -113,12 +120,14 @@ describe('MonthClose', () => {
     expect(onChanged).not.toHaveBeenCalled()
   })
 
-  it('reopens a closed month', async () => {
+  it('reopens a closed month, only clearing the flag', async () => {
     const { onChanged } = setup({ closed: true })
+    expect(screen.getByText('Fechado')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Fechar mês' })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Reabrir mês' }))
     await waitFor(() => expect(onChanged).toHaveBeenCalled())
     expect(api.reopenMonth).toHaveBeenCalledWith('household-1', MONTH)
+    expect(api.closeMonthWithTransfer).not.toHaveBeenCalled()
   })
 
   it('goes to the unpaid items', async () => {

@@ -1,4 +1,5 @@
 import { useId, type ReactNode } from 'react'
+import type { Accent } from '../domain/accountColor.ts'
 
 type CardProps = {
   title?: ReactNode
@@ -6,12 +7,18 @@ type CardProps = {
   /** Shown right after the title, outside the heading (e.g. an InfoTip). */
   help?: ReactNode
   children: ReactNode
+  /** Tops the card with a strip in an account's color (ADR-041). */
+  accent?: Accent
 }
 
-export function Card({ title, aside, help, children }: CardProps) {
+export function Card({ title, aside, help, children, accent }: CardProps) {
   const titleId = useId()
   return (
-    <section className="card" aria-labelledby={title ? titleId : undefined}>
+    <section
+      className={accent ? 'card card--accent' : 'card'}
+      data-accent={accent}
+      aria-labelledby={title ? titleId : undefined}
+    >
       {(title || aside) && (
         <header className="card__header">
           {title && (

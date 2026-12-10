@@ -5,7 +5,7 @@
 // entry, which is what tells a distribution apart (the owner's salary carries its month entry).
 
 import type { Month } from '../domain/month.ts'
-import { getBusinessAccount, requireBusinessAccount, requireCheckingAccount, type Account } from './accounts.ts'
+import { getBusinessAccount, getCheckingAccount, requireBusinessAccount, requireCheckingAccount, type Account } from './accounts.ts'
 import { getClient } from './client.ts'
 import { assertMonth } from './recurring.ts'
 import {
@@ -17,6 +17,7 @@ import {
   localDate,
   TRANSACTION_COLUMNS,
   toTransaction,
+  type Transaction,
 } from './transactions.ts'
 import type { TransactionRow } from './types.ts'
 
@@ -55,36 +56,52 @@ export type BusinessMonth = {
   distributions: Distribution[]
   /** Sum of the month's distributions. */
   distributedCents: number
+  /**
+   * Everything moved from the business account to checking in the month: the owner's salary paid
+   * plus the distributions ("Já distribuído no mês", ADR-040). Display only: the projection and the
+   * distribution suggestion use distributedCents.
+   */
+  toOwnerCents: number
+  /** The checking account's balance now; null without one. */
+  checkingBalanceCents: number | null
 }
 
-async function listDistributions(business: Account, month: Month): Promise<Distribution[]> {
+/** The month's transfers out of the business account, oldest first. */
+async function listTransfersOut(business: Account, month: Month): Promise<Transaction[]> {
   const { data, error } = await getClient()
     .from('transactions')
     .select(TRANSACTION_COLUMNS)
     .eq('account_id', business.id)
     .eq('type', 'transfer')
     .eq('competence_month', month)
-    .is('month_entry_id', null)
     .order('date')
     .order('created_at')
   if (error) throw new Error(`Failed to load profit distributions: ${error.message}`)
-  return ((data ?? []) as TransactionRow[])
-    .map(toTransaction)
-    .filter((leg) => leg.amountCents < 0 && leg.transferGroup !== null)
-    .map((leg) => ({ transferGroup: leg.transferGroup!, date: leg.date, amountCents: -leg.amountCents }))
+  return ((data ?? []) as TransactionRow[]).map(toTransaction).filter((leg) => leg.amountCents < 0)
 }
 
-/** What Mês → Entradas shows about the business account: balance now and the month's distributions. */
+const total = (values: readonly number[]) => values.reduce((sum, value) => sum + value, 0)
+
+/** What Mês → Entradas shows about the accounts: both balances now and the month's transfers to the owner. */
 export async function getBusinessMonth(month: Month): Promise<BusinessMonth> {
   assertMonth(month)
-  const account = await getBusinessAccount()
-  if (!account) return { account: null, balanceCents: null, distributions: [], distributedCents: 0 }
-  const [balanceCents, distributions] = await Promise.all([getBalance(account), listDistributions(account, month)])
+  const [account, checking] = await Promise.all([getBusinessAccount(), getCheckingAccount()])
+  const checkingBalanceCents = checking ? await getBalance(checking) : null
+  if (!account) {
+    return { account: null, balanceCents: null, distributions: [], distributedCents: 0, toOwnerCents: 0, checkingBalanceCents }
+  }
+  const [balanceCents, transfers] = await Promise.all([getBalance(account), listTransfersOut(account, month)])
+  // A distribution has no month entry; the owner's salary carries its own.
+  const distributions = transfers
+    .filter((leg) => leg.monthEntryId === null && leg.transferGroup !== null)
+    .map((leg) => ({ transferGroup: leg.transferGroup!, date: leg.date, amountCents: -leg.amountCents }))
   return {
     account,
     balanceCents,
     distributions,
-    distributedCents: distributions.reduce((total, distribution) => total + distribution.amountCents, 0),
+    distributedCents: total(distributions.map((distribution) => distribution.amountCents)),
+    toOwnerCents: total(transfers.map((leg) => -leg.amountCents)),
+    checkingBalanceCents,
   }
 }
 

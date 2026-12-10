@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useId, type Ref } from 'react'
 import { centsFromInput, formatAmount } from './format.ts'
 
 type AmountInputProps = {
@@ -7,10 +7,11 @@ type AmountInputProps = {
   onChange: (cents: number) => void
   label: string
   autoFocus?: boolean
+  inputRef?: Ref<HTMLInputElement>
 }
 
 /** BRL mask built from digits, cash-register style: typing 1, 2, 3 gives R$ 1,23. Numeric keypad on mobile. */
-export function AmountInput({ value, onChange, label, autoFocus }: AmountInputProps) {
+export function AmountInput({ value, onChange, label, autoFocus, inputRef }: AmountInputProps) {
   const id = useId()
   return (
     <div className="field">
@@ -19,6 +20,7 @@ export function AmountInput({ value, onChange, label, autoFocus }: AmountInputPr
       </label>
       <input
         id={id}
+        ref={inputRef}
         className="amount-input"
         type="text"
         inputMode="numeric"

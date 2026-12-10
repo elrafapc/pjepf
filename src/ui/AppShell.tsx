@@ -10,7 +10,10 @@ import { scrollToTop } from './scrollToTop.ts'
 import { TopNav } from './TopNav.tsx'
 import { useIsDesktop } from './useIsDesktop.ts'
 
-export type ExpenseSheetState = { open: boolean; onClose: () => void }
+export type ExpenseSheetState = {
+  open: boolean
+  onClose: () => void
+}
 
 type AppShellProps = {
   children: ReactNode
@@ -27,7 +30,7 @@ const text = { expense: 'Gasto' }
  */
 export function AppShell({ children, expenseSheet }: AppShellProps) {
   const { pathname } = useLocation()
-  const [expenseOpen, setExpenseOpen] = useState(false)
+  const [adding, setAdding] = useState(false)
   const desktop = useIsDesktop()
   const [month, setMonth] = useState<HTMLElement | null>(null)
   const [aside, setAside] = useState<HTMLElement | null>(null)
@@ -36,37 +39,37 @@ export function AppShell({ children, expenseSheet }: AppShellProps) {
 
   return (
     <HideValuesProvider>
-      <HeaderSlotsContext.Provider value={slots}>
-        <div className={desktop ? 'app-shell app-shell--desktop' : 'app-shell'}>
-          {desktop ? (
-            <header className="top-bar">
-              <div className="top-bar__group">
-                <Link to="/" className="top-bar__logo" onClick={scrollToTop}>
-                  PJ<span>&amp;</span>PF
-                </Link>
-                <div ref={setMonth} />
-                <TopNav active={active} />
-              </div>
-              <div className="top-bar__group">
-                <div ref={setAside} />
+        <HeaderSlotsContext.Provider value={slots}>
+          <div className={desktop ? 'app-shell app-shell--desktop' : 'app-shell'}>
+            {desktop ? (
+              <header className="top-bar">
+                <div className="top-bar__group">
+                  <Link to="/" className="top-bar__logo" onClick={scrollToTop}>
+                    PJ<span>&amp;</span>PF
+                  </Link>
+                  <div ref={setMonth} />
+                  <TopNav active={active} />
+                </div>
+                <div className="top-bar__group">
+                  <div ref={setAside} />
+                  <HideValuesToggle />
+                  <button type="button" className="btn btn--primary top-bar__expense" onClick={() => setAdding(true)}>
+                    <PlusIcon size={20} />
+                    {text.expense}
+                  </button>
+                </div>
+              </header>
+            ) : (
+              <header className="app-shell__header">
                 <HideValuesToggle />
-                <button type="button" className="btn btn--primary top-bar__expense" onClick={() => setExpenseOpen(true)}>
-                  <PlusIcon size={20} />
-                  {text.expense}
-                </button>
-              </div>
-            </header>
-          ) : (
-            <header className="app-shell__header">
-              <HideValuesToggle />
-            </header>
-          )}
-          <main className="app-shell__main">{children}</main>
-          {!desktop && <FabGasto onClick={() => setExpenseOpen(true)} />}
-          {!desktop && <BottomNav active={active} />}
-          {expenseSheet({ open: expenseOpen, onClose: () => setExpenseOpen(false) })}
-        </div>
-      </HeaderSlotsContext.Provider>
+              </header>
+            )}
+            <main className="app-shell__main">{children}</main>
+            {!desktop && <FabGasto onClick={() => setAdding(true)} />}
+            {!desktop && <BottomNav active={active} />}
+            {expenseSheet({ open: adding, onClose: () => setAdding(false) })}
+          </div>
+        </HeaderSlotsContext.Provider>
     </HideValuesProvider>
   )
 }

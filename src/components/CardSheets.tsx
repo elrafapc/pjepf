@@ -5,6 +5,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import type { Card, CardPurchase, CardPurchaseInput } from '../data/cards.ts'
 import { listCategories, type Category } from '../data/categories.ts'
+import { accountColor, type AccountColor } from '../domain/accountColor.ts'
 import { statementAdjustment, statementDates, type StatementSummary } from '../domain/installments.ts'
 import { compareMonths, monthLabel, type Month } from '../domain/month.ts'
 import { AmountInput } from '../ui/AmountInput.tsx'
@@ -12,6 +13,7 @@ import { Badge } from '../ui/Badge.tsx'
 import { BottomSheet } from '../ui/BottomSheet.tsx'
 import { Button } from '../ui/Button.tsx'
 import { Chip } from '../ui/Chip.tsx'
+import { ColorPicker } from '../ui/ColorPicker.tsx'
 import { ConfirmDelete } from '../ui/ConfirmDelete.tsx'
 import { Field, type FieldControlProps } from '../ui/Field.tsx'
 import { shortDate } from '../ui/format.ts'
@@ -19,6 +21,7 @@ import { Money } from '../ui/Money.tsx'
 import { useMoneyText } from '../ui/useMoneyText.ts'
 import { PencilIcon } from '../ui/icons.tsx'
 import { InstallmentPicker } from './InstallmentPicker.tsx'
+import { StatementPreview } from './PurchaseParts.tsx'
 
 const DAYS = Array.from({ length: 31 }, (_, index) => index + 1)
 
@@ -78,7 +81,8 @@ const text = {
   loadError: 'Não foi possível carregar as categorias.',
   errors: {
     name: 'Informe o nome.',
-    day: 'Escolha o dia.',
+    closingDay: 'Informe o dia do fechamento (de 1 a 31).',
+    dueDay: 'Informe o dia do vencimento (de 1 a 31).',
     monthTaken: 'Este cartão já tem uma fatura lançada neste mês. Edite a que existe.',
     amount: 'Informe o valor.',
     installments: 'Informe o número de parcelas.',
@@ -127,7 +131,20 @@ export function CardEditButton({ card, onClick }: { card: Card; onClick: () => v
   )
 }
 
-export type CardFormValues = { name: string; bank: string; closingDay: number; dueDay: number }
+export type CardFormValues = {
+  name: string
+  bank: string
+  closingDay: number
+  dueDay: number
+  /** Only when picked in "Editar cartão". */
+  color?: AccountColor
+}
+
+/** A closing or due day: required, 1–31. */
+function validDay(value: string): boolean {
+  const day = Number(value)
+  return value !== '' && Number.isInteger(day) && day >= 1 && day <= 31
+}
 
 type CardFormSheetProps = {
   /** When given, edits this card and offers "Excluir"; otherwise creates one. */
@@ -148,18 +165,25 @@ export function CardFormSheet({ card, hasHistory = false, busy = false, error, o
   const [closingDay, setClosingDay] = useState(card ? String(card.closingDay) : '')
   const [dueDay, setDueDay] = useState(card ? String(card.dueDay) : '')
   const [errors, setErrors] = useState<{ name?: string; closing?: string; due?: string }>({})
+  const [color, setColor] = useState<AccountColor>()
   const title = card ? text.editCard : text.newCard
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const found = {
       name: name.trim() ? undefined : text.errors.name,
-      closing: closingDay ? undefined : text.errors.day,
-      due: dueDay ? undefined : text.errors.day,
+      closing: validDay(closingDay) ? undefined : text.errors.closingDay,
+      due: validDay(dueDay) ? undefined : text.errors.dueDay,
     }
     setErrors(found)
     if (found.name || found.closing || found.due) return
-    onSave({ name: name.trim(), bank: bank.trim(), closingDay: Number(closingDay), dueDay: Number(dueDay) })
+    onSave({
+      name: name.trim(),
+      bank: bank.trim(),
+      closingDay: Number(closingDay),
+      dueDay: Number(dueDay),
+      ...(color && { color }),
+    })
   }
 
   function daySelect(value: string, onChange: (value: string) => void) {
@@ -201,6 +225,7 @@ export function CardFormSheet({ card, hasHistory = false, busy = false, error, o
         <Field label={text.dueDay} error={errors.due}>
           {daySelect(dueDay, setDueDay)}
         </Field>
+        {card && <ColorPicker value={color ?? accountColor(card, 'card')} onChange={setColor} />}
         <SaveError error={error} />
         <Button type="submit" block disabled={busy}>
           {text.save}
@@ -440,6 +465,8 @@ export function PreloadedStatementSheet({
 // ---------------------------------------------------------------------------
 
 type CardPurchaseSheetProps = {
+  /** The purchase's card, for the statement preview under the date. */
+  card: Card
   purchase: CardPurchase
   busy?: boolean
   error?: string | null
@@ -449,7 +476,7 @@ type CardPurchaseSheetProps = {
 }
 
 /** A card purchase opened from its statement: edits or deletes every installment at once. */
-export function CardPurchaseSheet({ purchase, busy = false, error, onSave, onDelete, onClose }: CardPurchaseSheetProps) {
+export function CardPurchaseSheet({ card, purchase, busy = false, error, onSave, onDelete, onClose }: CardPurchaseSheetProps) {
   const [amount, setAmount] = useState(purchase.totalCents)
   const [installments, setInstallments] = useState(purchase.installments)
   const [categoryId, setCategoryId] = useState(purchase.categoryId)
@@ -549,6 +576,7 @@ export function CardPurchaseSheet({ purchase, busy = false, error, onSave, onDel
             <input {...control} className="input" type="date" value={date} onChange={(event) => setDate(event.target.value)} />
           )}
         </Field>
+        <StatementPreview card={card} date={date} totalCents={amount} installments={installments} />
         <SaveError error={error} />
         <Button type="submit" block disabled={busy}>
           {text.save}

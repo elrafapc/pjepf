@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Account } from '../data/accounts.ts'
 import type { DashboardData } from '../data/dashboard.ts'
@@ -110,7 +110,7 @@ function data(overrides: Partial<DashboardData> = {}): DashboardData {
   ]
   return {
     items: ITEMS,
-    business: { account: accounts[0]!, balanceCents: 450_000, distributions: [], distributedCents: 100_000 },
+    business: { account: accounts[0]!, balanceCents: 450_000, distributions: [], distributedCents: 100_000, toOwnerCents: 100_000, checkingBalanceCents: null },
     budgetMonth: {
       groups: [
         group('g-fixos', 'Fixos', 'items', 2000, 1),
@@ -184,6 +184,38 @@ afterEach(() => {
 })
 
 describe('Início', () => {
+  it('has no card purchase quick action: "+ Gasto" is the entry', async () => {
+    renderDashboard()
+    await loaded()
+    expect(screen.queryByRole('button', { name: 'Compra no cartão' })).not.toBeInTheDocument()
+  })
+
+  it('the pill\'s info button explains the balance and leads to the month\'s plan', async () => {
+    function Where() {
+      const { pathname, search } = useLocation()
+      return <p data-testid="where">{pathname + search}</p>
+    }
+    render(
+      <MemoryRouter initialEntries={['/?mes=2026-12']}>
+        <Routes>
+          <Route path="/" element={<Dashboard />} />
+          <Route path="/mes/:month" element={<Where />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    await loaded()
+    fireEvent.click(screen.getByRole('button', { name: 'Por que seu saldo está assim' }))
+    const sheet = screen.getByRole('dialog', { name: 'Por que seu saldo está assim' })
+    expect(textOf(sheet)).toContain('Renda pessoal − tudo previsto no mês')
+    // Fixos: 2,800.00 planned against 20% of 8,000.00; Cartões: 2,100.00 against 25%.
+    expect(within(sheet).getAllByRole('listitem').map(textOf)).toEqual([
+      '▲ Fixos: planejado 20,0%, previsto 35,0% (+R$ 1.200,00)',
+      '▲ Cartões: planejado 25,0%, previsto 26,3% (+R$ 100,00)',
+    ])
+    fireEvent.click(within(sheet).getByRole('link', { name: 'Ver plano do mês' }))
+    expect(screen.getByTestId('where')).toHaveTextContent('/mes/2026-12?aba=plano')
+  })
+
   it('shows the blocks in order', async () => {
     renderDashboard()
     await loaded()
@@ -331,7 +363,7 @@ describe('Início', () => {
       data({
         accounts: [],
         balances: new Map(),
-        business: { account: null, balanceCents: null, distributions: [], distributedCents: 0 },
+        business: { account: null, balanceCents: null, distributions: [], distributedCents: 0, toOwnerCents: 0, checkingBalanceCents: null },
         budgetMonth: { ...base.budgetMonth, checkingBalanceCents: null },
         monthTransactions: [],
         statementTransactions: [],

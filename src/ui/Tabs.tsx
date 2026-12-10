@@ -1,6 +1,9 @@
 import { useId, type ReactNode } from 'react'
 
-export type TabOption<T extends string> = { value: T; label: string }
+import type { Accent } from '../domain/accountColor.ts'
+
+/** accent tints the tab when selected (the account it moves money in, ADR-041). */
+export type TabOption<T extends string> = { value: T; label: string; accent?: Accent }
 
 type TabsProps<T extends string> = {
   label: string
@@ -46,6 +49,7 @@ export function Tabs<T extends string>({ label, tabs, value, onChange, children 
               aria-controls={`${id}-panel`}
               tabIndex={selected ? 0 : -1}
               className="segmented__option"
+              data-accent={tab.accent}
               onClick={() => onChange(tab.value)}
             >
               {tab.label}

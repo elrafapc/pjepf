@@ -11,6 +11,7 @@
 //
 // Signs follow the card's point of view: what is owed is negative.
 
+import { defaultAccountColor, type AccountColor } from '../domain/accountColor.ts'
 import { purchaseInstallments, statementAdjustment, statementDates, statementSummary } from '../domain/installments.ts'
 import { monthLabel, monthOf, type Month } from '../domain/month.ts'
 import { ACCOUNT_COLUMNS, toAccount, type Account } from './accounts.ts'
@@ -34,7 +35,8 @@ export function isCard(account: Account): account is Card {
   return account.type === 'card' && account.closingDay !== null && account.dueDay !== null
 }
 
-export type NewCard = { name: string; bank?: string | null; closingDay: number; dueDay: number }
+/** color is chosen in "Editar"; a new card takes the next default (ADR-041). */
+export type NewCard = { name: string; bank?: string | null; closingDay: number; dueDay: number; color?: AccountColor }
 
 function assertDay(day: number, label: string): void {
   if (!Number.isInteger(day) || day < 1 || day > 31) throw new Error(`Invalid ${label} day: ${day}`)
@@ -65,6 +67,7 @@ export async function createCard(householdId: string, input: NewCard): Promise<C
   if (!name) throw new Error('Name is required')
   assertDay(input.closingDay, 'closing')
   assertDay(input.dueDay, 'due')
+  const color = defaultAccountColor('card', (await listCards()).length)
   const { data, error } = await getClient()
     .from('accounts')
     .insert({
@@ -75,6 +78,7 @@ export async function createCard(householdId: string, input: NewCard): Promise<C
       opening_balance_cents: 0,
       closing_day: input.closingDay,
       due_day: input.dueDay,
+      color,
     })
     .select(ACCOUNT_COLUMNS)
     .single<AccountRow>()
@@ -92,7 +96,13 @@ export async function updateCard(card: Card, input: NewCard): Promise<Card> {
   assertDay(input.dueDay, 'due')
   const { data, error } = await getClient()
     .from('accounts')
-    .update({ name, bank: input.bank?.trim() || null, closing_day: input.closingDay, due_day: input.dueDay })
+    .update({
+      name,
+      bank: input.bank?.trim() || null,
+      closing_day: input.closingDay,
+      due_day: input.dueDay,
+      ...(input.color && { color: input.color }),
+    })
     .eq('id', card.id)
     .select(ACCOUNT_COLUMNS)
     .single<AccountRow>()

@@ -114,6 +114,44 @@ export function installmentPlan(totalCents: number, count: number): { first: num
   return { first, rest, count }
 }
 
+export type PurchasePreview = {
+  /** Due month of the statement the first installment falls in. */
+  invoiceMonth: Month
+  /** 'YYYY-MM-DD' due date of that statement. */
+  dueDate: string
+  /** Due month of the last installment (= invoiceMonth for a one-time purchase). */
+  lastInvoiceMonth: Month
+  count: number
+  /** Cents of the first installment (carries the leftover) and of each other one. */
+  first: number
+  rest: number
+}
+
+/**
+ * What the purchase form shows under the date (ADR-042): the first statement, its due date and,
+ * with installments, the value of each and the statement of the last one. Null when the date or
+ * the split is not valid yet (still typing).
+ */
+export function purchasePreview(date: string, totalCents: number, count: number, card: CardDays): PurchasePreview | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null
+  if (!Number.isInteger(count) || count < 1 || count > MAX_INSTALLMENTS) return null
+  let invoiceMonth: Month
+  try {
+    invoiceMonth = invoiceMonthFor(date, card)
+  } catch {
+    return null
+  }
+  const plan = totalCents >= count && totalCents > 0 ? installmentPlan(totalCents, count) : { first: 0, rest: 0, count }
+  return {
+    invoiceMonth,
+    dueDate: statementDates(invoiceMonth, card).dueDate,
+    lastInvoiceMonth: addMonths(invoiceMonth, count - 1),
+    count,
+    first: plan.first,
+    rest: plan.rest,
+  }
+}
+
 export type CardTransaction = {
   type: string
   invoiceMonth: Month | null

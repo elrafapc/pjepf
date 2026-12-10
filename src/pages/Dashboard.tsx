@@ -5,7 +5,9 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useSearchParams } from 'react-router-dom'
+import { accountColor } from '../domain/accountColor.ts'
 import { GoalBar } from '../components/AccountSheets.tsx'
+import { BalanceInsight } from '../components/BalanceInsight.tsx'
 import { formatValue } from '../components/budgetFormat.ts'
 import { DistributionSheet } from '../components/IncomeSection.tsx'
 import { useWeeklyBackup } from '../components/useWeeklyBackup.ts'
@@ -54,7 +56,6 @@ const text = {
   backupPending: '● Backup da semana pendente ·',
   backupNow: 'Fazer agora',
   economic: 'Saldo econômico',
-  economicHelp: 'Renda pessoal − tudo o que está previsto no mês. Mostra se o plano fecha; não é o saldo da conta.',
   goToAccounts: 'Cadastrar em Contas',
 
   checking: 'Conta corrente',
@@ -132,7 +133,6 @@ const text = {
 }
 
 const ITEM_GROUP_COLORS = ['var(--chart-2)', 'var(--chart-3)', 'var(--chart-6)']
-const CARD_COLORS = [1, 5, 3, 4, 2, 6].map((n) => `var(--chart-${n})`)
 const KIND_COLORS = { cards: 'var(--chart-1)', daily: 'var(--chart-4)', savings: 'var(--chart-5)' }
 const CATEGORY_COLORS = [1, 2, 3, 4, 5, 6].map((n) => `var(--chart-${n})`)
 // Six chart colors go to the top categories; the bucket of the others is neutral.
@@ -189,7 +189,7 @@ export default function Dashboard() {
   const picker = (
     <MonthPicker month={month} onChange={(value) => setSearchParams({ mes: value.slice(0, 7) }, { replace: true })} />
   )
-  const pill = plan && <EconomicPill cents={plan.budget.economicBalanceCents} />
+  const pill = plan && <EconomicPill month={month} budget={plan.budget} />
 
   return (
     <div className="month-screen">
@@ -237,8 +237,9 @@ export default function Dashboard() {
   )
 }
 
-function EconomicPill({ cents }: { cents: number }) {
+function EconomicPill({ month, budget }: { month: Month; budget: Budget }) {
   const money = useMoneyText()
+  const cents = budget.economicBalanceCents
   const negative = cents < 0
   return (
     <div className={negative ? 'economic-pill economic-pill--negative' : 'economic-pill'}>
@@ -246,7 +247,7 @@ function EconomicPill({ cents }: { cents: number }) {
       <strong className="num">
         {negative ? '▼' : '▲'} {money(Math.abs(cents))}
       </strong>
-      <InfoTip title={text.economic} text={text.economicHelp} />
+      <BalanceInsight budget={budget} planLink={monthLink(month, 'plano')} />
     </div>
   )
 }
@@ -541,7 +542,7 @@ function ReceiveBlock({ month, data, onChanged }: { month: Month; data: Dashboar
               <Money cents={available} />
             </p>
           </div>
-          {/* A closed month asks before any change, and that question lives in Mês (ADR-032). */}
+          {/* A closed month is read-only; it is reopened from Mês (ADR-040). */}
           {closed ? (
             <Link to={monthLink(month, 'entradas')} className="dash-link">
               {text.seeIncome}
@@ -604,8 +605,14 @@ function CardsBlock({ month, cards, data, today }: { month: Month; cards: Card[]
         </div>
       ) : (
         <div className="card-tiles">
-          {outlooks.map(({ card, outlook }, index) => (
-            <CardTile key={card.id} card={card} outlook={outlook} max={max} color={CARD_COLORS[index % CARD_COLORS.length]!} />
+          {outlooks.map(({ card, outlook }) => (
+            <CardTile
+              key={card.id}
+              card={card}
+              outlook={outlook}
+              max={max}
+              color={`var(--account-${accountColor(card, 'card')})`}
+            />
           ))}
           <div className="card-tile card-tile--total">
             <span className="t-label tone-neutral">{text.committed}</span>

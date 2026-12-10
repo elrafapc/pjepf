@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { parsePercent, percentNumber } from '../domain/percent.ts'
+import { AccentCaption, type MoneyContext } from './AccentCaption.tsx'
 import { AmountInput } from './AmountInput.tsx'
 import { BottomSheet } from './BottomSheet.tsx'
 import { Button } from './Button.tsx'
@@ -44,6 +45,8 @@ type EditAmountSheetProps = {
   busy?: boolean
   /** Error from saving, shown above the button. */
   error?: string | null
+  /** Where the item's money moves. */
+  context?: MoneyContext
 }
 
 const text = {
@@ -74,6 +77,7 @@ function EditAmountForm({
   deleteMessage = text.deleteMessage,
   busy = false,
   error,
+  context,
 }: { item: EditableItem } & Omit<EditAmountSheetProps, 'item'>) {
   const [amount, setAmount] = useState(item.amount)
   const [name, setName] = useState(item.name)
@@ -113,6 +117,7 @@ function EditAmountForm({
       }
     >
       <div className="edit-amount">
+        {context && <AccentCaption {...context} />}
         <Field label={text.name} help={item.recurring ? text.nameHelp : undefined} error={nameError}>
           {(control) => (
             <input {...control} className="input" autoComplete="off" value={name} onChange={(event) => setName(event.target.value)} />

@@ -389,6 +389,7 @@ export default function Cards() {
       )}
       {sheet?.kind === 'purchase' && (
         <CardPurchaseSheet
+          card={card}
           purchase={sheet.purchase}
           busy={busy}
           error={error}

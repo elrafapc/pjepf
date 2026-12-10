@@ -4,13 +4,16 @@ import BudgetSection from '../components/BudgetSection.tsx'
 import CardSection from '../components/CardSection.tsx'
 import ExpenseSection from '../components/ExpenseSection.tsx'
 import IncomeSection from '../components/IncomeSection.tsx'
+import MonthClose from '../components/MonthClose.tsx'
+import { tabContext, type PlanAccounts } from '../components/moneyContext.ts'
+import { listAccounts } from '../data/accounts.ts'
 import { getCurrentHousehold, type Household } from '../data/household.ts'
-import { isMonthClosed } from '../data/monthClose.ts'
+import { isMonthClosed, reopenMonth } from '../data/monthClose.ts'
 import { getMonth } from '../data/monthEntries.ts'
 import { getBusinessMonth, type BusinessMonth } from '../data/profitDistribution.ts'
 import { currentMonth, isMonth, monthLabel, type Month as MonthValue } from '../domain/month.ts'
 import type { MonthItem } from '../domain/recurrence.ts'
-import { Badge } from '../ui/Badge.tsx'
+import { AccentCaption } from '../ui/AccentCaption.tsx'
 import { BottomSheet } from '../ui/BottomSheet.tsx'
 import { Button } from '../ui/Button.tsx'
 import { MonthPicker } from '../ui/MonthPicker.tsx'
@@ -32,11 +35,11 @@ const text = {
   noHousehold: 'Sua conta ainda não faz parte de um domicílio.',
   loadError: 'Não foi possível carregar o mês.',
   retry: 'Tentar de novo',
-  closed: 'Fechado',
-  confirmTitle: 'Este mês está fechado',
-  confirmBody: 'Editar agora muda um mês que você já fechou. Quer continuar?',
-  confirmYes: 'Editar mesmo assim',
-  confirmNo: 'Cancelar',
+  lockedTitle: 'Mês fechado',
+  locked: 'Mês fechado. Reabra para editar.',
+  reopen: 'Reabrir mês',
+  reopenError: 'Não foi possível reabrir o mês. Tente novamente.',
+  cancel: 'Cancelar',
 }
 
 /** Anything the user taps to change something; plain text and links pass through. */
@@ -57,7 +60,13 @@ function monthFromParam(param: string | undefined): MonthValue {
   return isMonth(month) ? month : currentMonth()
 }
 
-type Loaded = { month: MonthValue; items: MonthItem[] | null; business: BusinessMonth | null; closed: boolean }
+type Loaded = {
+  month: MonthValue
+  items: MonthItem[] | null
+  business: BusinessMonth | null
+  closed: boolean
+  accounts: PlanAccounts
+}
 
 export default function Month() {
   const month = monthFromParam(useParams().month)
@@ -70,9 +79,10 @@ export default function Month() {
   const [loaded, setLoaded] = useState<Loaded | null>(null)
   const [version, setVersion] = useState(0)
   const [householdAttempt, setHouseholdAttempt] = useState(0)
-  // The month the user agreed to edit although it is closed; a new month asks again.
-  const [confirmedMonth, setConfirmedMonth] = useState<MonthValue | null>(null)
-  const [confirming, setConfirming] = useState(false)
+  // The notice shown when something is tapped in a closed month.
+  const [blocked, setBlocked] = useState(false)
+  const [reopening, setReopening] = useState(false)
+  const [reopenFailed, setReopenFailed] = useState(false)
 
   useEffect(() => {
     let active = true
@@ -87,9 +97,15 @@ export default function Month() {
 
   useEffect(() => {
     let active = true
-    Promise.all([getMonth(month), getBusinessMonth(month), isMonthClosed(month)]).then(
-      ([items, business, closed]) => active && setLoaded({ month, items, business, closed }),
-      () => active && setLoaded({ month, items: null, business: null, closed: false }),
+    Promise.all([getMonth(month), getBusinessMonth(month), isMonthClosed(month), listAccounts()]).then(
+      ([items, business, closed, list]) => {
+        const accounts = {
+          business: list.find((account) => account.type === 'business'),
+          checking: list.find((account) => account.type === 'checking'),
+        }
+        if (active) setLoaded({ month, items, business, closed, accounts })
+      },
+      () => active && setLoaded({ month, items: null, business: null, closed: false, accounts: {} }),
     )
     return () => {
       active = false
@@ -106,16 +122,36 @@ export default function Month() {
   }
   const ready = loaded?.month === month ? loaded : null
   const closed = ready?.closed ?? false
-  const guarded = closed && confirmedMonth !== month
+  const accounts = ready?.accounts ?? {}
+  const tabs = TABS.map((option) => ({ ...option, accent: tabContext(option.value, accounts).accent }))
+  const context = tabContext(tab, accounts)
 
-  /** A closed month asks before the first change (T15); the tap is not replayed after "Editar mesmo assim". */
+  /** A closed month blocks every change (ADR-040): the tap only shows the notice. */
   function guardEdits(event: SyntheticEvent) {
-    if (!guarded || !(event.target instanceof Element)) return
+    if (!closed || !(event.target instanceof Element)) return
+    // Sheets are portals: their events pass here but they are outside the tab's DOM, and only a
+    // control that got through can have opened one.
+    if (!event.currentTarget.contains(event.target)) return
     const control = event.target.closest(EDIT_CONTROLS)
     if (!control || control.closest('[data-closed-exempt]')) return
     event.preventDefault()
     event.stopPropagation()
-    setConfirming(true)
+    setReopenFailed(false)
+    setBlocked(true)
+  }
+
+  async function reopen(householdId: string) {
+    setReopening(true)
+    setReopenFailed(false)
+    try {
+      await reopenMonth(householdId, month)
+      setBlocked(false)
+      reload()
+    } catch {
+      setReopenFailed(true)
+    } finally {
+      setReopening(false)
+    }
   }
 
   let content
@@ -139,13 +175,16 @@ export default function Month() {
         householdId={household.id}
         items={ready.items}
         business={ready.business ?? undefined}
+        accounts={accounts}
         onChanged={reload}
       />
     )
   } else if (tab === 'saidas') {
-    content = <ExpenseSection month={month} householdId={household.id} items={ready.items} onChanged={reload} />
+    content = (
+      <ExpenseSection month={month} householdId={household.id} items={ready.items} accounts={accounts} onChanged={reload} />
+    )
   } else if (tab === 'cartoes') {
-    content = <CardSection month={month} />
+    content = <CardSection month={month} onChanged={reload} />
   } else {
     content = (
       <BudgetSection
@@ -153,9 +192,6 @@ export default function Month() {
         householdId={household.id}
         items={ready.items}
         profitDistributedCents={ready.business?.distributedCents ?? 0}
-        closed={ready.closed}
-        onChanged={reload}
-        onShowItems={() => setTab('saidas')}
       />
     )
   }
@@ -165,26 +201,44 @@ export default function Month() {
       <h1 className="visually-hidden">{text.title(monthLabel(month))}</h1>
       <div className="month-heading">
         <MonthPicker month={month} onChange={(value) => navigate(monthPath(value))} />
-        {closed && <Badge tone="neutral">{text.closed}</Badge>}
+        {household && ready?.items && (
+          <MonthClose
+            key={month}
+            month={month}
+            householdId={household.id}
+            items={ready.items}
+            profitDistributedCents={ready.business?.distributedCents ?? 0}
+            closed={closed}
+            onChanged={reload}
+            onShowItems={() => setTab('saidas')}
+          />
+        )}
       </div>
-      <Tabs label={text.tabs} tabs={TABS} value={tab} onChange={setTab}>
+      <Tabs label={text.tabs} tabs={tabs} value={tab} onChange={setTab}>
+        {household && ready?.items && <AccentCaption {...context} sticky />}
         <div onClickCapture={guardEdits} onChangeCapture={guardEdits}>
           {content}
         </div>
       </Tabs>
-      <BottomSheet open={confirming} title={text.confirmTitle} onClose={() => setConfirming(false)}>
-        <div className="item-form">
-          <p className="t-body">{text.confirmBody}</p>
-          <Button
-            onClick={() => {
-              setConfirmedMonth(month)
-              setConfirming(false)
-            }}
-          >
-            {text.confirmYes}
+      <BottomSheet
+        open={blocked}
+        title={text.lockedTitle}
+        onClose={() => setBlocked(false)}
+        action={
+          <Button variant="ghost" onClick={() => setBlocked(false)}>
+            {text.cancel}
           </Button>
-          <Button variant="secondary" onClick={() => setConfirming(false)}>
-            {text.confirmNo}
+        }
+      >
+        <div className="item-form">
+          <p className="t-body">{text.locked}</p>
+          {reopenFailed && (
+            <p className="field__error" role="alert">
+              {text.reopenError}
+            </p>
+          )}
+          <Button block disabled={reopening} onClick={() => household && void reopen(household.id)}>
+            {text.reopen}
           </Button>
         </div>
       </BottomSheet>

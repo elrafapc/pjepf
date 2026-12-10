@@ -120,12 +120,10 @@ describe('CardSection (Mês → Cartões)', () => {
     expect(summary.getByLabelText('Falta pagar: R$ 133,34')).toBeInTheDocument()
   })
 
-  it('"Lançar compra" opens "+ Gasto" with that card chosen', async () => {
+  it('has no "Lançar compra": purchases go through "+ Gasto"', async () => {
     renderSection()
-    fireEvent.click(await screen.findByRole('button', { name: 'Lançar compra em Cartão B' }))
-    const sheet = within(screen.getByRole('dialog', { name: 'Novo gasto' }))
-    await waitFor(() => expect(sheet.getByRole('button', { name: 'Cartão B' })).toHaveAttribute('aria-pressed', 'true'))
-    expect(sheet.getByRole('group', { name: 'Parcelas' })).toBeInTheDocument()
+    await screen.findByRole('region', { name: 'Cartão A' })
+    expect(screen.queryByRole('button', { name: /Lançar compra/ })).not.toBeInTheDocument()
   })
 
   it('"Pagar fatura" pays what is left from checking', async () => {

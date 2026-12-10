@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
-import { QuickExpense } from './components/QuickExpense.tsx'
+import { QuickExpense, type SavedExpense } from './components/QuickExpense.tsx'
 import { WeeklyBackupProvider } from './components/WeeklyBackup.tsx'
 import { onAuthChange, signOut, type AuthUser } from './data/auth.ts'
 import Accounts from './pages/Accounts.tsx'
@@ -62,7 +62,7 @@ function ProtectedLayout() {
           <QuickExpense
             open={open}
             onClose={onClose}
-            onSaved={(expense) => {
+            onSaved={(expense: SavedExpense) => {
               setSaved({ cents: expense.amountCents, category: expense.categoryName })
               setVersion((value) => value + 1)
             }}

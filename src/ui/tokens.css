@@ -20,6 +20,26 @@
   --chart-4: #C27C2C;
   --chart-5: #B0567A;
   --chart-6: #7D8590;
+  --account-red: #C0392B;
+  --account-red-soft: #F9E0DD;
+  --account-orange: #C27C2C;
+  --account-orange-soft: #F7E8D3;
+  --account-yellow: #9C7A00;
+  --account-yellow-soft: #F7EFC9;
+  --account-green: #1E5B48;
+  --account-green-soft: #DCEDE5;
+  --account-teal: #0F7C82;
+  --account-teal-soft: #D7EEEF;
+  --account-blue: #3D6FA8;
+  --account-blue-soft: #DEE8F4;
+  --account-indigo: #4F55B0;
+  --account-indigo-soft: #E3E4F6;
+  --account-purple: #8C5E9E;
+  --account-purple-soft: #EEE3F1;
+  --account-pink: #B0567A;
+  --account-pink-soft: #F5E0E8;
+  --account-gray: #7D8590;
+  --account-gray-soft: #E8EAED;
   --font-sans: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
   --text-amount-xl: 700 32px/36px var(--font-sans);
   --text-title: 700 20px/26px var(--font-sans);
@@ -58,6 +78,26 @@
     --chart-4: #E3A55A;
     --chart-5: #DB8CAB;
     --chart-6: #9BA3AE;
+    --account-red: #F0786A;
+    --account-red-soft: #3D201C;
+    --account-orange: #E3A55A;
+    --account-orange-soft: #3A2A16;
+    --account-yellow: #E3C94F;
+    --account-yellow-soft: #37300F;
+    --account-green: #6FC3A4;
+    --account-green-soft: #1F3A30;
+    --account-teal: #5CC4CB;
+    --account-teal-soft: #143537;
+    --account-blue: #7FA9DB;
+    --account-blue-soft: #1C2C40;
+    --account-indigo: #A3A8F0;
+    --account-indigo-soft: #25274A;
+    --account-purple: #BC93CC;
+    --account-purple-soft: #31243A;
+    --account-pink: #DB8CAB;
+    --account-pink-soft: #3A212B;
+    --account-gray: #9BA3AE;
+    --account-gray-soft: #2A2E33;
   }
 }
 

@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import {
   activeGroups,
+  allocateAll,
   allocatedCents,
   buildBudget,
   cardsDue,
+  completeGroup,
   coverGaps,
+  formatValueShare,
+  hundredthNumber,
+  shareHundredths,
   defaultItemGroupId,
   formatShare,
   hasGaps,
@@ -345,6 +350,93 @@ describe('sendToSavings', () => {
     expect(buildBudget(input({ items: income(2_000_000), monthValues: sent })).complete).toBe(true)
   })
 })
+
+describe('closing on the base to the cent (ADR-043)', () => {
+  const dia = (cents: number): MonthValue => ({ groupId: 'g-dia', value: { type: 'amount', value: cents } })
+  const pct = (groupId: string, basisPoints: number): MonthValue => ({ groupId, value: { type: 'percent', value: basisPoints } })
+
+  it('an R$ group shows its share with two decimals; typed percents keep one', () => {
+    // 6.000,00 of 28.544,25 = 21,0200…%
+    expect(shareHundredths(600_000, 2_854_425)).toBe(2102)
+    expect(hundredthNumber(2102)).toBe('21,02')
+    expect(hundredthNumber(1500)).toBe('15,00')
+    expect(hundredthNumber(5)).toBe('0,05')
+    expect(formatValueShare({ type: 'amount', value: 600_000 }, 2102)).toBe('21,02%')
+    expect(formatValueShare({ type: 'percent', value: 3060 }, 3060)).toBe('30,6%')
+    const budget = buildBudget(input({ items: income(2_854_425) }))
+    expect(budget.rows.find((row) => row.group.kind === 'daily')!.share).toBe(2102)
+  })
+
+  it('an R$ group with round % groups never closes by % alone; the check is in cents', () => {
+    // Base 28.544,25: Dia a dia 6.000,00 (21,02%) + Fixos 30% + Cartões 12% + Poupança 37% + Outros 0%
+    const budget = buildBudget(
+      input({
+        items: income(2_854_425),
+        monthValues: [pct('g-fixos', 3000), pct('g-cartoes', 1200), dia(600_000), pct('g-poupanca', 3700), pct('g-outros', 0)],
+      }),
+    )
+    // 856.327,5→856.328 + 342.531 + 600.000 + 1.056.137,25→1.056.137 = 2.854.996
+    expect(budget.totalAllocatedCents).toBe(2_854_996)
+    expect(budget.unallocatedCents).toBe(-571)
+    expect(budget.complete).toBe(false)
+  })
+
+  it('"Completar" gives a group what the base leaves after the others, and the month closes', () => {
+    const before = buildBudget(
+      input({
+        items: income(2_854_425),
+        monthValues: [pct('g-fixos', 3000), pct('g-cartoes', 1200), dia(600_000), pct('g-poupanca', 3700), pct('g-outros', 0)],
+      }),
+    )
+    const values = completeGroup(before, 'g-poupanca')
+    expect(values.find((entry) => entry.groupId === 'g-poupanca')!.value).toEqual({ type: 'amount', value: 1_055_566 })
+    const after = buildBudget(input({ items: income(2_854_425), monthValues: values }))
+    expect(after.complete).toBe(true)
+    expect(after.unallocatedCents).toBe(0)
+    expect(formatShare(after.totalShare)).toBe('100,0%')
+
+    // Also fills what is left over, and never goes below 0.
+    const under = buildBudget(input({ items: income(1_000_000), monthValues: [pct('g-fixos', 1000)] }))
+    expect(completeGroup(under, 'g-poupanca').find((entry) => entry.groupId === 'g-poupanca')!.value.value).toBe(
+      1_000_000 - 100_000 - 126_000 - 600_000,
+    )
+    const over = buildBudget(input({ items: income(1_000_000), monthValues: [pct('g-fixos', 10_000)] }))
+    expect(completeGroup(over, 'g-poupanca').find((entry) => entry.groupId === 'g-poupanca')!.value.value).toBe(0)
+    expect(completeGroup(over, 'missing')).toEqual(budgetValues(over))
+  })
+
+  it('percents that add up to 100% close on the base even when each one rounds up', () => {
+    // 50% + 50% of R$ 100,01 = 50,005 each → 50,01 + 50,01 = 100,02 without the remainder rule.
+    const half = { type: 'percent', value: 5000 } as const
+    // The cent comes off the largest percent (the first on a tie)…
+    expect(allocateAll([half, half], 10_001)).toEqual([5000, 5001])
+    // …or off the preferred group when it is a percent; an amount never moves.
+    expect(allocateAll([half, half], 10_001, 1)).toEqual([5001, 5000])
+    expect(allocateAll([{ type: 'percent', value: 3333 }, { type: 'percent', value: 3333 }, { type: 'percent', value: 3334 }], 10_001)).toEqual([
+      3333, 3333, 3335,
+    ])
+    expect(allocateAll([half, { type: 'amount', value: 5000 }, { type: 'percent', value: 0 }], 10_000)).toEqual([5000, 5000, 0])
+    // Not adding up to 100%: plain rounding, the gap stays visible.
+    expect(allocateAll([half, { type: 'percent', value: 4990 }], 10_001)).toEqual([5001, 4990])
+    expect(allocateAll([half, half], 0)).toEqual([0, 0])
+
+    // In a month, the remainder lands on Poupança, which does not read as "differs" or "below target".
+    const groups = [
+      group({ id: 'a', name: 'Fixos', kind: 'items', defaultValue: { type: 'percent', value: 5000 }, sort: 1 }),
+      group({ id: 'p', name: 'Poupança', kind: 'savings', defaultValue: { type: 'percent', value: 5000 }, sort: 2 }),
+    ]
+    const budget = buildBudget(input({ groups, items: income(10_001) }))
+    expect(allocations(budget)).toEqual({ Fixos: 5001, Poupança: 5000 })
+    expect(budget.complete).toBe(true)
+    const savings = budget.rows[1]!
+    expect(savings.differsFromDefault).toBe(false)
+    expect(savings.belowTarget).toBe(false)
+  })
+})
+
+function budgetValues(budget: ReturnType<typeof buildBudget>): MonthValue[] {
+  return budget.rows.map((row) => ({ groupId: row.group.id, value: row.value }))
+}
 
 describe('plannedGap', () => {
   it('says what planned asks for and how many points are missing or spare', () => {

@@ -190,7 +190,7 @@ describe('BudgetSection — groups', () => {
 
     // An R$ default: its share of the base, and the envelope as planned.
     const daily = screen.getByRole('listitem', { name: 'Dia a dia' })
-    expect(daily).toHaveTextContent('Dia a dia · 18,8%')
+    expect(daily).toHaveTextContent('Dia a dia · 18,75%')
     expect(within(daily).getByText('Previsto').nextSibling).toHaveTextContent('R$ 1.500,00')
     expect(within(daily).getByText('Pago').nextSibling).toHaveTextContent('R$ 600,00')
     expect(within(daily).queryByText(/acima do destinado/)).not.toBeInTheDocument()
@@ -221,7 +221,7 @@ describe('BudgetSection — groups', () => {
     )
     renderSection()
     expect(await screen.findByRole('listitem', { name: 'Fixos' })).toHaveTextContent('Fixos · 32,0% (padrão 28,0%)')
-    expect(screen.getByRole('listitem', { name: 'Dia a dia' })).toHaveTextContent('Dia a dia · 12,5% (padrão R$ 1.500,00)')
+    expect(screen.getByRole('listitem', { name: 'Dia a dia' })).toHaveTextContent('Dia a dia · 12,50% (padrão R$ 1.500,00)')
     expect(screen.getByRole('listitem', { name: 'Cartões' })).not.toHaveTextContent('padrão')
     expect(within(screen.getByRole('listitem', { name: 'Poupança' })).getByText('● Abaixo da meta')).toHaveClass('tone-estimated')
     expect(screen.getByText('Este mês usa valores próprios.')).toBeInTheDocument()
@@ -284,7 +284,7 @@ describe('BudgetSection — "Ajustar este mês"', () => {
     const save = within(dialog).getByRole('button', { name: 'Salvar' })
     const fixed = within(dialog).getByRole('listitem', { name: 'Fixos' })
 
-    expect(within(dialog).getByText('▲ Total 86,8%')).toHaveClass('tone-alert')
+    expect(within(dialog).getByText('▲ Sobram R$ 1.060,00 sem destino')).toHaveClass('tone-alert')
     expect(save).toBeDisabled()
     expect(within(fixed).getByText('Destinado R$ 2.240,00 · Previsto R$ 2.500,00 · Sobra −R$ 260,00')).toHaveClass('tone-alert')
     // 2,500 of 8,000 = 31,25% → 31,3%; 260 = 3,25 points → 3,3
@@ -296,9 +296,9 @@ describe('BudgetSection — "Ajustar este mês"', () => {
     expect(within(dialog).getByLabelText('Fixos em R$')).toHaveValue('R$ 2.504,00')
     expect(within(fixed).getByText('Previsto pede 31,3% · sobram 0,1 pontos')).toHaveClass('tone-neutral')
     fireEvent.change(within(dialog).getByLabelText('Dia a dia em R$'), { target: { value: 'R$ 1.200,000' } })
-    expect(within(dialog).getByLabelText('Dia a dia em %')).toHaveValue('150,0')
+    expect(within(dialog).getByLabelText('Dia a dia em %')).toHaveValue('150,00')
     fireEvent.change(within(dialog).getByLabelText('Dia a dia em R$'), { target: { value: 'R$ 1.200,00' } })
-    expect(within(dialog).getByLabelText('Dia a dia em %')).toHaveValue('15,0')
+    expect(within(dialog).getByLabelText('Dia a dia em %')).toHaveValue('15,00')
 
     // A bad percent shows an error and keeps the last good value.
     fireEvent.change(within(dialog).getByLabelText('Outros em %'), { target: { value: '1,25' } })
@@ -306,9 +306,9 @@ describe('BudgetSection — "Ajustar este mês"', () => {
     fireEvent.change(within(dialog).getByLabelText('Outros em %'), { target: { value: '0' } })
 
     // 2,504 + 2,000 + 1,200 + 1,200 + 0 = 6,904 → sem destino 1,096
-    expect(within(dialog).getByText('Sem destino: R$ 1.096,00')).toBeInTheDocument()
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Mandar para a Poupança' }))
-    expect(within(dialog).getByText('Total 100,0%')).not.toHaveClass('tone-alert')
+    expect(within(dialog).getByText('▲ Sobram R$ 1.096,00 sem destino')).toHaveClass('tone-alert')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Completar com Poupança' }))
+    expect(within(dialog).getByText('Total 100,0% · R$ 0,00 sem destino')).not.toHaveClass('tone-alert')
     expect(within(dialog).getByLabelText('Poupança em R$')).toHaveValue('R$ 2.296,00')
     expect(save).toBeEnabled()
 
@@ -338,11 +338,35 @@ describe('BudgetSection — "Ajustar este mês"', () => {
     expect(within(dialog).getByText('● Poupança abaixo da meta (padrão 15,0%)')).toHaveClass('tone-estimated')
   })
 
+  it('an R$ group with round % groups closes on the income to the cent with "Completar"', async () => {
+    // Base 8,000: Dia a dia R$ 1,681.60 = 21,02%; round percents can't add up to the 78,98% left.
+    budgetApi.getBudgetMonth.mockResolvedValue(
+      budgetMonth({ monthValues: [{ groupId: 'g-dia', value: { type: 'amount', value: 168_160 } }] }),
+    )
+    renderSection()
+    const dialog = await openSheet()
+    const save = within(dialog).getByRole('button', { name: 'Salvar' })
+    expect(within(dialog).getByLabelText('Dia a dia em %')).toHaveValue('21,02')
+    fireEvent.change(within(dialog).getByLabelText('Fixos em %'), { target: { value: '30' } })
+    fireEvent.change(within(dialog).getByLabelText('Cartões em %'), { target: { value: '12' } })
+    fireEvent.change(within(dialog).getByLabelText('Poupança em %'), { target: { value: '37' } })
+    // 2,400 + 960 + 1,681.60 + 2,960 = 8,001.60: over by R$ 1,60, never shown as a rounded %.
+    expect(within(dialog).getByText('▲ Faltam R$ 1,60: o destinado passa da renda pessoal')).toHaveClass('tone-alert')
+    expect(save).toBeDisabled()
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Completar Poupança' }))
+    expect(within(dialog).getByLabelText('Poupança em R$')).toHaveValue('R$ 2.958,40')
+    expect(within(dialog).getByLabelText('Poupança em %')).toHaveValue('36,98')
+    expect(within(dialog).getByText('Total 100,0% · R$ 0,00 sem destino')).toBeInTheDocument()
+    expect(within(dialog).queryByRole('button', { name: 'Completar Poupança' })).not.toBeInTheDocument()
+    expect(save).toBeEnabled()
+  })
+
   it('keeps the sheet open with an error when saving fails', async () => {
     budgetApi.saveMonthValues.mockRejectedValueOnce(new Error('boom'))
     renderSection()
     const dialog = await openSheet()
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Mandar para a Poupança' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Completar com Poupança' }))
     fireEvent.click(within(dialog).getByRole('button', { name: 'Salvar' }))
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('Não foi possível salvar.')
   })

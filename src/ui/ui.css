@@ -86,7 +86,8 @@ a {
   margin: 0 auto;
   padding: var(--space-4) var(--space-4)
     calc(var(--nav-height) + 48px + var(--space-8) + env(safe-area-inset-bottom));
-  overflow-x: hidden;
+  /* clip, not hidden: hidden would make this a scroll container and break sticky captions. */
+  overflow-x: clip;
 }
 
 /* ---------- BottomNav ---------- */
@@ -744,6 +745,76 @@ a.btn {
   overflow-wrap: anywhere;
 }
 
+.income-summary {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+}
+
+.income-summary__balances {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.income-summary__month {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
+}
+
+.income-summary__item {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+}
+
+.income-summary__label {
+  color: var(--ink-muted);
+  font: var(--text-label);
+}
+
+.income-summary__amount {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+/* Balances: help beside the label, large amount below. */
+.income-summary__balances .income-summary__item {
+  grid-template-columns: auto 1fr;
+  align-items: center;
+}
+
+.income-summary__balances .income-summary__amount {
+  grid-column: 1 / -1;
+  margin-top: var(--space-1);
+  font: var(--text-title);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Month figures are narrow on a phone: label, amount, then help, so the label keeps the width. */
+.income-summary__month .income-summary__item {
+  grid-template-rows: 1fr auto auto;
+  align-content: stretch;
+}
+
+.income-summary__month .income-summary__amount {
+  order: 1;
+  margin-top: var(--space-1);
+  font: var(--text-label);
+  font-variant-numeric: tabular-nums;
+}
+
+.income-summary__month .info-tip {
+  order: 2;
+  margin: 0 0 calc(-1 * var(--space-3)) calc(-1 * var(--space-3));
+}
+
 .block {
   display: grid;
   gap: var(--space-3);
@@ -983,14 +1054,97 @@ a.btn {
   flex: 1 1 auto;
 }
 
-/* ---------- "+ Gasto" (QuickExpense) ---------- */
-.quick-expense {
-  display: grid;
-  gap: var(--space-4);
+/* ---------- Toast ---------- */
+.toast {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--pine);
+  border-radius: var(--radius-sm);
+  background: var(--pine-soft);
+  color: var(--ink);
+  font: var(--text-label);
+  overflow-wrap: anywhere;
 }
 
-.quick-expense__amount-block {
+.toast--empty {
+  display: none;
+}
+
+/* ---------- "+ Gasto" (QuickExpense) ---------- */
+/* Fits the screen without scrolling it: fixed top and bottom, only the middle scrolls (ADR-044). */
+.sheet.sheet--fit {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
+  padding-bottom: calc(var(--space-3) + env(safe-area-inset-bottom));
+  border-radius: 0;
+}
+
+.sheet.sheet--fit.sheet--center {
+  height: auto;
+  max-height: calc(100dvh - 2 * var(--space-4));
+  border-radius: var(--radius-lg);
+}
+
+.sheet--fit .sheet__handle {
+  display: none;
+}
+
+.sheet--fit .sheet__header {
+  flex: none;
+  margin-bottom: var(--space-1);
+}
+
+.quick-expense {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 0;
+}
+
+.quick-expense__top,
+.quick-expense__bottom {
+  flex: none;
+}
+
+.quick-expense__top {
   text-align: center;
+}
+
+.quick-expense__top .field {
+  text-align: left;
+}
+
+.quick-expense__middle {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-2);
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* Room for the focus ring, which the scroll box would clip. */
+  padding: 2px;
+}
+
+/* "Pago com" and the categories: one line of chips each, scrolled sideways. */
+.quick-expense__strip .chip-row {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  padding: 2px;
+}
+
+.quick-expense__strip .chip {
+  flex: none;
+  white-space: nowrap;
+}
+
+.quick-expense__bottom {
+  display: grid;
+  gap: var(--space-2);
 }
 
 /* 40px headline from SCREENS.md §3: larger than any type token. */
@@ -1009,6 +1163,40 @@ a.btn {
   font: var(--text-caption);
 }
 
+.quick-expense__where--button {
+  min-height: 44px;
+  margin-top: 0;
+  padding: 0 var(--space-3);
+  border: 0;
+  background: none;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.quick-expense__actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--space-2);
+}
+
+/* "Entra na fatura de jan/2027 (vence 05/01)" under the purchase date (ADR-042). */
+.statement-preview {
+  display: grid;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+  color: var(--ink-muted);
+}
+
+/* The card's color beside its name in a chip: a swatch, never the only cue (ADR-041). */
+.card-swatch {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  margin-right: var(--space-2);
+  border-radius: 50%;
+  background: var(--accent);
+}
+
 .quick-expense__notice {
   display: grid;
   gap: var(--space-2);
@@ -1017,11 +1205,11 @@ a.btn {
 .keypad {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: var(--space-2);
+  gap: var(--space-1);
 }
 
 .keypad__key {
-  min-height: 52px;
+  min-height: 44px;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   background: var(--surface);
@@ -1178,8 +1366,13 @@ a.btn {
 
 .month-heading {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
+}
+
+.month-heading__action {
+  margin-left: auto;
 }
 
 /* ---------- Debts (T16) ---------- */
@@ -1903,4 +2096,160 @@ a.btn {
 .dash-card--attention .dash-card__title,
 .dash-card--attention .dash-card__aside {
   color: var(--brass);
+}
+
+/* ---------- Account colors (ADR-041): borders, strips and swatches only ---------- */
+[data-accent='red'] {
+  --accent: var(--account-red);
+  --accent-soft: var(--account-red-soft);
+}
+
+[data-accent='orange'] {
+  --accent: var(--account-orange);
+  --accent-soft: var(--account-orange-soft);
+}
+
+[data-accent='yellow'] {
+  --accent: var(--account-yellow);
+  --accent-soft: var(--account-yellow-soft);
+}
+
+[data-accent='green'] {
+  --accent: var(--account-green);
+  --accent-soft: var(--account-green-soft);
+}
+
+[data-accent='teal'] {
+  --accent: var(--account-teal);
+  --accent-soft: var(--account-teal-soft);
+}
+
+[data-accent='blue'] {
+  --accent: var(--account-blue);
+  --accent-soft: var(--account-blue-soft);
+}
+
+[data-accent='indigo'] {
+  --accent: var(--account-indigo);
+  --accent-soft: var(--account-indigo-soft);
+}
+
+[data-accent='purple'] {
+  --accent: var(--account-purple);
+  --accent-soft: var(--account-purple-soft);
+}
+
+[data-accent='pink'] {
+  --accent: var(--account-pink);
+  --accent-soft: var(--account-pink-soft);
+}
+
+[data-accent='gray'] {
+  --accent: var(--account-gray);
+  --accent-soft: var(--account-gray-soft);
+}
+
+[data-accent='pine'] {
+  --accent: var(--pine);
+  --accent-soft: var(--pine-soft);
+}
+
+[data-accent='neutral'] {
+  --accent: var(--ink-muted);
+  --accent-soft: var(--surface-raised);
+}
+
+.segmented__option[data-accent][aria-selected='true'] {
+  background: var(--accent-soft);
+  color: var(--ink);
+  box-shadow:
+    inset 0 0 0 1px var(--accent),
+    inset 0 -4px 0 var(--accent);
+}
+
+.card--accent {
+  border-top: 4px solid var(--accent);
+}
+
+.accent-caption {
+  border-top: 4px solid var(--accent);
+  padding: var(--space-2) 0;
+  background: inherit;
+}
+
+.accent-caption__text {
+  color: var(--ink-muted);
+  font: var(--text-label);
+}
+
+.accent-caption--sticky {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  margin-bottom: var(--space-2);
+  background: var(--surface);
+}
+
+/* Below the sticky top bar. */
+.app-shell--desktop .accent-caption--sticky {
+  top: 72px;
+}
+
+/* ColorPicker. Not ".swatch": that is the dashboard legend's 10px mark. */
+.color-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+/* The 44px touch target around the 36px circle. */
+.color-swatch {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+}
+
+.color-swatch__circle {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  color: white;
+}
+
+/* Chosen: 2px ink ring, 2px away from the color. */
+.color-swatch[aria-pressed='true'] .color-swatch__circle {
+  box-shadow:
+    0 0 0 2px var(--surface-raised),
+    0 0 0 4px var(--ink);
+}
+
+/* The dark theme's colors are light; the shadow keeps the white check readable on them. */
+.color-swatch__circle svg {
+  filter: drop-shadow(0 0 2px black);
+}
+
+/* ---------- "Por que seu saldo está assim" ---------- */
+.balance-insight {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.balance-insight__drivers {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }

@@ -3,6 +3,7 @@
 // The balance is never a column: the opening balance is set once, at creation, and every
 // later change is a transaction (ADR-007). So there is no way to edit it here.
 
+import { defaultAccountColor, isAccountColor, type AccountColor } from '../domain/accountColor.ts'
 import { getClient } from './client.ts'
 import { assertCents } from './recurring.ts'
 import type { AccountRow, AccountType } from './types.ts'
@@ -22,6 +23,8 @@ export type Account = {
   /** Cards only. */
   dueDay: number | null
   archived: boolean
+  /** Absent or null = the type's default (ADR-041). */
+  color?: AccountColor | null
 }
 
 export type NewAccount = {
@@ -53,7 +56,7 @@ export class NoBusinessAccountError extends Error {
 }
 
 export const ACCOUNT_COLUMNS =
-  'id, household_id, type, name, bank, opening_balance_cents, opening_date, goal_cents, closing_day, due_day, archived, created_at'
+  'id, household_id, type, name, bank, opening_balance_cents, opening_date, goal_cents, closing_day, due_day, color, archived, created_at'
 
 export function toAccount(row: AccountRow): Account {
   return {
@@ -68,6 +71,7 @@ export function toAccount(row: AccountRow): Account {
     closingDay: row.closing_day ?? null,
     dueDay: row.due_day ?? null,
     archived: row.archived,
+    color: isAccountColor(row.color) ? row.color : null,
   }
 }
 
@@ -154,9 +158,27 @@ export async function createAccount(householdId: string, input: NewAccount): Pro
       opening_balance_cents: input.openingBalanceCents,
       ...(input.openingDate && { opening_date: input.openingDate }),
       goal_cents: goal,
+      color: defaultAccountColor(input.type),
     })
     .select(ACCOUNT_COLUMNS)
     .single<AccountRow>()
   if (error) throw new Error(`Failed to create account: ${error.message}`)
+  return toAccount(data)
+}
+
+export type AccountEdit = { name: string; bank: string | null; color: AccountColor }
+
+/** "Editar" of the checking account, the Conta PJ or a savings box. Balances are never edited. */
+export async function updateAccount(id: string, edit: AccountEdit): Promise<Account> {
+  const name = edit.name.trim()
+  if (!name) throw new Error('Name is required')
+  if (!isAccountColor(edit.color)) throw new Error(`Invalid color: ${edit.color}`)
+  const { data, error } = await getClient()
+    .from('accounts')
+    .update({ name, bank: edit.bank?.trim() || null, color: edit.color })
+    .eq('id', id)
+    .select(ACCOUNT_COLUMNS)
+    .single<AccountRow>()
+  if (error) throw new Error(`Failed to update account: ${error.message}`)
   return toAccount(data)
 }

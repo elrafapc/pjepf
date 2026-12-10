@@ -19,7 +19,14 @@ export function InfoTip({ title, text: help }: InfoTipProps) {
   const [open, setOpen] = useState(false)
   return (
     <>
-      <button type="button" className="icon-btn info-tip" aria-label={text.label(title)} onClick={() => setOpen(true)}>
+      <button
+        type="button"
+        className="icon-btn info-tip"
+        aria-label={text.label(title)}
+        // Reading help changes nothing, so a closed month lets it through.
+        data-closed-exempt
+        onClick={() => setOpen(true)}
+      >
         <InfoIcon size={18} />
       </button>
       <BottomSheet

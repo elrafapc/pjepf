@@ -1,10 +1,13 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { currentMonth, monthLabel } from '../domain/month.ts'
 import type { MonthItem } from '../domain/recurrence.ts'
+import { InfoTip } from '../ui/InfoTip.tsx'
 
 const getMonth = vi.fn()
+const listAccounts = vi.fn()
+vi.mock('../data/accounts.ts', () => ({ listAccounts: () => listAccounts() }))
 const edited = vi.fn()
 const getCurrentHousehold = vi.fn()
 vi.mock('../data/monthEntries.ts', () => ({ getMonth: (month: string) => getMonth(month) }))
@@ -12,7 +15,15 @@ vi.mock('../data/household.ts', () => ({ getCurrentHousehold: () => getCurrentHo
 const getBusinessMonth = vi.fn()
 vi.mock('../data/profitDistribution.ts', () => ({ getBusinessMonth: (month: string) => getBusinessMonth(month) }))
 const isMonthClosed = vi.fn()
-vi.mock('../data/monthClose.ts', () => ({ isMonthClosed: (month: string) => isMonthClosed(month) }))
+const reopenMonth = vi.fn()
+vi.mock('../data/monthClose.ts', () => ({
+  isMonthClosed: (month: string) => isMonthClosed(month),
+  reopenMonth: (household: string, month: string) => reopenMonth(household, month),
+}))
+// The button and sheet are tested in MonthClose.test.tsx.
+vi.mock('../components/MonthClose.tsx', () => ({
+  default: ({ closed }: { closed: boolean }) => <p>{closed ? 'heading: closed' : 'heading: open'}</p>,
+}))
 vi.mock('../components/IncomeSection.tsx', () => ({
   default: ({ items, month, business }: { items: MonthItem[]; month: string; business?: { distributedCents: number } }) => (
     <p>
@@ -29,6 +40,8 @@ vi.mock('../components/ExpenseSection.tsx', () => ({
         expenses {month}: {items.map((item) => item.name).join(',')}
       </p>
       <button onClick={() => edited()}>edit</button>
+      <input type="checkbox" aria-label="toggle" onChange={() => edited()} />
+      <InfoTip title="Fixas" text="help text" />
     </div>
   ),
 }))
@@ -66,6 +79,13 @@ beforeEach(() => {
   getCurrentHousehold.mockReset().mockResolvedValue(household)
   isMonthClosed.mockReset().mockResolvedValue(false)
   edited.mockReset()
+  listAccounts.mockReset().mockResolvedValue([
+    { type: 'business', name: 'Conta PJ', bank: 'Banco PJ', color: 'indigo' },
+    { type: 'checking', name: 'Conta corrente', bank: null, color: null },
+  ])
+  reopenMonth.mockReset().mockImplementation(async () => {
+    isMonthClosed.mockResolvedValue(false)
+  })
   getBusinessMonth.mockReset().mockResolvedValue({ account: null, balanceCents: null, distributions: [], distributedCents: 0 })
 })
 
@@ -182,26 +202,70 @@ describe('Month', () => {
     expect(await screen.findByText('cards 2027-01-01')).toBeInTheDocument()
   })
 
-  it('flags a closed month and asks before the first edit', async () => {
+  it('blocks every change in a closed month, with a notice', async () => {
     isMonthClosed.mockResolvedValue(true)
     renderAt('/mes/2026-03?aba=saidas')
     await screen.findByText('expenses 2026-03-01: item-2026-03-01')
-    expect(screen.getByText('Fechado')).toBeInTheDocument()
+    expect(screen.getByText('heading: closed')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'edit' }))
-    expect(edited).not.toHaveBeenCalled()
-    expect(screen.getByText('Este mês está fechado')).toBeInTheDocument()
+    const notice = within(screen.getByRole('dialog', { name: 'Mês fechado' }))
+    expect(notice.getByText('Mês fechado. Reabra para editar.')).toBeInTheDocument()
+    fireEvent.click(notice.getByRole('button', { name: 'Cancelar' }))
 
-    fireEvent.click(screen.getByRole('button', { name: 'Editar mesmo assim' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'toggle' }))
+    expect(screen.getByRole('dialog', { name: 'Mês fechado' })).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'toggle' })).not.toBeChecked()
+    expect(edited).not.toHaveBeenCalled()
+  })
+
+  it('still opens help in a closed month', async () => {
+    isMonthClosed.mockResolvedValue(true)
+    renderAt('/mes/2026-03?aba=saidas')
+    fireEvent.click(await screen.findByRole('button', { name: 'Ajuda: Fixas' }))
+    const help = within(screen.getByRole('dialog', { name: 'Fixas' }))
+    fireEvent.click(help.getByRole('button', { name: 'Fechar' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('reopens from the notice and then allows editing', async () => {
+    isMonthClosed.mockResolvedValue(true)
+    renderAt('/mes/2026-03?aba=saidas')
+    fireEvent.click(await screen.findByRole('button', { name: 'edit' }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Reabrir mês' }))
+    expect(await screen.findByText('heading: open')).toBeInTheDocument()
+    expect(reopenMonth).toHaveBeenCalledWith('household-1', '2026-03-01')
     fireEvent.click(screen.getByRole('button', { name: 'edit' }))
     expect(edited).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('does not ask or flag anything on an open month', async () => {
     renderAt('/mes/2026-03?aba=saidas')
     await screen.findByText('expenses 2026-03-01: item-2026-03-01')
-    expect(screen.queryByText('Fechado')).not.toBeInTheDocument()
+    expect(screen.getByText('heading: open')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'edit' }))
     expect(edited).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it("tints each tab with its account's color", async () => {
+    renderAt('/mes/2026-03')
+    await screen.findByText('income 2026-03-01: item-2026-03-01')
+    const accents = screen.getAllByRole('tab').map((tab) => tab.getAttribute('data-accent'))
+    // Entradas = Conta PJ's own color; Saídas = checking (no color saved: red); Cartões neutral; Plano pine.
+    expect(accents).toEqual(['indigo', 'red', 'neutral', 'pine'])
+  })
+
+  it.each([
+    ['Entradas', 'Lançando na Conta PJ · Banco PJ', 'indigo'],
+    ['Saídas', 'Lançando na Conta corrente', 'red'],
+    ['Cartões', 'Lançando nos cartões', 'neutral'],
+    ['Plano', 'Planejamento do mês', 'pine'],
+  ])('%s says where it posts, in the same color', async (tab, caption, accent) => {
+    renderAt('/mes/2026-03')
+    await screen.findByText('income 2026-03-01: item-2026-03-01')
+    fireEvent.click(screen.getByRole('tab', { name: tab }))
+    expect(screen.getByText(caption).parentElement).toHaveAttribute('data-accent', accent)
   })
 })

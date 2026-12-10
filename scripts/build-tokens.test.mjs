@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { ACCOUNT_COLORS } from '../src/domain/accountColor.ts'
 import { CSS_PATH, TEXT_PAIRS, buildCss, colorOf, contrastRatio, readTokens } from './build-tokens.mjs'
 
 const tokens = readTokens()
@@ -61,6 +62,30 @@ describe('no hardcoded hex colors outside tokens.css', () => {
       .filter((path) => HEX.test(readFileSync(path, 'utf8')))
       .map((path) => relative(srcDir, path))
     expect(offenders).toEqual([])
+  })
+})
+
+describe('account palette (ADR-041)', () => {
+  const sql = readFileSync(resolve(CSS_PATH, '../../../supabase/migrations/0011_account_color.sql'), 'utf8')
+
+  it('has 10 swatches, the same ones the app and the database accept', () => {
+    expect(ACCOUNT_COLORS).toHaveLength(10)
+    for (const name of ACCOUNT_COLORS) {
+      expect(css).toContain(`--account-${name}: `)
+      expect(css).toContain(`--account-${name}-soft: `)
+      expect(sql).toContain(`'${name}'`)
+    }
+  })
+
+  it.each(['light', 'dark'])('%s: strong values reach 3:1 on the surfaces, and ink reads on the soft ones', (theme) => {
+    for (const name of ACCOUNT_COLORS) {
+      for (const surface of ['surface', 'surface-raised']) {
+        const ratio = contrastRatio(colorOf(tokens, `account-${name}`, theme), colorOf(tokens, surface, theme))
+        expect(ratio, `${name} on ${surface}`).toBeGreaterThanOrEqual(3)
+      }
+      const text = contrastRatio(colorOf(tokens, 'ink', theme), colorOf(tokens, `account-${name}-soft`, theme))
+      expect(text, `ink on ${name}-soft`).toBeGreaterThanOrEqual(4.5)
+    }
   })
 })
 

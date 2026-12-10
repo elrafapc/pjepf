@@ -1,12 +1,13 @@
-// Contas (SCREENS.md §4): the business account (Conta PJ, ADR-031), the checking account, the
-// savings boxes and the cards (T12; a card's
-// statements open in src/pages/Cards.tsx).
+// Contas (SCREENS.md §4): the checking account, the cards (T12; a card's statements open in
+// src/pages/Cards.tsx), the savings boxes and the business account (Conta PJ, ADR-031).
 // Every balance is opening balance + transactions (ADR-007); nothing here edits a balance.
 // Daily expenses and adjustments in the statement open to be edited or deleted (T11a).
 
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
+  AccountEditButton,
+  AccountEditSheet,
   AccountFormSheet,
   GoalBar,
   MovementSheet,
@@ -17,9 +18,10 @@ import {
   type MovementValues,
 } from '../components/AccountSheets.tsx'
 import { CardEditButton, CardFormSheet } from '../components/CardSheets.tsx'
+import { StatementToggle } from '../components/StatementToggle.tsx'
 import { TransactionList } from '../components/TransactionList.tsx'
 import { TransactionSheet } from '../components/TransactionSheet.tsx'
-import { createAccount, listAccounts, type Account } from '../data/accounts.ts'
+import { createAccount, listAccounts, updateAccount, type Account } from '../data/accounts.ts'
 import { createCard, isCard, removeCard, updateCard, type Card as CreditCard } from '../data/cards.ts'
 import { getCurrentHousehold, type Household } from '../data/household.ts'
 import {
@@ -34,13 +36,15 @@ import {
   withdraw,
   type Transaction,
 } from '../data/transactions.ts'
+import { accountColor } from '../domain/accountColor.ts'
 import { balancesByAccount } from '../domain/balances.ts'
 import { openInvoiceMonth, statementDates, statementSummary } from '../domain/installments.ts'
-import { addMonths, currentMonth, monthLabel } from '../domain/month.ts'
+import { addMonths, currentMonth, monthLabel, monthsBetween, type Month } from '../domain/month.ts'
 import { Button } from '../ui/Button.tsx'
 import { Card } from '../ui/Card.tsx'
 import { shortDate } from '../ui/format.ts'
 import { Money } from '../ui/Money.tsx'
+import { MonthPicker } from '../ui/MonthPicker.tsx'
 import { useMoneyText } from '../ui/useMoneyText.ts'
 import { PlusIcon } from '../ui/icons.tsx'
 
@@ -58,6 +62,9 @@ const text = {
   balance: 'Saldo',
   reconcile: 'Conferir saldo',
   statement: (month: string) => `Extrato de ${month}`,
+  purchases: (month: string) => `Compras da fatura de ${month}`,
+  noPurchases: 'Nenhum lançamento nesta fatura.',
+  otherStatement: (month: string) => `Fatura · ${month}`,
   noStatement: 'Nenhuma movimentação neste mês.',
   noChecking: 'Nenhuma conta corrente ainda.',
   createChecking: 'Cadastrar conta corrente',
@@ -67,6 +74,8 @@ const text = {
   newSavings: 'Nova caixinha',
   open: (name: string) => `Ver movimentos de ${name}`,
   openLabel: 'Ver movimentos',
+  withdraw: 'Resgatar',
+  withdrawFrom: (name: string) => `Resgatar de ${name}`,
   needsChecking: 'Cadastre a conta corrente antes de movimentar a caixinha.',
   cards: 'Cartões',
   noCards: 'Nenhum cartão ainda.',
@@ -81,9 +90,10 @@ const text = {
 type Data = {
   accounts: Account[]
   balances: Map<string, number>
-  statement: Transaction[]
-  /** The Conta PJ's transactions in the current month. */
-  businessStatement: Transaction[]
+  /** The month the statements below are of. */
+  month: Month
+  /** The month's transactions of each account that is not a card, by account id. */
+  statements: Map<string, Transaction[]>
   /** Every transaction of each card, by card id. */
   cardTransactions: Map<string, Transaction[]>
 }
@@ -92,31 +102,26 @@ type Sheet =
   | { kind: 'new'; type: 'checking' | 'savings' | 'business' }
   | { kind: 'new-card' }
   | { kind: 'edit-card'; cardId: string }
+  | { kind: 'edit-account'; accountId: string }
   | { kind: 'reconcile'; accountId: string }
   | { kind: 'detail'; accountId: string }
   | { kind: 'move'; accountId: string; action: MovementAction }
   | { kind: 'transaction'; transaction: Transaction }
 
-async function loadData(): Promise<Data> {
+async function loadData(month: Month): Promise<Data> {
   const [accounts, movements] = await Promise.all([listAccounts(), listMovements()])
-  const checking = accounts.find((account) => account.type === 'checking')
-  const business = accounts.find((account) => account.type === 'business')
-  const month = currentMonth()
   const cards = accounts.filter(isCard)
-  const monthOf = (account: Account | undefined) =>
-    account ? listTransactions({ accountId: account.id, from: month, before: addMonths(month, 1) }) : []
-  const [statement, businessStatement, ...perCard] = await Promise.all([
-    monthOf(checking),
-    monthOf(business),
-    ...cards.map((card) => listTransactions({ accountId: card.id })),
+  const others = accounts.filter((account) => account.type !== 'card')
+  const [perAccount, perCard] = await Promise.all([
+    Promise.all(others.map((account) => listTransactions({ accountId: account.id, from: month, before: addMonths(month, 1) }))),
+    Promise.all(cards.map((card) => listTransactions({ accountId: card.id }))),
   ])
-  const cardTransactions = new Map(cards.map((card, index) => [card.id, perCard[index] ?? []]))
   return {
     accounts,
     balances: balancesByAccount(accounts, movements),
-    statement: statement ?? [],
-    businessStatement: businessStatement ?? [],
-    cardTransactions,
+    month,
+    statements: new Map(others.map((account, index) => [account.id, perAccount[index] ?? []])),
+    cardTransactions: new Map(cards.map((card, index) => [card.id, perCard[index] ?? []])),
   }
 }
 
@@ -125,6 +130,7 @@ export default function Accounts() {
   const [household, setHousehold] = useState<Household | null | undefined>(undefined)
   const [data, setData] = useState<Data | null | undefined>(undefined)
   const [version, setVersion] = useState(0)
+  const [month, setMonth] = useState(currentMonth)
   const [sheet, setSheet] = useState<Sheet | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -132,7 +138,7 @@ export default function Accounts() {
 
   useEffect(() => {
     let active = true
-    Promise.all([getCurrentHousehold(), loadData()]).then(
+    Promise.all([getCurrentHousehold(), loadData(month)]).then(
       ([currentHousehold, loaded]) => {
         if (!active) return
         setHousehold(currentHousehold)
@@ -143,7 +149,7 @@ export default function Accounts() {
     return () => {
       active = false
     }
-  }, [version])
+  }, [version, month])
 
   const reload = () => setVersion((value) => value + 1)
   const retry = () => {
@@ -195,6 +201,7 @@ export default function Accounts() {
   return (
     <div className="month-screen">
       <h1 className="t-title">{text.title}</h1>
+      <MonthPicker month={month} onChange={setMonth} />
       {body}
     </div>
   )
@@ -218,6 +225,7 @@ function AccountsBody({ household, data, sheet, busy, error, open, close, run }:
   const boxes = data.accounts.filter((account) => account.type === 'savings')
   const cards = data.accounts.filter(isCard)
   const balanceOf = (account: Account) => data.balances.get(account.id) ?? account.openingBalanceCents
+  const editAccount = sheet?.kind === 'edit-account' ? data.accounts.find((account) => account.id === sheet.accountId) : undefined
   const sheetCard = sheet?.kind === 'edit-card' ? cards.find((card) => card.id === sheet.cardId) : undefined
   const reconcileAccount = sheet?.kind === 'reconcile' ? data.accounts.find((account) => account.id === sheet.accountId) : undefined
   const sheetAccount =
@@ -242,21 +250,182 @@ function AccountsBody({ household, data, sheet, busy, error, open, close, run }:
     )
   }
 
-  const month = currentMonth()
+  const month = data.month
   const today = localDate()
+  // The card shows the statement as far from the open one as the selected month is from today's.
+  const monthOffset = monthsBetween(currentMonth(), month)
 
-  function currentStatement(card: CreditCard) {
-    const invoiceMonth = openInvoiceMonth(today, card)
+  function shownStatement(card: CreditCard) {
+    const invoiceMonth = addMonths(openInvoiceMonth(today, card), monthOffset)
+    const transactions = data.cardTransactions.get(card.id) ?? []
     return {
-      summary: statementSummary(data.cardTransactions.get(card.id) ?? [], invoiceMonth),
+      summary: statementSummary(transactions, invoiceMonth),
       dates: statementDates(invoiceMonth, card),
+      // Everything on the statement but its payments.
+      entries: transactions.filter((t) => t.invoiceMonth === invoiceMonth && t.type !== 'transfer'),
     }
+  }
+
+  const editButton = (account: Account) => (
+    <AccountEditButton account={account} onClick={() => open({ kind: 'edit-account', accountId: account.id })} />
+  )
+  const aside = (account: Account) => (
+    <>
+      {account.bank && <span>{account.bank}</span>}
+      {editButton(account)}
+    </>
+  )
+
+  /** The collapsible statement of an account that is not a card. */
+  function statement(account: Account, label: string) {
+    const transactions = data.statements.get(account.id) ?? []
+    return (
+      <StatementToggle key={account.id} accountId={account.id} accountName={account.name} count={transactions.length}>
+        <h3 className="block__title account-card__subtitle">{text.statement(monthLabel(month))}</h3>
+        {transactions.length === 0 ? (
+          <p className="card__empty">{text.noStatement}</p>
+        ) : (
+          <TransactionList
+            transactions={transactions}
+            accountType={account.type}
+            label={label}
+            onSelect={account.type === 'savings' ? undefined : (transaction) => open({ kind: 'transaction', transaction })}
+          />
+        )}
+      </StatementToggle>
+    )
   }
 
   return (
     <>
+      {checking ? (
+        <Card title={text.checking} accent={accountColor(checking, 'checking')} aside={aside(checking)}>
+          <p className="stat__label">{text.balance}</p>
+          <p
+            className={balanceOf(checking) < 0 ? 'stat__amount stat__amount--negative' : 'stat__amount'}
+            aria-label={`${text.balance}: ${money(balanceOf(checking))}`}
+          >
+            <Money cents={balanceOf(checking)} />
+          </p>
+          <div className="account-card__actions">
+            <Button variant="secondary" onClick={() => open({ kind: 'reconcile', accountId: checking.id })}>
+              {text.reconcile}
+            </Button>
+          </div>
+          {statement(checking, text.statement(monthLabel(month)))}
+        </Card>
+      ) : (
+        <Card title={text.checking}>
+          <p className="card__empty">{text.noChecking}</p>
+          <Button variant="secondary" onClick={() => open({ kind: 'new', type: 'checking' })}>
+            <PlusIcon size={20} />
+            {text.createChecking}
+          </Button>
+        </Card>
+      )}
+
+      <section className="block" aria-label={text.cards}>
+        <h2 className="block__title">{text.cards}</h2>
+        {cards.length === 0 ? (
+          <Card>
+            <p className="card__empty">{text.noCards}</p>
+            <Button variant="secondary" onClick={() => open({ kind: 'new-card' })}>
+              <PlusIcon size={20} />
+              {text.createCard}
+            </Button>
+          </Card>
+        ) : (
+          <>
+            {cards.map((card) => {
+              const { summary, dates, entries } = shownStatement(card)
+              const invoice = monthLabel(summary.invoiceMonth)
+              const label = monthOffset === 0 ? text.currentStatement(invoice) : text.otherStatement(invoice)
+              return (
+                <Card
+                  key={card.id}
+                  title={card.name}
+                  accent={accountColor(card, 'card')}
+                  aside={
+                    <>
+                      {card.bank && <span>{card.bank}</span>}
+                      <CardEditButton card={card} onClick={() => open({ kind: 'edit-card', cardId: card.id })} />
+                    </>
+                  }
+                >
+                  <p className="stat__label">{label}</p>
+                  <p className="stat__amount num" aria-label={`${label}: ${money(summary.totalCents)}`}>
+                    <Money cents={summary.totalCents} />
+                  </p>
+                  <p className="card__note tone-neutral">{text.dates(shortDate(dates.closingDate), shortDate(dates.dueDate))}</p>
+                  <Link to={`/contas/cartoes/${card.id}`} className="btn btn--ghost" aria-label={text.openCard(card.name)}>
+                    {text.openCardLabel}
+                  </Link>
+                  <StatementToggle accountId={card.id} accountName={card.name} count={entries.length}>
+                    <h3 className="block__title account-card__subtitle">{text.purchases(invoice)}</h3>
+                    {entries.length === 0 ? (
+                      <p className="card__empty">{text.noPurchases}</p>
+                    ) : (
+                      <TransactionList transactions={entries} accountType="card" label={`${card.name} · ${text.purchases(invoice)}`} />
+                    )}
+                  </StatementToggle>
+                </Card>
+              )
+            })}
+            <Button variant="ghost" onClick={() => open({ kind: 'new-card' })}>
+              <PlusIcon size={20} />
+              {text.newCard}
+            </Button>
+          </>
+        )}
+      </section>
+
+      <section className="block" aria-label={text.savings}>
+        <h2 className="block__title">{text.savings}</h2>
+        {boxes.length === 0 ? (
+          <Card>
+            <p className="card__empty">{text.noSavings}</p>
+            <Button variant="secondary" onClick={() => open({ kind: 'new', type: 'savings' })}>
+              <PlusIcon size={20} />
+              {text.createSavings}
+            </Button>
+          </Card>
+        ) : (
+          <>
+            {boxes.map((box) => (
+              <Card key={box.id} title={box.name} accent={accountColor(box, 'savings')} aside={aside(box)}>
+                <p
+                  className={balanceOf(box) < 0 ? 'stat__amount stat__amount--negative' : 'stat__amount'}
+                  aria-label={`${text.balance}: ${money(balanceOf(box))}`}
+                >
+                  <Money cents={balanceOf(box)} />
+                </p>
+                {box.goalCents !== null && <GoalBar balanceCents={balanceOf(box)} goalCents={box.goalCents} />}
+                <div className="account-card__actions">
+                  <Button
+                    variant="secondary"
+                    className="btn--danger"
+                    aria-label={text.withdrawFrom(box.name)}
+                    onClick={() => open({ kind: 'move', accountId: box.id, action: 'withdraw' })}
+                  >
+                    {text.withdraw}
+                  </Button>
+                  <Button variant="ghost" aria-label={text.open(box.name)} onClick={() => open({ kind: 'detail', accountId: box.id })}>
+                    {text.openLabel}
+                  </Button>
+                </div>
+                {statement(box, `${box.name} · ${text.statement(monthLabel(month))}`)}
+              </Card>
+            ))}
+            <Button variant="ghost" onClick={() => open({ kind: 'new', type: 'savings' })}>
+              <PlusIcon size={20} />
+              {text.newSavings}
+            </Button>
+          </>
+        )}
+      </section>
+
       {business ? (
-        <Card title={text.business} aside={business.bank}>
+        <Card title={text.business} accent={accountColor(business, 'business')} aside={aside(business)}>
           <p className="stat__label">{text.balance}</p>
           <p
             className={balanceOf(business) < 0 ? 'stat__amount stat__amount--negative' : 'stat__amount'}
@@ -273,17 +442,7 @@ function AccountsBody({ household, data, sheet, busy, error, open, close, run }:
               {text.reconcile}
             </Button>
           </div>
-          <h3 className="block__title account-card__subtitle">{text.statement(monthLabel(month))}</h3>
-          {data.businessStatement.length === 0 ? (
-            <p className="card__empty">{text.noStatement}</p>
-          ) : (
-            <TransactionList
-              transactions={data.businessStatement}
-              accountType="business"
-              label={`${text.business} · ${text.statement(monthLabel(month))}`}
-              onSelect={(transaction) => open({ kind: 'transaction', transaction })}
-            />
-          )}
+          {statement(business, `${text.business} · ${text.statement(monthLabel(month))}`)}
         </Card>
       ) : (
         <Card title={text.business}>
@@ -294,121 +453,6 @@ function AccountsBody({ household, data, sheet, busy, error, open, close, run }:
           </Button>
         </Card>
       )}
-
-      {checking ? (
-        <Card title={text.checking} aside={checking.bank}>
-          <p className="stat__label">{text.balance}</p>
-          <p
-            className={balanceOf(checking) < 0 ? 'stat__amount stat__amount--negative' : 'stat__amount'}
-            aria-label={`${text.balance}: ${money(balanceOf(checking))}`}
-          >
-            <Money cents={balanceOf(checking)} />
-          </p>
-          <div className="account-card__actions">
-            <Button variant="secondary" onClick={() => open({ kind: 'reconcile', accountId: checking.id })}>
-              {text.reconcile}
-            </Button>
-          </div>
-          <h3 className="block__title account-card__subtitle">{text.statement(monthLabel(month))}</h3>
-          {data.statement.length === 0 ? (
-            <p className="card__empty">{text.noStatement}</p>
-          ) : (
-            <TransactionList
-              transactions={data.statement}
-              accountType="checking"
-              label={text.statement(monthLabel(month))}
-              onSelect={(transaction) => open({ kind: 'transaction', transaction })}
-            />
-          )}
-        </Card>
-      ) : (
-        <Card title={text.checking}>
-          <p className="card__empty">{text.noChecking}</p>
-          <Button variant="secondary" onClick={() => open({ kind: 'new', type: 'checking' })}>
-            <PlusIcon size={20} />
-            {text.createChecking}
-          </Button>
-        </Card>
-      )}
-
-      <section className="block" aria-label={text.savings}>
-        <h2 className="block__title">{text.savings}</h2>
-        {boxes.length === 0 ? (
-          <Card>
-            <p className="card__empty">{text.noSavings}</p>
-            <Button variant="secondary" onClick={() => open({ kind: 'new', type: 'savings' })}>
-              <PlusIcon size={20} />
-              {text.createSavings}
-            </Button>
-          </Card>
-        ) : (
-          <>
-            {boxes.map((box) => (
-              <Card key={box.id} title={box.name} aside={box.bank}>
-                <p
-                  className={balanceOf(box) < 0 ? 'stat__amount stat__amount--negative' : 'stat__amount'}
-                  aria-label={`${text.balance}: ${money(balanceOf(box))}`}
-                >
-                  <Money cents={balanceOf(box)} />
-                </p>
-                {box.goalCents !== null && <GoalBar balanceCents={balanceOf(box)} goalCents={box.goalCents} />}
-                <Button variant="ghost" aria-label={text.open(box.name)} onClick={() => open({ kind: 'detail', accountId: box.id })}>
-                  {text.openLabel}
-                </Button>
-              </Card>
-            ))}
-            <Button variant="ghost" onClick={() => open({ kind: 'new', type: 'savings' })}>
-              <PlusIcon size={20} />
-              {text.newSavings}
-            </Button>
-          </>
-        )}
-      </section>
-
-      <section className="block" aria-label={text.cards}>
-        <h2 className="block__title">{text.cards}</h2>
-        {cards.length === 0 ? (
-          <Card>
-            <p className="card__empty">{text.noCards}</p>
-            <Button variant="secondary" onClick={() => open({ kind: 'new-card' })}>
-              <PlusIcon size={20} />
-              {text.createCard}
-            </Button>
-          </Card>
-        ) : (
-          <>
-            {cards.map((card) => {
-              const { summary, dates } = currentStatement(card)
-              const label = text.currentStatement(monthLabel(summary.invoiceMonth))
-              return (
-                <Card
-                  key={card.id}
-                  title={card.name}
-                  aside={
-                    <>
-                      {card.bank && <span>{card.bank}</span>}
-                      <CardEditButton card={card} onClick={() => open({ kind: 'edit-card', cardId: card.id })} />
-                    </>
-                  }
-                >
-                  <p className="stat__label">{label}</p>
-                  <p className="stat__amount num" aria-label={`${label}: ${money(summary.totalCents)}`}>
-                    <Money cents={summary.totalCents} />
-                  </p>
-                  <p className="card__note tone-neutral">{text.dates(shortDate(dates.closingDate), shortDate(dates.dueDate))}</p>
-                  <Link to={`/contas/cartoes/${card.id}`} className="btn btn--ghost" aria-label={text.openCard(card.name)}>
-                    {text.openCardLabel}
-                  </Link>
-                </Card>
-              )
-            })}
-            <Button variant="ghost" onClick={() => open({ kind: 'new-card' })}>
-              <PlusIcon size={20} />
-              {text.newCard}
-            </Button>
-          </>
-        )}
-      </section>
 
       {sheet?.kind === 'new-card' && (
         <CardFormSheet
@@ -426,6 +470,15 @@ function AccountsBody({ household, data, sheet, busy, error, open, close, run }:
           error={error}
           onSave={(values) => void run(() => updateCard(sheetCard, values))}
           onDelete={() => void run(() => removeCard(sheetCard))}
+          onClose={close}
+        />
+      )}
+      {editAccount && (
+        <AccountEditSheet
+          account={editAccount}
+          busy={busy}
+          error={error}
+          onSave={(values) => void run(() => updateAccount(editAccount.id, values))}
           onClose={close}
         />
       )}

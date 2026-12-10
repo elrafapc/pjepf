@@ -2,6 +2,7 @@ import { useId, useState, type FormEvent } from 'react'
 import { addMonths, compareMonths, monthLabel, type Month } from '../domain/month.ts'
 import { allowedBases, parsePercent, type AmountType, type PercentBase } from '../domain/percent.ts'
 import type { ItemKind } from '../domain/recurrence.ts'
+import { AccentCaption, type MoneyContext } from './AccentCaption.tsx'
 import { AmountInput } from './AmountInput.tsx'
 import { BottomSheet } from './BottomSheet.tsx'
 import { Button } from './Button.tsx'
@@ -52,6 +53,8 @@ type ItemFormSheetProps = {
   defaultGroupId?: string | null
   /** Open debts for "Dívida vinculada" (fixed and other outflows); omitted or empty = no select. */
   debts?: readonly ItemFormGroup[]
+  /** Where the money moves; it changes when "É o pró-labore" is checked. */
+  context?: (isOwnerSalary: boolean) => MoneyContext
 }
 
 const text = {
@@ -135,6 +138,7 @@ function ItemForm({
   groups = [],
   defaultGroupId,
   debts = [],
+  context,
 }: Omit<ItemFormSheetProps, 'open'>) {
   const [name, setName] = useState('')
   const [amount, setAmount] = useState(0)
@@ -214,6 +218,7 @@ function ItemForm({
       }
     >
       <form className="item-form" aria-label={title} noValidate onSubmit={handleSubmit}>
+        {context && <AccentCaption {...context(showOwnerSalary && isOwnerSalary)} />}
         <Field label={text.name} error={nameError}>
           {(control) => (
             <input

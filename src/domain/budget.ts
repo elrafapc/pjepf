@@ -4,7 +4,9 @@
 //   base           = planned personal income (owner's salary + net profit, src/domain/business.ts)
 //   value          = the month's own value for the group, else the group's default:
 //                    a percent of the base (basis points, one decimal) or an amount (cents)
-//   allocated      = the amount, or percent × base rounded half up (0 when the base is not positive)
+//   allocated      = the amount, or percent × base rounded half up (0 when the base is not positive);
+//                    when the typed values add up to the base exactly, the cents lost or gained by
+//                    rounding go to one percent group so Σ allocated closes on the base (ADR-043)
 //   planned / paid per group kind:
 //     items        outflow items of the group (itemGroupId): all / marked paid
 //     cards        statements due in the month (ADR-008): total / payments made
@@ -14,7 +16,8 @@
 //   sem destino    = base − Σ allocated (shown when positive)
 //   economic balance = personal income − Σ planned
 //
-// A month is complete when Σ allocated equals the base to the cent ("100,0%").
+// A month is complete when Σ allocated equals the base to the cent ("100,0%"). The check is in
+// cents only: shares are derived for display (ADR-043).
 
 import { personalIncome } from './business.ts'
 import { statementSummary, type CardTransaction } from './installments.ts'
@@ -66,6 +69,12 @@ export function shareOf(cents: number, baseCents: number): number {
   return roundHalfUp((cents * FULL_PERCENT) / baseCents / TENTH) * TENTH
 }
 
+/** Share of the base in basis points (two decimals), rounded half up; 0 when the base is not positive. */
+export function shareHundredths(cents: number, baseCents: number): number {
+  if (baseCents <= 0) return 0
+  return roundHalfUp((cents * FULL_PERCENT) / baseCents)
+}
+
 /** The value as basis points of the base: its percent, or the share its amount takes. */
 export function valueShare(value: BudgetValue, baseCents: number): number {
   return value.type === 'percent' ? value.value : shareOf(value.value, baseCents)
@@ -90,6 +99,58 @@ export function tenthNumber(basisPoints: number): string {
 /** 3060 → "30,6%". */
 export function formatShare(basisPoints: number): string {
   return `${tenthNumber(basisPoints)}%`
+}
+
+/** 2102 → "21,02" (two decimals, pt-BR). */
+export function hundredthNumber(basisPoints: number): string {
+  const bp = Math.round(basisPoints)
+  const sign = bp < 0 ? '−' : ''
+  const abs = Math.abs(bp)
+  return `${sign}${Math.trunc(abs / 100)},${String(abs % 100).padStart(2, '0')}`
+}
+
+/**
+ * A group's share as text: a typed percent with one decimal ("30,6"), the share an amount takes
+ * with two ("21,02"), so an R$ group is never shown rounded to a tenth (ADR-043).
+ */
+export function shareNumber(value: BudgetValue, share: number): string {
+  return value.type === 'percent' ? tenthNumber(share) : hundredthNumber(share)
+}
+
+/** shareNumber with "%". */
+export function formatValueShare(value: BudgetValue, share: number): string {
+  return `${shareNumber(value, share)}%`
+}
+
+function sameValue(a: BudgetValue, b: BudgetValue): boolean {
+  return a.type === b.type && a.value === b.value
+}
+
+/**
+ * Allocations for the values, in order. Each percent is rounded half up to the cent; when the
+ * values add up to the base exactly (Σ percents × base + Σ amounts = base), the cents that
+ * rounding left over or took go to one percent group, `preferred` if it is a percent, else the
+ * largest percent (the first on a tie), so the allocations close on the base to the cent.
+ */
+export function allocateAll(values: readonly BudgetValue[], baseCents: number, preferred = -1): number[] {
+  const allocations = values.map((value) => allocatedCents(value, baseCents))
+  if (baseCents <= 0) return allocations
+  let percentSum = 0
+  let amountSum = 0
+  let target = -1
+  values.forEach((value, index) => {
+    if (value.type === 'amount') {
+      amountSum += value.value
+      return
+    }
+    percentSum += value.value
+    if (target === -1 || value.value > values[target]!.value) target = index
+  })
+  if (target === -1 || percentSum * baseCents !== (baseCents - amountSum) * FULL_PERCENT) return allocations
+  if (values[preferred]?.type === 'percent') target = preferred
+  const residue = baseCents - allocations.reduce((total, cents) => total + cents, 0)
+  allocations[target] = allocations[target]! + residue
+  return allocations
 }
 
 /**
@@ -198,7 +259,7 @@ export type BudgetRow = {
   allocatedCents: number
   /** What the default would allocate this month. */
   defaultAllocatedCents: number
-  /** allocated as a share of the base (basis points, one decimal). */
+  /** allocated as a share of the base: the typed percent, or (amount) basis points with two decimals. */
   share: number
   plannedCents: number
   paidCents: number
@@ -249,11 +310,20 @@ export function buildBudget(input: BudgetInput): Budget {
     itemTotals.set(groupId, totals)
   }
 
-  const rows = groups.map((group): BudgetRow => {
+  const values = groups.map((group) => own.get(group.id) ?? group.defaultValue)
+  const allocations = allocateAll(
+    values,
+    baseCents,
+    groups.findIndex((group) => group.kind === 'savings'),
+  )
+
+  const rows = groups.map((group, index): BudgetRow => {
     const ownValue = own.get(group.id)
-    const value = ownValue ?? group.defaultValue
-    const allocated = allocatedCents(value, baseCents)
+    const value = values[index]!
+    const allocated = allocations[index]!
     const defaultAllocated = allocatedCents(group.defaultValue, baseCents)
+    // The default itself, even when rounding moved a cent onto it.
+    const isDefault = sameValue(value, group.defaultValue)
     let planned: number
     let paid: number
     switch (group.kind) {
@@ -281,13 +351,13 @@ export function buildBudget(input: BudgetInput): Budget {
       own: ownValue !== undefined,
       allocatedCents: allocated,
       defaultAllocatedCents: defaultAllocated,
-      share: value.type === 'percent' ? value.value : shareOf(allocated, baseCents),
+      share: value.type === 'percent' ? value.value : shareHundredths(allocated, baseCents),
       plannedCents: planned,
       paidCents: paid,
       leftoverCents: allocated - planned,
       over: planned > allocated,
-      differsFromDefault: allocated !== defaultAllocated,
-      belowTarget: group.kind === 'savings' && allocated < defaultAllocated,
+      differsFromDefault: !isDefault && allocated !== defaultAllocated,
+      belowTarget: group.kind === 'savings' && !isDefault && allocated < defaultAllocated,
     }
   })
 
@@ -328,6 +398,18 @@ export function sendToSavings(budget: Budget): MonthValue[] {
     type: 'amount',
     value: savings.allocatedCents + budget.unallocatedCents,
   })
+}
+
+/**
+ * "Completar": the group gets what the base leaves after every other group, as an amount (never
+ * below 0), so the month closes on the base to the cent (ADR-043).
+ */
+export function completeGroup(budget: Budget, groupId: string): MonthValue[] {
+  const values = monthValuesOf(budget)
+  const row = budget.rows.find((entry) => entry.group.id === groupId)
+  if (!row) return values
+  const others = budget.totalAllocatedCents - row.allocatedCents
+  return withValue(values, groupId, { type: 'amount', value: Math.max(budget.baseCents - others, 0) })
 }
 
 /**

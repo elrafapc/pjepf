@@ -101,3 +101,14 @@ describe('AppShell layout', () => {
     expect(scrollTo).toHaveBeenLastCalledWith({ top: 0 })
   })
 })
+
+describe('AppShell quick entry', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it.each([390, 1280])('"+ Gasto" is the only entry: no "Compra no cartão" button (%ipx)', (width) => {
+    viewport(width)
+    renderAt('/contas')
+    expect(screen.getByRole('button', { name: 'Gasto' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Compra no cartão' })).not.toBeInTheDocument()
+  })
+})

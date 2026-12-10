@@ -4,10 +4,13 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import type { Account } from '../data/accounts.ts'
 import { listTransactions, type Transaction } from '../data/transactions.ts'
+import { accountColor, type AccountColor } from '../domain/accountColor.ts'
 import { goalProgress, reconciliationAdjustment } from '../domain/balances.ts'
 import { AmountInput } from '../ui/AmountInput.tsx'
 import { BottomSheet } from '../ui/BottomSheet.tsx'
 import { Button } from '../ui/Button.tsx'
+import { ColorPicker } from '../ui/ColorPicker.tsx'
+import { PencilIcon } from '../ui/icons.tsx'
 import { Field } from '../ui/Field.tsx'
 import { Money } from '../ui/Money.tsx'
 import { useMoneyText } from '../ui/useMoneyText.ts'
@@ -29,6 +32,9 @@ const text = {
   newSavings: 'Nova caixinha',
   newBusiness: 'Nova Conta PJ',
   checkingName: 'Conta corrente',
+  edit: 'Editar',
+  editNamed: (name: string) => `Editar ${name}`,
+  editTitles: { checking: 'Editar conta corrente', business: 'Editar Conta PJ', savings: 'Editar caixinha', card: 'Editar cartão' },
   businessName: 'Conta PJ',
   businessOpening: 'Saldo atual no banco',
   businessOpeningHelp: 'Quanto a empresa tem hoje na conta. Depois disso, o saldo só muda com receitas, custos, pró-labore e distribuições.',
@@ -166,6 +172,63 @@ export function AccountFormSheet({ type, busy = false, error, onSave, onClose }:
             <p className="field__help">{text.goalHelp}</p>
           </div>
         )}
+        <SaveError error={error} />
+        <Button type="submit" block disabled={busy}>
+          {text.save}
+        </Button>
+      </form>
+    </BottomSheet>
+  )
+}
+
+// ---------------------------------------------------------------------------
+
+/** "Editar" (pencil + label) on an account's card header; cards have CardEditButton. */
+export function AccountEditButton({ account, onClick }: { account: Account; onClick: () => void }) {
+  return (
+    <Button variant="ghost" className="card-edit" aria-label={text.editNamed(account.name)} onClick={onClick}>
+      <PencilIcon size={20} />
+      {text.edit}
+    </Button>
+  )
+}
+
+type AccountEditSheetProps = {
+  account: Account
+  busy?: boolean
+  error?: string | null
+  onSave: (values: { name: string; bank: string; color: AccountColor }) => void
+  onClose: () => void
+}
+
+/** Name, bank and color of the checking account, the Conta PJ or a savings box. */
+export function AccountEditSheet({ account, busy = false, error, onSave, onClose }: AccountEditSheetProps) {
+  const [name, setName] = useState(account.name)
+  const [bank, setBank] = useState(account.bank ?? '')
+  const [color, setColor] = useState(accountColor(account, account.type))
+  const [nameError, setNameError] = useState<string>()
+  const title = text.editTitles[account.type]
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setNameError(name.trim() ? undefined : text.errors.name)
+    if (name.trim()) onSave({ name: name.trim(), bank: bank.trim(), color })
+  }
+
+  return (
+    <BottomSheet open title={title} onClose={onClose} action={<CancelButton onClose={onClose} />}>
+      <form className="item-form" aria-label={title} noValidate onSubmit={handleSubmit}>
+        <Field label={text.name} error={nameError}>
+          {(control) => (
+            <input {...control} className="input" autoComplete="off" value={name} onChange={(event) => setName(event.target.value)} />
+          )}
+        </Field>
+        <Field label={text.bank} help={text.bankHelp}>
+          {(control) => (
+            <input {...control} className="input" autoComplete="off" value={bank} onChange={(event) => setBank(event.target.value)} />
+          )}
+        </Field>
+        <ColorPicker value={color} onChange={setColor} />
         <SaveError error={error} />
         <Button type="submit" block disabled={busy}>
           {text.save}

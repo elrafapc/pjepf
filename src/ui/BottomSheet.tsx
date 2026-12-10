@@ -8,6 +8,8 @@ type BottomSheetProps = {
   children: ReactNode
   /** Optional control at the right of the title (e.g. "Cancelar"). */
   action?: ReactNode
+  /** Extra class on the dialog, for a sheet with its own layout. */
+  className?: string
 }
 
 const FOCUSABLE =
@@ -31,7 +33,7 @@ function isWide(): boolean {
  * Modal sheet: from the bottom on a phone, a centered dialog from 600px wide. Focus trapped
  * inside, Esc or backdrop closes, focus returns to the opener.
  */
-export function BottomSheet({ open, title, onClose, children, action }: BottomSheetProps) {
+export function BottomSheet({ open, title, onClose, children, action, className }: BottomSheetProps) {
   const titleId = useId()
   const centered = useSyncExternalStore(subscribe, isWide, () => false)
   const sheetRef = useRef<HTMLDivElement>(null)
@@ -89,7 +91,7 @@ export function BottomSheet({ open, title, onClose, children, action }: BottomSh
     >
       <div
         ref={sheetRef}
-        className={centered ? 'sheet sheet--center' : 'sheet'}
+        className={['sheet', centered && 'sheet--center', className].filter(Boolean).join(' ')}
         data-layout={centered ? 'dialog' : 'bottom'}
         role="dialog"
         aria-modal="true"

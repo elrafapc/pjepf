@@ -138,7 +138,12 @@ describe('IncomeSection', () => {
         'Dinheiro que cai direto na sua conta, fora da empresa (ex.: reembolsos). Não entra no planejamento nem nos itens em % da renda.',
       ],
       ['Saldo final previsto', 'Receitas − custos do mês.'],
-      ['Saldo da Conta PJ', 'Dinheiro que está na empresa agora. É o máximo que dá para distribuir.'],
+      ['Conta PJ', 'Dinheiro que está na empresa agora. É o máximo que dá para distribuir.'],
+      ['Conta corrente', 'Saldo atual da sua conta corrente.'],
+      [
+        'Já distribuído no mês',
+        'Tudo o que saiu da Conta PJ para a conta corrente neste mês: pró-labore pago e distribuições de lucro.',
+      ],
       ['Renda pessoal', 'Pró-labore + saldo final. Base do planejamento e dos itens em % da renda.'],
     ]
     for (const [title, body] of help) {
@@ -308,13 +313,20 @@ describe('IncomeSection', () => {
         { transferGroup: 'group-2', date: '2026-03-12', amountCents: 250_000 },
       ],
       distributedCents: 400_000,
+      // The 4.000 distributed + 1.000 of owner's salary paid.
+      toOwnerCents: 500_000,
+      checkingBalanceCents: 123_400,
     }
 
-    it('shows saldo final previsto, já distribuído and the Conta PJ balance', () => {
+    it('shows both balances, the month figures and the distributions', () => {
       renderSection([revenue, salary, tax], business)
       expect(summary('Saldo final previsto')).toBe('R$ 7.000,00')
-      expect(summary('Já distribuído no mês')).toBe('R$ 4.000,00')
-      expect(summary('Saldo da Conta PJ')).toBe('R$ 5.000,00')
+      expect(summary('Conta PJ')).toBe('R$ 5.000,00')
+      expect(summary('Conta corrente')).toBe('R$ 1.234,00')
+      expect(summary('Renda pessoal')).toBe('R$ 8.000,00')
+      // The owner's salary counts here, but not in the profit distributions.
+      expect(summary('Já distribuído no mês')).toBe('R$ 5.000,00')
+      expect(card('Distribuições de lucro').getByText('R$ 4.000,00', { selector: '.card__aside .num' })).toBeInTheDocument()
       const list = card('Distribuições de lucro')
       expect(list.getByRole('button', { name: 'Editar distribuição de 05/03, R$ 1.500,00' })).toBeInTheDocument()
       expect(list.getByText('Falta distribuir R$ 3.000,00 do saldo final previsto')).toBeInTheDocument()
@@ -370,12 +382,24 @@ describe('IncomeSection', () => {
 
     it('points to Contas without a Conta PJ', () => {
       renderSection([revenue, salary, tax])
-      expect(summary('Saldo da Conta PJ')).toBe('Sem Conta PJ')
+      expect(summary('Conta PJ')).toBe('Sem Conta PJ')
+      expect(summary('Conta corrente')).toBe('Sem conta corrente')
       const list = card('Distribuições de lucro')
       expect(list.getByText(/Cadastre a Conta PJ em Contas/)).toBeInTheDocument()
       expect(list.getByRole('link', { name: 'Ir para Contas' })).toHaveAttribute('href', '/contas')
       expect(list.queryByRole('button', { name: 'Registrar distribuição' })).not.toBeInTheDocument()
     })
+  })
+
+  it('both item sheets say where the money moves', () => {
+    renderSection([tax])
+    const form = openAdd('Custos do CNPJ')
+    expect(form.getByText('Custo do CNPJ · sai da Conta PJ').parentElement).toHaveAttribute('data-accent', 'yellow')
+    fireEvent.click(form.getByLabelText('É o pró-labore'))
+    expect(form.getByText('Pró-labore · sai da Conta PJ e entra na Conta corrente')).toBeInTheDocument()
+    fireEvent.click(form.getByRole('button', { name: 'Cancelar' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Editar valor de Imposto' }))
+    expect(within(screen.getByRole('dialog')).getByText('Custo do CNPJ · sai da Conta PJ')).toBeInTheDocument()
   })
 
   it('"+ Adicionar" opens the form sheet, never an inline form', () => {
