@@ -1755,6 +1755,40 @@ a.btn {
   fill: var(--clay-soft);
 }
 
+.week-pace {
+  margin-top: var(--space-3);
+}
+
+.week-pace__track {
+  height: 4px;
+}
+
+.week-pace__more {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--pine-soft);
+  cursor: pointer;
+}
+
+.week-list {
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.week-list li {
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--line);
+}
+
+.week-list__line {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-2);
+}
+
 .flow {
   display: flex;
   flex-wrap: wrap;

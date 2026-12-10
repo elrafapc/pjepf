@@ -26,12 +26,13 @@ O PJ&PF organiza o dinheiro de quem recebe pela empresa (CNPJ) e pela pessoa fí
 
 ### 2.1 Contas
 
-| Conta | O que é | Regra |
-|---|---|---|
-| **Conta corrente** | Onde cai a renda pessoal e de onde saem o dia a dia, as contas fixas, as outras saídas e os pagamentos de fatura. | Saldo = saldo inicial + movimentos. O saldo nunca é digitado por cima (ADR-007). |
-| **Conta PJ** | O dinheiro da empresa: receitas entram; custos, pró-labore e distribuições saem. Uma por lar. | Criada com o saldo atual do banco (ADR-031). |
-| **Caixinhas** | Reservas (ex.: "Reserva de emergência"), com banco e meta. | Recebem depósitos da conta corrente e rendimentos. Resgate volta para a conta corrente e exige um motivo (ADR-007). |
-| **Cartões** | Cartões de crédito, com dia de fechamento e dia de vencimento. | Cada compra cai numa fatura (ADR-008, ADR-022). |
+
+| Conta              | O que é                                                                                                           | Regra                                                                                                                |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| **Conta corrente** | Onde cai a renda pessoal e de onde saem o dia a dia, as contas fixas, as outras saídas e os pagamentos de fatura. | Saldo = saldo inicial + movimentos. O saldo nunca é digitado por cima (ADR-007).                                    |
+| **Conta PJ**       | O dinheiro da empresa: receitas entram; custos, pró-labore e distribuições saem. Uma por lar.                   | Criada com o saldo atual do banco (ADR-031).                                                                         |
+| **Caixinhas**      | Reservas (ex.: "Reserva de emergência"), com banco e meta.                                                        | Recebem depósitos da conta corrente e rendimentos. Resgate volta para a conta corrente e exige um motivo (ADR-007). |
+| **Cartões**       | Cartões de crédito, com dia de fechamento e dia de vencimento.                                                   | Cada compra cai numa fatura (ADR-008, ADR-022).                                                                      |
 
 Cada conta tem uma **cor**, que ajuda a ver de onde o dinheiro sai ou para onde vai. A conta sempre aparece também pelo nome: a cor nunca é o único sinal (ADR-041).
 
@@ -51,11 +52,12 @@ Esses valores são os **previstos** no mês: não dependem de o dinheiro já ter
 
 ### 2.3 Os três números de fim de mês
 
-| Número | Onde aparece | A pergunta que responde |
-|---|---|---|
-| **Saldo econômico** | Pílula no Início e cartão no fim de *Mês → Plano* | O plano do mês cabe na renda? (ADR-027) |
-| **Saldo da conta** | Início, Contas e *Mês → Entradas* | Quanto há na conta agora? (ADR-007) |
-| **Saldo projetado no fim do mês** | Início (cartão Conta corrente) e topo de *Mês → Plano* | Quanto vai sobrar na conta corrente no último dia do mês? (ADR-025) |
+
+| Número                            | Onde aparece                                              | A pergunta que responde                                               |
+| ---------------------------------- | --------------------------------------------------------- | --------------------------------------------------------------------- |
+| **Saldo econômico**               | Pílula no Início e cartão no fim de*Mês → Plano*     | O plano do mês cabe na renda? (ADR-027)                              |
+| **Saldo da conta**                 | Início, Contas e*Mês → Entradas*                       | Quanto há na conta agora? (ADR-007)                                  |
+| **Saldo projetado no fim do mês** | Início (cartão Conta corrente) e topo de*Mês → Plano* | Quanto vai sobrar na conta corrente no último dia do mês? (ADR-025) |
 
 Os três costumam ser diferentes, e isso é esperado.
 
@@ -73,21 +75,23 @@ Exemplo: renda pessoal de R$ 8.000,00; previsto: Fixos 2.500 + Cartões 1.200 + 
 **Saldo projetado no fim do mês** (ADR-025):
 
 > saldo de **hoje** na conta corrente
+>
 > + entradas a receber (pró-labore ainda não recebido, entradas pessoais ainda não recebidas e lucro ainda não distribuído)
-> − saídas a pagar (itens de saída pendentes e o que falta nas faturas que vencem no mês)
-> − envelope restante do Dia a dia (nunca menos que zero)
-> − poupança que ainda falta transferir (nunca menos que zero)
+>   − saídas a pagar (itens de saída pendentes e o que falta nas faturas que vencem no mês)
+>   − envelope restante do Dia a dia (nunca menos que zero)
+>   − poupança que ainda falta transferir (nunca menos que zero)
 
 Exemplo, no meio do mesmo mês:
 
-| Linha | Valor |
-|---|---|
-| Saldo atual da conta corrente | R$ 3.500,00 |
-| + Entradas a receber (pró-labore 1.000 + lucro a distribuir 3.000) | R$ 4.000,00 |
-| − Saídas a pagar (itens 2.500 + faturas 1.200) | −R$ 3.700,00 |
-| − Dia a dia restante (envelope 2.000, gasto 500) | −R$ 1.500,00 |
-| − Poupança a transferir (destinado 1.500, já transferido 500) | −R$ 1.000,00 |
-| **Saldo projetado** | **R$ 1.300,00** |
+
+| Linha                                                               | Valor           |
+| ------------------------------------------------------------------- | --------------- |
+| Saldo atual da conta corrente                                       | R$ 3.500,00     |
+| + Entradas a receber (pró-labore 1.000 + lucro a distribuir 3.000) | R$ 4.000,00     |
+| − Saídas a pagar (itens 2.500 + faturas 1.200)                    | −R$ 3.700,00   |
+| − Dia a dia restante (envelope 2.000, gasto 500)                   | −R$ 1.500,00   |
+| − Poupança a transferir (destinado 1.500, já transferido 500)    | −R$ 1.000,00   |
+| **Saldo projetado**                                                 | **R$ 1.300,00** |
 
 Se o resultado for negativo, aparece "▲ Vai faltar R$ X". A projeção precisa de uma conta corrente cadastrada.
 
@@ -97,6 +101,26 @@ O valor destinado ao grupo **Dia a dia** no mês é o **envelope**: quanto dá p
 
 - **Gasto do dia a dia**: despesa à vista com categoria, lançada pelo **+ Gasto** (ADR-020). Compras no cartão ficam no grupo Cartões, e contas pagas pela aba Saídas ficam no grupo delas.
 - **Envelope restante** = envelope − gasto do dia a dia. Quando fica negativo, o Início mostra "▲ Passou R$ X do envelope".
+
+**Ritmo semanal** (ADR-047): o envelope é dividido pelas semanas do mês, para perceber cedo quando o gasto está alto.
+
+- A semana vai de segunda a domingo e é cortada no começo e no fim do mês.
+- **Limite da semana** = envelope × dias da semana dentro do mês ÷ dias do mês. A última semana fica com a diferença de arredondamento, para a soma dar exatamente o envelope.
+- Contam só os gastos do dia a dia à vista (débito ou Pix), pela data. Compra no cartão não entra.
+- O que sobra ou passa numa semana **não** muda o limite das outras. O quanto resta no mês continua aparecendo à parte.
+- Status: "Dentro do ritmo" enquanto o gasto não passa do limite; depois, "Acima do ritmo em R$ X".
+
+Exemplo, dez/2026 com envelope de R$ 6.000,00:
+
+
+| Semana    | Dias | Limite          |
+| --------- | ---- | --------------- |
+| 01–06/12 | 6    | R$ 1.161,29     |
+| 07–13/12 | 7    | R$ 1.354,84     |
+| 14–20/12 | 7    | R$ 1.354,84     |
+| 21–27/12 | 7    | R$ 1.354,84     |
+| 28–31/12 | 4    | R$ 774,19       |
+| **Total** | 31   | **R$ 6.000,00** |
 
 ### 2.5 Não identificado
 
@@ -130,11 +154,12 @@ Um item do plano pode ser **todo mês** ou **só uma vez** (avulso). O recorrent
 2. senão, a alteração "a partir de" mais recente até aquele mês;
 3. senão, o valor padrão.
 
-| Ação (tocando no valor) | O que muda |
-|---|---|
-| **Só este mês** | Só o mês escolhido. |
-| **A partir deste mês** | Este mês e os seguintes, até a próxima alteração já registrada. Meses que têm valor "só este mês" continuam com ele. Meses anteriores não mudam. |
-| **Encerrar a partir deste mês** | O item deixa de aparecer deste mês em diante; os anteriores ficam. Não vale no próprio mês inicial do item. |
+
+| Ação (tocando no valor)        | O que muda                                                                                                                                                 |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Só este mês**                | Só o mês escolhido.                                                                                                                                      |
+| **A partir deste mês**          | Este mês e os seguintes, até a próxima alteração já registrada. Meses que têm valor "só este mês" continuam com ele. Meses anteriores não mudam. |
+| **Encerrar a partir deste mês** | O item deixa de aparecer deste mês em diante; os anteriores ficam. Não vale no próprio mês inicial do item.                                            |
 
 - Item recorrente não é apagado, só encerrado. Avulso tem **Excluir**; se já estava pago, o lançamento na conta é desfeito junto (ADR-021).
 - Renomear um item recorrente muda o nome em todos os meses (ADR-021).
@@ -146,11 +171,12 @@ Um item do plano pode ser **todo mês** ou **só uma vez** (avulso). O recorrent
 
 Um item **recorrente** de custo do CNPJ ou de saída pessoal pode ser um **valor fixo** ou um **% de uma base** (ADR-026).
 
-| Tipo de item | Bases possíveis |
-|---|---|
-| Custo do CNPJ | Receita do CNPJ |
-| Despesa fixa ou outra saída | Lucro do CNPJ ou Renda pessoal |
-| Receita do CNPJ, entrada pessoal e qualquer avulso | Só valor fixo |
+
+| Tipo de item                                       | Bases possíveis               |
+| -------------------------------------------------- | ------------------------------ |
+| Custo do CNPJ                                      | Receita do CNPJ                |
+| Despesa fixa ou outra saída                       | Lucro do CNPJ ou Renda pessoal |
+| Receita do CNPJ, entrada pessoal e qualquer avulso | Só valor fixo                 |
 
 - **Valor do mês** = % × base daquele mês. Se a base for negativa (prejuízo), o valor é R$ 0,00. Quando a base muda, o item muda junto.
 - Exemplos: imposto de 6% sobre receita de R$ 10.000,00 = **R$ 600,00**; dízimo de 10% sobre renda pessoal de R$ 8.000,00 = **R$ 800,00**.
@@ -165,13 +191,14 @@ Um item **recorrente** de custo do CNPJ ou de saída pessoal pode ser um **valor
 
 **Grupos iniciais** (ADR-030):
 
-| Grupo | Padrão | Previsto | Pago |
-|---|---|---|---|
-| Fixos | 30,6% | itens de saída do grupo | itens marcados como pagos |
-| Cartões | 12,6% | faturas que vencem no mês | pagamentos dessas faturas |
-| Dia a dia | R$ 6.000,00 | o próprio envelope | gasto do dia a dia |
-| Poupança | 35,2% | o próprio valor destinado (é a meta) | depósitos nas caixinhas no mês |
-| Outros | 0% | itens de saída do grupo | itens marcados como pagos |
+
+| Grupo     | Padrão     | Previsto                               | Pago                             |
+| --------- | ----------- | -------------------------------------- | -------------------------------- |
+| Fixos     | 30,6%       | itens de saída do grupo               | itens marcados como pagos        |
+| Cartões  | 12,6%       | faturas que vencem no mês             | pagamentos dessas faturas        |
+| Dia a dia | R$ 6.000,00 | o próprio envelope                    | gasto do dia a dia               |
+| Poupança | 35,2%       | o próprio valor destinado (é a meta) | depósitos nas caixinhas no mês |
+| Outros    | 0%          | itens de saída do grupo               | itens marcados como pagos        |
 
 Para cada grupo (ADR-027):
 
@@ -199,11 +226,12 @@ Para cada grupo (ADR-027):
 
 **Atalhos**
 
-| Botão | Onde | O que faz |
-|---|---|---|
-| **Completar** / **Completar com Poupança** | Ajuste do mês, quando o total não fecha | Define a Poupança em R$ = renda pessoal − os outros grupos (nunca abaixo de zero). Também reduz a Poupança se o plano passou da renda (ADR-043). |
-| **Cobrir faltas (sai da Poupança)** | Ajuste do mês, quando algum grupo tem previsto maior que o destinado | Sobe cada um desses grupos até o previsto e tira o mesmo total da Poupança, nunca abaixo de zero (ADR-030). |
-| **Mandar para a Poupança** | Aba Plano, ao lado de "Sem destino: R$ X" | Soma o que está sem destino à Poupança e salva na hora (ADR-030). |
+
+| Botão                                      | Onde                                                                  | O que faz                                                                                                                                            |
+| ------------------------------------------- | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Completar** / **Completar com Poupança** | Ajuste do mês, quando o total não fecha                             | Define a Poupança em R$ = renda pessoal − os outros grupos (nunca abaixo de zero). Também reduz a Poupança se o plano passou da renda (ADR-043). |
+| **Cobrir faltas (sai da Poupança)**        | Ajuste do mês, quando algum grupo tem previsto maior que o destinado | Sobe cada um desses grupos até o previsto e tira o mesmo total da Poupança, nunca abaixo de zero (ADR-030).                                        |
+| **Mandar para a Poupança**                 | Aba Plano, ao lado de "Sem destino: R$ X"                             | Soma o que está sem destino à Poupança e salva na hora (ADR-030).                                                                                 |
 
 Se o destinado passar da renda, a aba Plano mostra "▲ Destinado passa da renda pessoal em R$ X". Poupança abaixo do padrão aparece como "Abaixo da meta".
 
@@ -211,14 +239,15 @@ Exemplo: renda pessoal de R$ 8.000,00; Fixos 30,6% = 2.448,00; Cartões 12,6% = 
 
 ### 3.5 Conta PJ (receitas, custos, pró-labore e distribuições)
 
-| Lançamento | Efeito (ADR-031) |
-|---|---|
-| Receita do CNPJ recebida | Entra na **Conta PJ**. |
-| Custo do CNPJ pago | Sai da **Conta PJ**. |
-| Pró-labore recebido | **Transferência**: sai da Conta PJ e entra na conta corrente. |
-| Distribuição de lucro | **Transferência** da Conta PJ para a conta corrente. |
-| Entrada pessoal recebida | Entra na conta corrente (ADR-017). |
-| Despesa fixa ou outra saída paga | Sai da conta corrente (ADR-018). |
+
+| Lançamento                       | Efeito (ADR-031)                                               |
+| --------------------------------- | -------------------------------------------------------------- |
+| Receita do CNPJ recebida          | Entra na**Conta PJ**.                                          |
+| Custo do CNPJ pago                | Sai da**Conta PJ**.                                            |
+| Pró-labore recebido              | **Transferência**: sai da Conta PJ e entra na conta corrente. |
+| Distribuição de lucro           | **Transferência** da Conta PJ para a conta corrente.          |
+| Entrada pessoal recebida          | Entra na conta corrente (ADR-017).                             |
+| Despesa fixa ou outra saída paga | Sai da conta corrente (ADR-018).                               |
 
 - Desmarcar um item apaga o lançamento; numa transferência, os dois lados.
 - Sem Conta PJ, marcar um item do CNPJ é recusado: "Cadastre a Conta PJ em Contas para registrar receitas, custos e distribuições." O pró-labore e as distribuições também precisam da conta corrente.
@@ -305,7 +334,7 @@ Resumo do mês escolhido. Abaixo do menu (ou na barra do topo): seletor de mês 
 
 Blocos, nesta ordem (ADR-038):
 
-1. **Conta corrente**: saldo; **Conferir saldo** (leva a Contas); **Projeção no fim do mês** (leva a *Mês → Plano*); gráfico do saldo no mês; barra do **Dia a dia** com gasto, envelope e dias restantes.
+1. **Conta corrente**: saldo; **Conferir saldo** (leva a Contas); **Projeção no fim do mês** (leva a *Mês → Plano*); gráfico do saldo no mês; barra do **Dia a dia** com gasto, envelope e dias restantes; logo abaixo, o **ritmo semanal** (ver 2.4): "Esta semana", com **Ver semanas**. Em um mês passado ou futuro, aparece só a lista das semanas.
 2. **Para onde foi o dinheiro**: gastos por categoria em **Dia a dia** (padrão), **Cartões** (cada parcela no mês da fatura) ou **Tudo**. Mostra as 6 maiores e junta o resto em "Outras". Contas fixas, pagamentos de fatura, transferências, ajustes e faturas já existentes não entram (ADR-039).
 3. **A pagar**: despesas fixas, outras saídas e faturas do mês ainda não pagas, por vencimento, com "Atrasado", "Vence hoje" ou "Vence em N dias". Itens sem vencimento ficam no fim, como "Sem data". **Ver no Mês** leva a Saídas.
 4. **A receber**: **Para você** = pró-labore a receber + lucro ainda não distribuído. Lista as receitas do CNPJ e o pró-labore pendentes (a receita do CNPJ não entra no total "Para você"). O quadro **Conta PJ · disponível para distribuir** mostra quanto dá para tirar agora, com o botão **Distribuir** (em mês fechado, um link para Entradas).
@@ -314,8 +343,6 @@ Blocos, nesta ordem (ADR-038):
 7. **Caixinhas**: saldo e meta de cada uma; abaixo, o **Não identificado no mês** (ADR-036).
 
 Se faltar alguma conta, uma linha leva a Contas. Em meses anteriores ao primeiro mês com dados, a pílula e o Planejamento mostram "Sem dados neste mês" (ADR-045). No computador, o aviso "Backup da semana pendente" aparece acima de tudo (ADR-034).
-
-**(em breve)** "Esta semana": o ritmo semanal do Dia a dia (ADR-029).
 
 ### 4.2 Mês
 
@@ -405,19 +432,3 @@ O mês é anterior ao primeiro mês com itens ou lançamentos do lar (ADR-045).
 
 **Marquei uma conta como paga com o valor errado. Como corrijo?**
 Desmarque, toque no valor para corrigir e marque de novo. O lançamento na conta é refeito com o valor certo (ADR-018).
-
----
-
-## 6. Contradições entre o código e as decisões
-
-Diferenças encontradas na revisão do guia, registradas para decidir depois. O guia descreve o que o app faz hoje.
-
-1. **Valor de item já pago.** A ADR-026 diz que um item em % já pago mantém o valor com que foi pago. No app, só o lançamento na conta mantém: a linha do mês (e o total pago do Plano) é recalculada. O mesmo acontece com um item fixo pago cujo valor é alterado "a partir deste mês".
-2. **Arredondamento de negativos.** A ADR-005 diz "meio para cima"; o código arredonda o meio centavo negativo para longe do zero (−2,5 → −3).
-3. **Ordem em Contas.** A ADR-031 diz que a Conta PJ aparece primeiro; no app ela é a última.
-4. **Texto da projeção.** A ADR-025 ainda cita o grupo "Contribuições", que não existe mais (ADR-030), e diz que a projeção é o primeiro cartão do Início; hoje ela aparece dentro do cartão Conta corrente.
-5. **Atividade que conta para a saída automática.** A ADR-028 cita toque, clique, tecla e rolagem; o app também considera o movimento do mouse.
-
----
-
-*Sempre que uma regra de negócio ou uma tela mudar, atualize este arquivo no mesmo commit.*

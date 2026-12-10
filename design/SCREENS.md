@@ -17,11 +17,10 @@ Approved mockup: canvas "Finanças — Telas", artboard "Início — computador 
 
 **Layout**: from 1024px a 12-column grid, max-width 1360px, gap 20px (span in brackets). Below, the same blocks stacked in the same order.
 
-1. **Conta corrente** [5], dark card (`ink` background, `surface` text): "Conta corrente · <bank>", "Conferir saldo" → Contas; balance; "Projeção no fim do mês: R$ X" → Mês → Plano ("▲ Vai faltar" when negative); `Sparkline` of the daily running balance (up to today; the whole month when past; none for a future month); envelope bar "Dia a dia · R$ gasto de R$ envelope" + "R$ X restantes · N dias até o fim do mês" (or "▲ Passou R$ X do envelope")
+1. **Conta corrente** [5], dark card (`ink` background, `surface` text): "Conta corrente · <bank>", "Conferir saldo" → Contas; balance; "Projeção no fim do mês: R$ X" → Mês → Plano ("▲ Vai faltar" when negative); `Sparkline` of the daily running balance (up to today; the whole month when past; none for a future month); envelope bar "Dia a dia · R$ gasto de R$ envelope" + "R$ X restantes · N dias até o fim do mês" (or "▲ Passou R$ X do envelope"); below it the weekly pace (see "Ritmo semanal")
 2. **Para onde foi o dinheiro** [7]: spending by category in the month (ADR-039), segmented control "Dia a dia" (default: debit/Pix daily expenses) · "Cartões" (card purchases, each installment in its statement month) · "Tudo". `Donut` with the total in the center ("Gastos"), legend with name, % and R$: the top 6 categories + "Outras" (the rest, neutral color). Fixed bills, statement payments, transfers, adjustments and pre-loaded statements never count. Empty: "Nenhum gasto lançado neste mês"
 3. **A pagar** [7]: header "R$ X · N itens" (`clay` when something is late). One row per unpaid fixed expense, other outflow and card statement due in the month, by due day: `DueDate` chip, name, kind ("Fixa", "Outra saída", "Fatura do cartão"), status "Atrasado" (`clay`), "Vence hoje" or "Vence em N dias" (`brass`); items without a due day come last as "Sem data". Link "Ver no Mês" → Saídas
 4. **A receber** [5]: header "Para você R$ X" = pró-labore not yet received + saldo final not yet distributed (never business revenue). Rows: pending business revenue ("Receita do CNPJ → Conta PJ") and pending pró-labore. Box "Conta PJ · disponível para distribuir" with "Distribuir", which opens the distribution sheet (a closed month links to Entradas instead)
-(T16a "Esta semana" will go after Conta corrente.)
 5. **Cartões** [12]: 3-column grid, one tile per active card: color mark (the card's color), name, the statement due in the selected month (ADR-045), status badge Aberta / Fechada / Paga / "Sem registro" (nothing recorded: R$ 0,00, never another statement), "Fatura do mês · vence dd/mm" + total, `MiniBars` of that statement and the 5 after it (same scale on every card). Last tile: "Comprometido nos próximos 6 meses" = what is left to pay on those statements, all cards. Tile → card detail; "Ver todas as faturas" → Contas
 6. **Planejamento** [7]: "barra = pago · traço = previsto · fim = destinado". Per budget group a `PlanBar`, "32,0% (padrão 30,6%)" under the name, and on the right "sobra R$ X" (Dia a dia: allocated − spent), "a transferir R$ X" (Poupança) or "—". `brass` "▲ faltam R$ X" only when planned > allocated; `clay` "▲ passou R$ X" when paid > allocated
 7. **Caixinhas** [5]: each box: name, balance, goal bar. Below it **Não identificado no mês**: the month's reconciliation adjustments (checking "Conferir saldo" and card "Informar fatura real" only; pre-loaded statements never count), `brass` card when above 5% of the envelope, hidden when zero
@@ -47,13 +46,12 @@ At the top of Mês → Plano (Início shows its result in the Conta corrente car
 
 Each line: label `.t-body` left, signed amount `.num` right. Positive result in `ink`; negative result in `clay` with "▲ Vai faltar R$ X" (sign + text, never color alone). `InfoTip`: "Quanto deve sobrar na conta corrente no fim do mês, se tudo o que falta entrar e sair acontecer como planejado."
 
-### Esta semana (card)
-On Início right after the projection, and in the "+ Gasto" sheet (compact, in its scrolling part). Weekly pace from the monthly envelope (ADR-029): title "Esta semana" + `InfoTip` "Conta só débito e Pix. Compras no cartão aparecem em Cartões."; caption "seg 07 – dom 13/dez"; `ProgressBar` value = spent this week (debit/Pix), max = week limit; one message below:
-- < 80%: "Você está R$ X abaixo do limite da semana" (`ink-muted`)
-- 80–100%: "Atenção: restam R$ X até domingo" (`brass`)
-- > 100%: "▲ Passou R$ X do limite da semana" (`clay`)
+### Ritmo semanal (in the Conta corrente card)
+Under the Dia a dia envelope, from the same envelope (ADR-047). Weeks are Monday–Sunday clipped to the month; only "À vista" (debit/Pix) Dia a dia expenses count.
+- Current month: "Esta semana (07–13/12): R$ gasto de R$ limite", a thin (4px) bar, and the status "✓ Dentro do ritmo" or "▲ Acima do ritmo em R$ X" (`clay`; sign and text, never color alone). "Ver semanas" opens the sheet "Semanas do mês": the note "Conta só débito e Pix. Compras no cartão não entram." and one row per week (dates, "R$ gasto de R$ limite", status).
+- Past or future month: no "Esta semana" and no button; the same week list sits in the card.
 
-Month pace line `.t-caption`: "No mês: R$ gasto de R$ esperado até hoje" (expected = daily rate × days elapsed). Card purchases never count here.
+The envelope line above keeps showing what is left in the month.
 
 ## 2. Mês (`/mes`)
 `MonthPicker` with the month's state beside it, then a 4-tab segmented control: Entradas · Saídas · Cartões · Plano. Every month is open by default and editing it asks nothing; open months show a secondary "Fechar mês" (§7), closed ones a "Fechado" `Badge` + "Reabrir mês". In a closed month every edit, add, delete and toggle in the tabs is blocked: tapping one opens a sheet "Mês fechado. Reabra para editar." with "Reabrir mês". Help (ⓘ) and links still work.
@@ -82,7 +80,7 @@ The single entry for debit/Pix and card purchases (ADR-044). It fits the screen 
 - **Middle, the only part that scrolls**: "Pago com" first: "À vista" (debit or Pix) | each card with its color swatch, one line scrolled sideways. With a card, inline: "Data da compra" (today by default, opened from the context line), Parcelas 1x 2x 3x 6x with the per-installment value, and the statement preview (ADR-042). Then category `Chip`s (most used first, one line scrolled sideways) and the optional description.
 - **Bottom, fixed**: numeric keypad (1–9, 00, 0, ⌫; keys 44px), "Salvar e lançar outro" (secondary) · "Salvar e fechar" (primary).
 
-From 1024px there is no keypad: the amount is a field, focused when the sheet opens. Continuing keeps "À vista" or the card, the date and the category, clears amount, description and installments, focuses the amount and shows a toast "Lançado: <descrição> R$ X". Opened by "+ Lançar compra" in a card's detail, that card is already chosen. T16a's compact "Esta semana" card goes in the middle part, for "À vista" only. Target: ≤ 3 taps.
+From 1024px there is no keypad: the amount is a field, focused when the sheet opens. Continuing keeps "À vista" or the card, the date and the category, clears amount, description and installments, focuses the amount and shows a toast "Lançado: <descrição> R$ X". Opened by "+ Lançar compra" in a card's detail, that card is already chosen. Target: ≤ 3 taps.
 
 **Statement preview** (ADR-042), `.t-caption` under the purchase date in every purchase form (here and the purchase edit sheet): "Entra na fatura de jan/2027 (vence 05/01)"; with installments a second line "3× de R$ 33,33 · última em mar/2027", plus "(1ª de R$ 33,34)" when the first carries the leftover cents. Live as date, amount and count change.
 

@@ -245,6 +245,39 @@ describe('Início', () => {
     expect(textOf(container.querySelector('.economic-pill')!)).toMatch(/Saldo econômico[▲▼] R\$ /)
   })
 
+  it('shows this week\'s pace and lists every week of the month', async () => {
+    api.getDashboard.mockResolvedValue(
+      data({
+        monthTransactions: [
+          transaction({ id: 'week1', categoryId: 'food', amountCents: -60_000 }),
+          transaction({ id: 'week2', date: '2026-12-08', categoryId: 'food', amountCents: -40_000 }),
+          transaction({ id: 'on-card', date: '2026-12-08', accountId: 'card', categoryId: 'fun', amountCents: -99_000 }),
+        ],
+      }),
+    )
+    renderDashboard()
+    await loaded()
+    const checking = textOf(card('Conta corrente'))
+    expect(checking).toContain('Esta semana (07–13/12):R$ 400,00 de R$ 338,71')
+    expect(checking).toContain('▲ Acima do ritmo em R$ 61,29')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ver semanas' }))
+    const weeks = within(screen.getByRole('dialog')).getAllByRole('listitem').map(textOf)
+    expect(weeks).toHaveLength(5)
+    expect(weeks[0]).toBe('01–06/12R$ 600,00 de R$ 290,32▲ Acima do ritmo em R$ 309,68')
+    expect(weeks[2]).toBe('14–20/12R$ 0,00 de R$ 338,71✓ Dentro do ritmo')
+  })
+
+  it('shows only the week list in another month', async () => {
+    vi.setSystemTime(new Date(2027, 0, 10, 12))
+    renderDashboard()
+    await loaded()
+    const checking = card('Conta corrente')
+    expect(textOf(checking)).not.toContain('Esta semana')
+    expect(within(checking).queryByRole('button', { name: 'Ver semanas' })).not.toBeInTheDocument()
+    expect(within(within(checking).getByRole('list', { name: 'Semanas do mês' })).getAllByRole('listitem')).toHaveLength(5)
+  })
+
   it('shows spending by category: day to day first, then cards or both', async () => {
     renderDashboard()
     await loaded()

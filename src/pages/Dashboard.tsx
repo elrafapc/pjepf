@@ -11,6 +11,7 @@ import { BalanceInsight } from '../components/BalanceInsight.tsx'
 import { formatValue } from '../components/budgetFormat.ts'
 import { DistributionSheet } from '../components/IncomeSection.tsx'
 import { useWeeklyBackup } from '../components/useWeeklyBackup.ts'
+import { WeekPace } from '../components/WeekPace.tsx'
 import { NoBusinessAccountError, NoCheckingAccountError, type Account } from '../data/accounts.ts'
 import { isCard, type Card } from '../data/cards.ts'
 import { getDashboard, type DashboardData } from '../data/dashboard.ts'
@@ -32,6 +33,7 @@ import {
 } from '../domain/overview.ts'
 import { percentCaption } from '../domain/percent.ts'
 import { categorySpending, type SpendingMode } from '../domain/reports.ts'
+import { weeklyPace } from '../domain/weekly.ts'
 import { Badge } from '../ui/Badge.tsx'
 import { Button } from '../ui/Button.tsx'
 import { DashCard } from '../ui/DashCard.tsx'
@@ -283,7 +285,6 @@ function Overview({ month, data, plan, withData, onChanged }: OverviewProps) {
   return (
     <div className="dash">
       <CheckingBlock month={month} data={data} plan={plan} checking={checking} today={today} />
-      {/* T16a: the "Esta semana" card goes here. */}
       <FlowBlock month={month} data={data} checking={checking} />
       <PayBlock month={month} bills={unpaidBills(data.items, cards, data.statementTransactions, month)} today={today} />
       <ReceiveBlock month={month} data={data} onChanged={onChanged} />
@@ -375,6 +376,7 @@ function CheckingBlock({ month, data, plan, checking, today }: CheckingBlockProp
       <p className={`t-caption ${left < 0 ? 'tone-alert' : 'tone-neutral'}`}>
         {daysLeft > 0 ? `${status} · ${text.days(daysLeft)}` : status}
       </p>
+      <WeekPace weeks={weeklyPace(envelope, data.monthTransactions, month, checking.id)} today={today} />
     </DashCard>
   )
 }
