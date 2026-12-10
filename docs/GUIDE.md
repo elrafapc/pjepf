@@ -1,434 +1,858 @@
 # Guia do PJ&PF
 
-Guia de uso e regras de negócio do app. As regras vêm do código (`src/domain/`) e das decisões registradas em `DECISIONS.md`; cada uma traz o número da decisão (ADR) entre parênteses. Os valores dos exemplos são fictícios.
+O PJ&PF ajuda você a cuidar do seu dinheiro quando ele vem da sua empresa. **PJ** é a empresa, que tem um CNPJ. **PF** é você, a pessoa física.
 
-> Status: itens marcados **(em breve)** ainda não estão no app.
+Com o app, você vê quanto entra, quanto sai, quanto tem em cada conta e quanto deve sobrar no fim do mês.
 
-Este guia também está dentro do app, em **Ajuda**: no computador, no topo, ao lado do ícone de olho (abre em outra aba); no celular, em **Mais → Ajuda**; e antes de entrar, no link **Como funciona** da tela de login. Não precisa de senha para ler, porque ele não mostra dados de ninguém (ADR-046).
-
----
-
-## 1. Guia rápido
-
-O PJ&PF organiza o dinheiro de quem recebe pela empresa (CNPJ) e pela pessoa física. Ele mostra quanto entra, quanto sai, quanto está em cada conta e o que sobra no mês.
-
-**Fluxo do mês em 5 passos**
-
-1. **Planejar.** Em *Mês → Plano*, veja os grupos do orçamento (Fixos, Cartões, Dia a dia, Poupança, Outros) e ajuste o mês até o destinado somar a renda pessoal, sem sobrar nem faltar um centavo (ADR-030, ADR-043).
-2. **Lançar as entradas PJ.** Em *Mês → Entradas*, marque as receitas e os custos do CNPJ quando forem recebidos ou pagos. Eles movem a **Conta PJ** (ADR-031).
-3. **Distribuir pró-labore e lucro.** Marque o pró-labore como recebido (vai da Conta PJ para a conta corrente) e registre cada distribuição de lucro que tirar da empresa (ADR-031).
-4. **Lançar os gastos.** Pelo botão **+ Gasto**: à vista (débito ou Pix) ou no cartão (ADR-020, ADR-042, ADR-044). Em *Mês → Saídas*, marque as contas fixas e outras saídas quando pagar (ADR-018); em *Mês → Cartões*, pague as faturas (ADR-022).
-5. **Fechar o mês.** Toque em **Fechar mês**, veja o que ficou sem pagar e mova o que sobrou para uma caixinha (ADR-032). Um mês fechado fica somente leitura na tela Mês até ser reaberto (ADR-040).
+Todos os valores deste guia são inventados, só para dar exemplo.
 
 ---
 
-## 2. Conceitos
+## 1. Comece por aqui
 
-### 2.1 Contas
+### 1.1 Como se mover pelo app
 
+No **celular**, o menu fica embaixo: **Início**, **Mês**, **Contas**, **Relatórios** e **Mais**. O botão **+ Gasto** fica flutuando no canto.
 
-| Conta              | O que é                                                                                                           | Regra                                                                                                                |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
-| **Conta corrente** | Onde cai a renda pessoal e de onde saem o dia a dia, as contas fixas, as outras saídas e os pagamentos de fatura. | Saldo = saldo inicial + movimentos. O saldo nunca é digitado por cima (ADR-007).                                    |
-| **Conta PJ**       | O dinheiro da empresa: receitas entram; custos, pró-labore e distribuições saem. Uma por lar.                   | Criada com o saldo atual do banco (ADR-031).                                                                         |
-| **Caixinhas**      | Reservas (ex.: "Reserva de emergência"), com banco e meta.                                                        | Recebem depósitos da conta corrente e rendimentos. Resgate volta para a conta corrente e exige um motivo (ADR-007). |
-| **Cartões**       | Cartões de crédito, com dia de fechamento e dia de vencimento.                                                   | Cada compra cai numa fatura (ADR-008, ADR-022).                                                                      |
+No **computador**, o menu e o botão **+ Gasto** ficam no topo.
 
-Cada conta tem uma **cor**, que ajuda a ver de onde o dinheiro sai ou para onde vai. A conta sempre aparece também pelo nome: a cor nunca é o único sinal (ADR-041).
+Em várias telas há um seletor de mês, como "dez/2026". Toque nas setas para andar um mês. Toque no nome do mês para escolher qualquer outro.
 
-### 2.2 Renda pessoal × receita do CNPJ
+O **ⓘ** ao lado de um nome abre uma explicação curta.
 
-- **Receita do CNPJ**: o que a empresa fatura. Entra na Conta PJ quando recebida (ADR-031).
-- **Lucro do CNPJ**: receitas − custos do CNPJ, com o pró-labore incluído nos custos. Na aba Entradas ele aparece como **Saldo final previsto** (ADR-031).
-- **Renda pessoal**: pró-labore + lucro do CNPJ. É a base do planejamento e dos itens em % da renda (ADR-026, ADR-027).
-- **Entradas pessoais** (ex.: um reembolso): dinheiro que cai direto na conta corrente, fora da empresa. **Não** entram na renda pessoal, no lucro nem na base dos itens em % (ADR-016).
+Se você divide as contas de casa com outra pessoa, cada uma entra com o próprio e-mail e as duas veem os mesmos dados.
 
-Exemplo: receita de R$ 10.000,00 e custos de R$ 3.000,00, sendo R$ 1.000,00 de pró-labore.
+### 1.2 Primeiros passos
 
-- Lucro do CNPJ = 10.000 − 3.000 = **R$ 7.000,00**
-- Renda pessoal = 1.000 + 7.000 = **R$ 8.000,00**
+Faça isso uma vez só:
 
-Esses valores são os **previstos** no mês: não dependem de o dinheiro já ter entrado.
+1. Em **Contas**, toque em **Cadastrar conta corrente** e informe o saldo que o banco mostra hoje.
+2. Em **Contas**, toque em **Cadastrar Conta PJ** e informe o saldo atual da empresa no banco.
+3. Em **Contas**, cadastre seus cartões de crédito. Você precisa do dia de fechamento e do dia de vencimento de cada um.
+4. Se um cartão já tem parcelas antigas, abra o cartão e registre em **Faturas já existentes**.
+5. Em **Contas**, crie suas caixinhas (reservas de dinheiro).
+6. Em **Mês → Entradas**, adicione o que a empresa recebe e paga, incluindo o seu pró-labore.
+7. Em **Mês → Saídas**, adicione suas contas do mês.
 
-### 2.3 Os três números de fim de mês
+### 1.3 O seu mês em 5 passos
 
-
-| Número                            | Onde aparece                                              | A pergunta que responde                                               |
-| ---------------------------------- | --------------------------------------------------------- | --------------------------------------------------------------------- |
-| **Saldo econômico**               | Pílula no Início e cartão no fim de*Mês → Plano*     | O plano do mês cabe na renda? (ADR-027)                              |
-| **Saldo da conta**                 | Início, Contas e*Mês → Entradas*                       | Quanto há na conta agora? (ADR-007)                                  |
-| **Saldo projetado no fim do mês** | Início (cartão Conta corrente) e topo de*Mês → Plano* | Quanto vai sobrar na conta corrente no último dia do mês? (ADR-025) |
-
-Os três costumam ser diferentes, e isso é esperado.
-
-**Saldo econômico** = renda pessoal − tudo o que está previsto no mês (ADR-027, ADR-030). O previsto soma:
-
-- os itens de saída dos grupos como Fixos e Outros, pagos ou não;
-- as faturas de cartão que vencem no mês;
-- o envelope inteiro do Dia a dia;
-- tudo o que foi destinado à Poupança.
-
-Entradas pessoais não entram na conta (ADR-016).
-
-Exemplo: renda pessoal de R$ 8.000,00; previsto: Fixos 2.500 + Cartões 1.200 + Dia a dia 2.000 + Poupança 1.500 = 7.200. Saldo econômico = **R$ 800,00**.
-
-**Saldo projetado no fim do mês** (ADR-025):
-
-> saldo de **hoje** na conta corrente
->
-> + entradas a receber (pró-labore ainda não recebido, entradas pessoais ainda não recebidas e lucro ainda não distribuído)
->   − saídas a pagar (itens de saída pendentes e o que falta nas faturas que vencem no mês)
->   − envelope restante do Dia a dia (nunca menos que zero)
->   − poupança que ainda falta transferir (nunca menos que zero)
-
-Exemplo, no meio do mesmo mês:
-
-
-| Linha                                                               | Valor           |
-| ------------------------------------------------------------------- | --------------- |
-| Saldo atual da conta corrente                                       | R$ 3.500,00     |
-| + Entradas a receber (pró-labore 1.000 + lucro a distribuir 3.000) | R$ 4.000,00     |
-| − Saídas a pagar (itens 2.500 + faturas 1.200)                    | −R$ 3.700,00   |
-| − Dia a dia restante (envelope 2.000, gasto 500)                   | −R$ 1.500,00   |
-| − Poupança a transferir (destinado 1.500, já transferido 500)    | −R$ 1.000,00   |
-| **Saldo projetado**                                                 | **R$ 1.300,00** |
-
-Se o resultado for negativo, aparece "▲ Vai faltar R$ X". A projeção precisa de uma conta corrente cadastrada.
-
-### 2.4 Dia a dia (envelope)
-
-O valor destinado ao grupo **Dia a dia** no mês é o **envelope**: quanto dá para gastar no cotidiano (ADR-030). O padrão inicial é R$ 6.000,00.
-
-- **Gasto do dia a dia**: despesa à vista com categoria, lançada pelo **+ Gasto** (ADR-020). Compras no cartão ficam no grupo Cartões, e contas pagas pela aba Saídas ficam no grupo delas.
-- **Envelope restante** = envelope − gasto do dia a dia. Quando fica negativo, o Início mostra "▲ Passou R$ X do envelope".
-
-**Ritmo semanal** (ADR-047): o envelope é dividido pelas semanas do mês, para perceber cedo quando o gasto está alto.
-
-- A semana vai de segunda a domingo e é cortada no começo e no fim do mês.
-- **Limite da semana** = envelope × dias da semana dentro do mês ÷ dias do mês. A última semana fica com a diferença de arredondamento, para a soma dar exatamente o envelope.
-- Contam só os gastos do dia a dia à vista (débito ou Pix), pela data. Compra no cartão não entra.
-- O que sobra ou passa numa semana **não** muda o limite das outras. O quanto resta no mês continua aparecendo à parte.
-- Status: "Dentro do ritmo" enquanto o gasto não passa do limite; depois, "Acima do ritmo em R$ X".
-
-Exemplo, dez/2026 com envelope de R$ 6.000,00:
-
-
-| Semana    | Dias | Limite          |
-| --------- | ---- | --------------- |
-| 01–06/12 | 6    | R$ 1.161,29     |
-| 07–13/12 | 7    | R$ 1.354,84     |
-| 14–20/12 | 7    | R$ 1.354,84     |
-| 21–27/12 | 7    | R$ 1.354,84     |
-| 28–31/12 | 4    | R$ 774,19       |
-| **Total** | 31   | **R$ 6.000,00** |
-
-### 2.5 Não identificado
-
-É a diferença entre o que o app registrou e o que o banco mostra, ou seja, o que deixou de ser lançado. Surge quando você informa o saldo real em **Conferir saldo** ou o valor real da fatura em **Informar fatura real**: o app cria um ajuste com a diferença (ADR-009).
-
-O **Não identificado no mês**, no Início, soma (ADR-036):
-
-- os ajustes da **conta corrente** com data no mês;
-- os ajustes de **cartão** nas faturas que vencem no mês.
-
-Os ajustes da Conta PJ **não** entram. Ajustes de sinais opostos se anulam, e o quadro some quando a soma é zero. Ele fica destacado quando passa de **5% do envelope**, para mais ou para menos.
+1. **Planeje.** Em **Mês → Plano**, veja quanto vai para cada parte da sua vida. Ajuste se precisar.
+2. **Marque o que a empresa recebeu e pagou.** Faça isso em **Mês → Entradas**.
+3. **Passe o dinheiro para você.** Marque o pró-labore como recebido. Registre cada retirada de lucro.
+4. **Anote os gastos.** Use o **+ Gasto** no dia a dia. Marque as contas em **Mês → Saídas** quando pagar. Pague as faturas em **Mês → Cartões**.
+5. **Feche o mês.** Toque em **Fechar mês** e guarde o que sobrou em uma caixinha.
 
 ---
 
-## 3. Regras de negócio
+## 2. Entenda o seu dinheiro
 
-### 3.1 Valores e arredondamento
+### 2.1 Suas contas
 
-- Todo valor é guardado em **centavos inteiros**; a formatação (R$ 1.234,56) só acontece na tela (ADR-005).
-- Contas que dão fração de centavo arredondam para o centavo mais próximo, e meio centavo vai para cima. Ex.: 10% de R$ 1.234,55 = R$ 123,455 → **R$ 123,46** (ADR-005).
-- Nada que é calculado fica guardado: saldos, faturas, valores de itens em %, orçamento e projeção são refeitos a partir dos lançamentos e do plano (ADR-007, ADR-025).
-- Os meses aparecem como "dez/2026".
+| Conta | O que é |
+| --- | --- |
+| **Conta corrente** | A sua conta pessoal no banco. É dela que saem seus gastos e contas. |
+| **Conta PJ** | A conta da empresa. Recebe o que a empresa fatura e paga os custos dela. |
+| **Caixinhas** | Dinheiro guardado para um objetivo, como uma reserva de emergência. |
+| **Cartões** | Seus cartões de crédito. |
 
-### 3.2 Recorrências (itens do mês)
+**Saldo** é quanto há em uma conta agora.
 
-Um item do plano pode ser **todo mês** ou **só uma vez** (avulso). O recorrente tem mês inicial e, se quiser, mês final; sem mês final, repete para sempre (ADR-006).
+Você informa o saldo só quando cadastra a conta. Depois, ele muda sozinho a cada entrada e saída que você registra. Se ficar diferente do banco, use **Conferir saldo** (ver 2.8).
 
-**Qual valor vale em um mês** (ADR-006):
+Cada conta tem uma cor, para você reconhecer mais rápido. Você pode trocar a cor em **Editar**.
 
-1. o valor alterado **só naquele mês**, se houver;
-2. senão, a alteração "a partir de" mais recente até aquele mês;
-3. senão, o valor padrão.
+### 2.2 De onde vem a sua renda
 
+**Receita do CNPJ** é o que a empresa fatura.
 
-| Ação (tocando no valor)        | O que muda                                                                                                                                                 |
-| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Só este mês**                | Só o mês escolhido.                                                                                                                                      |
-| **A partir deste mês**          | Este mês e os seguintes, até a próxima alteração já registrada. Meses que têm valor "só este mês" continuam com ele. Meses anteriores não mudam. |
-| **Encerrar a partir deste mês** | O item deixa de aparecer deste mês em diante; os anteriores ficam. Não vale no próprio mês inicial do item.                                            |
+**Custos do CNPJ** são o que a empresa paga, como impostos e contador.
 
-- Item recorrente não é apagado, só encerrado. Avulso tem **Excluir**; se já estava pago, o lançamento na conta é desfeito junto (ADR-021).
-- Renomear um item recorrente muda o nome em todos os meses (ADR-021).
-- Contas fixas e outras saídas podem ter **dia de vencimento** (1 a 31). Dia que não existe no mês vale como o último dia. O vencimento é definido na criação e ainda não pode ser trocado (ADR-038).
-- Editar um mês nunca muda outro; mudanças de valor valem sempre "a partir de um mês" (ADR-006).
-- **Marcar como pago ou recebido** cria o lançamento na conta, com o valor daquele momento e a data de hoje. Mudar o valor depois não muda o lançamento: desmarque e marque de novo (ADR-017, ADR-018).
+**Pró-labore** é o seu "salário" pago pela empresa. Ele conta como um custo da empresa.
 
-### 3.3 Itens percentuais (ex.: dízimo)
+**Lucro do CNPJ** é o que sobra: receitas menos custos. No app, ele aparece como **Saldo final previsto**.
 
-Um item **recorrente** de custo do CNPJ ou de saída pessoal pode ser um **valor fixo** ou um **% de uma base** (ADR-026).
+**Renda pessoal** é o que é seu no mês: pró-labore mais lucro. É com ela que você faz o plano.
 
+Exemplo:
 
-| Tipo de item                                       | Bases possíveis               |
-| -------------------------------------------------- | ------------------------------ |
-| Custo do CNPJ                                      | Receita do CNPJ                |
-| Despesa fixa ou outra saída                       | Lucro do CNPJ ou Renda pessoal |
-| Receita do CNPJ, entrada pessoal e qualquer avulso | Só valor fixo                 |
+| Linha | Valor |
+| --- | --- |
+| Receita do CNPJ | R$ 10.000,00 |
+| Custos, com R$ 1.000,00 de pró-labore | R$ 3.000,00 |
+| **Lucro do CNPJ** (10.000 − 3.000) | **R$ 7.000,00** |
+| **Renda pessoal** (1.000 + 7.000) | **R$ 8.000,00** |
 
-- **Valor do mês** = % × base daquele mês. Se a base for negativa (prejuízo), o valor é R$ 0,00. Quando a base muda, o item muda junto.
-- Exemplos: imposto de 6% sobre receita de R$ 10.000,00 = **R$ 600,00**; dízimo de 10% sobre renda pessoal de R$ 8.000,00 = **R$ 800,00**.
-- Se a base mudar depois de o item estar pago, o lançamento na conta continua com o valor pago, mas a linha do mês passa a mostrar o valor recalculado. Para acertar a conta, desmarque e marque de novo.
-- Não existe "Só este mês" com outro valor. Há **Pular este mês** (vale R$ 0,00 só naquele mês; "Voltar a calcular este mês" desfaz) e **Alterar % a partir deste mês** (ADR-026).
-- Fixo ou %, e a base, são escolhidos na criação e não mudam.
-- Não há dízimo pronto no app: quem quiser cria um item em % em *Mês → Saídas* (ADR-026).
+Esses valores são os **previstos**. Eles contam mesmo antes de o dinheiro cair.
 
-### 3.4 Plano por grupos (orçamento)
+**Entrada pessoal** é dinheiro que cai direto na sua conta, sem passar pela empresa, como um reembolso. Ela aumenta o saldo da conta, mas não entra na renda pessoal nem no plano.
 
-**Base** = renda pessoal prevista do mês (ADR-027).
+**Distribuição de lucro** é quando você passa dinheiro da Conta PJ para a sua conta corrente. Você pode fazer várias no mês, até o limite do que há na Conta PJ.
 
-**Grupos iniciais** (ADR-030):
+### 2.3 Cartões
 
+A **fatura** é a conta do cartão que você paga todo mês.
 
-| Grupo     | Padrão     | Previsto                               | Pago                             |
-| --------- | ----------- | -------------------------------------- | -------------------------------- |
-| Fixos     | 30,6%       | itens de saída do grupo               | itens marcados como pagos        |
-| Cartões  | 12,6%       | faturas que vencem no mês             | pagamentos dessas faturas        |
-| Dia a dia | R$ 6.000,00 | o próprio envelope                    | gasto do dia a dia               |
-| Poupança | 35,2%       | o próprio valor destinado (é a meta) | depósitos nas caixinhas no mês |
-| Outros    | 0%          | itens de saída do grupo               | itens marcados como pagos        |
+O **dia de fechamento** é o dia em que a fatura para de receber compras. O **dia de vencimento** é o prazo para pagar.
 
-Para cada grupo (ADR-027):
+**Em qual fatura a compra entra:**
 
-- **Destinado**: o quanto o plano separa para ele.
-- **Previsto**: o quanto ele já tem de compromisso.
-- **Pago**: o que já saiu.
-- **Sobra** = destinado − previsto. Se o previsto passa do destinado, aparece "▲ R$ X acima do destinado".
+- Compra **antes** do dia de fechamento: entra na fatura que fecha neste mês.
+- Compra **no dia do fechamento ou depois**: entra na próxima.
 
-**Padrão e valor do mês** (ADR-030):
+O app chama cada fatura pelo mês em que ela **vence**.
 
-- O padrão de cada grupo é em % da renda (uma casa decimal) ou em R$. Em R$, não muda quando a renda muda.
-- Um mês sem ajuste segue o padrão. Ao salvar um ajuste (ou usar "Mandar para a Poupança"), o mês passa a ter valores próprios para **todos** os grupos e deixa de acompanhar o padrão, até você tocar em **Usar o planejamento padrão**.
-- Dá para criar, renomear e arquivar grupos de itens (ex.: "Viagens"). Cartões, Dia a dia e Poupança não podem ser arquivados.
-- O grupo de uma saída é escolhido ao criar o item e ainda não pode ser trocado. Item sem grupo, ou com grupo arquivado, cai em Fixos (despesa fixa) ou Outros (outra saída).
+Exemplo: seu cartão fecha no dia 25 e vence no dia 5.
 
-**O mês fecha em centavos** (ADR-043):
+| Quando você comprou | Quando a fatura fecha | Quando vence | Nome no app |
+| --- | --- | --- | --- |
+| 24/12/2026 (antes do fechamento) | 25/12 | 05/01 | Fatura de **jan/2027** |
+| 25/12/2026 (no dia do fechamento) | 25/01 | 05/02 | Fatura de **fev/2027** |
 
-- O mês está completo quando a soma dos destinados é **igual à renda pessoal até o centavo**. O que vale são os reais; a porcentagem é só exibição. Um grupo definido em R$ mostra a % com duas casas.
-- Quando as porcentagens e valores digitados fecham 100% exatos mas o arredondamento deixa um centavo sobrando ou faltando, o app põe a diferença na Poupança (ou, se ela estiver em R$, no maior grupo em %).
-- Na tela de ajuste, o total mostra um destes:
-  - "Total 100,0% · R$ 0,00 sem destino" (pode salvar);
-  - "▲ Sobram R$ X sem destino";
-  - "▲ Faltam R$ X: o destinado passa da renda pessoal".
-- **Salvar** só funciona com o mês completo. Sem renda pessoal positiva não há o que salvar.
+Um dia de diferença na compra muda um mês no pagamento. O app mostra em qual fatura a compra vai entrar antes de você salvar.
 
-**Atalhos**
+**Parcelas.** Uma compra pode ter de 1 a 24 parcelas, uma em cada fatura. Se a divisão não for exata, a diferença fica na primeira. Exemplo: R$ 100,00 em 3 vezes vira R$ 33,34, R$ 33,33 e R$ 33,33.
 
+**Pagar a fatura não é um gasto novo.** O gasto já contou quando você anotou a compra. O pagamento só tira o dinheiro da conta corrente para quitar o cartão.
 
-| Botão                                      | Onde                                                                  | O que faz                                                                                                                                            |
-| ------------------------------------------- | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Completar** / **Completar com Poupança** | Ajuste do mês, quando o total não fecha                             | Define a Poupança em R$ = renda pessoal − os outros grupos (nunca abaixo de zero). Também reduz a Poupança se o plano passou da renda (ADR-043). |
-| **Cobrir faltas (sai da Poupança)**        | Ajuste do mês, quando algum grupo tem previsto maior que o destinado | Sobe cada um desses grupos até o previsto e tira o mesmo total da Poupança, nunca abaixo de zero (ADR-030).                                        |
-| **Mandar para a Poupança**                 | Aba Plano, ao lado de "Sem destino: R$ X"                             | Soma o que está sem destino à Poupança e salva na hora (ADR-030).                                                                                 |
+### 2.4 Dia a dia e ritmo semanal
 
-Se o destinado passar da renda, a aba Plano mostra "▲ Destinado passa da renda pessoal em R$ X". Poupança abaixo do padrão aparece como "Abaixo da meta".
+**Dia a dia** são os gastos comuns, como mercado, farmácia e transporte.
 
-Exemplo: renda pessoal de R$ 8.000,00; Fixos 30,6% = 2.448,00; Cartões 12,6% = 1.008,00; Dia a dia 2.000,00; Outros 0. Tocar em **Completar** define a Poupança em **R$ 2.544,00**, e o mês fecha.
+No plano, você separa um valor do mês para eles. O app chama esse valor de **envelope**.
 
-### 3.5 Conta PJ (receitas, custos, pró-labore e distribuições)
+Só descontam do envelope os gastos **à vista** (débito ou Pix) anotados no **+ Gasto**. Compras no cartão contam na fatura, não aqui.
 
+**Ritmo semanal** é o envelope dividido pelas semanas do mês. Assim você percebe cedo se está gastando demais.
 
-| Lançamento                       | Efeito (ADR-031)                                               |
-| --------------------------------- | -------------------------------------------------------------- |
-| Receita do CNPJ recebida          | Entra na**Conta PJ**.                                          |
-| Custo do CNPJ pago                | Sai da**Conta PJ**.                                            |
-| Pró-labore recebido              | **Transferência**: sai da Conta PJ e entra na conta corrente. |
-| Distribuição de lucro           | **Transferência** da Conta PJ para a conta corrente.          |
-| Entrada pessoal recebida          | Entra na conta corrente (ADR-017).                             |
-| Despesa fixa ou outra saída paga | Sai da conta corrente (ADR-018).                               |
+A semana vai de segunda a domingo. A primeira e a última semana do mês costumam ser mais curtas, e por isso têm um limite menor.
 
-- Desmarcar um item apaga o lançamento; numa transferência, os dois lados.
-- Sem Conta PJ, marcar um item do CNPJ é recusado: "Cadastre a Conta PJ em Contas para registrar receitas, custos e distribuições." O pró-labore e as distribuições também precisam da conta corrente.
-- **Distribuições**: quantas quiser no mês, de qualquer valor, desde que caibam no saldo da Conta PJ. São editadas e excluídas só em *Mês → Entradas*.
-- **Valor sugerido** ao registrar = o menor entre o saldo da Conta PJ e o lucro do mês ainda não distribuído (nunca abaixo de zero). O pró-labore não conta nessa sugestão.
-- **Já distribuído no mês** = pró-labore recebido + distribuições, isto é, tudo o que foi da Conta PJ para a conta corrente no mês (ADR-040).
-- Distribuir não muda o plano: lucro, renda pessoal e orçamento continuam os previstos.
+Exemplo: em dezembro de 2026, com um envelope de R$ 6.000,00:
 
-Exemplo: a Conta PJ começa zerada, recebe R$ 10.000,00, paga R$ 2.000,00 de custos e R$ 1.000,00 de pró-labore. Sobram R$ 7.000,00 nela. Depois de distribuir R$ 4.000,00, a Conta PJ fica com **R$ 3.000,00** e a conta corrente terá recebido **R$ 5.000,00**.
+| Semana | Dias | Quanto dá para gastar |
+| --- | --- | --- |
+| 01 a 06/12 | 6 | R$ 1.161,29 |
+| 07 a 13/12 | 7 | R$ 1.354,84 |
+| 14 a 20/12 | 7 | R$ 1.354,84 |
+| 21 a 27/12 | 7 | R$ 1.354,84 |
+| 28 a 31/12 | 4 | R$ 774,19 |
+| **Mês** | 31 | **R$ 6.000,00** |
 
-### 3.6 Cartões
+Na semana de 07 a 13/12:
 
-Cartões de crédito.
+- Se você gastar R$ 1.100,00, o app mostra **Dentro do ritmo**.
+- Se você gastar R$ 1.500,00, o app mostra **Acima do ritmo em R$ 145,16**.
 
-**Em qual fatura cai uma compra.** Vale a **data da compra** (ADR-022, ADR-042):
+O que sobra ou falta em uma semana não muda o limite das outras.
 
-- **antes** do dia de fechamento: entra na fatura que fecha naquele mês;
-- **no dia do fechamento ou depois**: entra na fatura que fecha no mês seguinte;
-- se o mês não tem o dia de fechamento (ex.: dia 31 em fevereiro), ele fecha no último dia.
+### 2.5 Despesas fixas
 
-**A fatura leva o nome do mês do vencimento:** se o dia do vencimento é maior que o do fechamento, vence no mesmo mês em que fecha; senão, no mês seguinte.
+**Despesa fixa** é uma conta que volta todo mês.
 
-Exemplo: cartão que fecha dia 25 e vence dia 5.
+Você escolhe como o valor dela é definido:
 
-- Compra em 24/12/2026 → fecha em 25/12 → fatura de **jan/2027** (vence 05/01).
-- Compra em 25/12/2026 → fecha em 25/01 → fatura de **fev/2027** (vence 05/02).
+| Tipo | Como funciona | Exemplo |
+| --- | --- | --- |
+| **Fixo** | Você digita o valor. | Financiamento: R$ 1.500,00. Academia: R$ 100,00. |
+| **% de…** (porcentagem) | O app calcula o valor todo mês. | 10% da renda. |
 
-Antes de salvar, o app mostra "Entra na fatura de … (vence …)" (ADR-042).
+Na porcentagem, você escolhe sobre o que calcular: a **Renda pessoal** ou o **Lucro do CNPJ**.
 
-**Parcelas** (ADR-008, ADR-022):
+Exemplo de uma despesa de 10% da renda pessoal:
 
-- De 1 a 24, uma por fatura, a partir da fatura da data da compra.
-- Os centavos que sobram da divisão vão para a **primeira** parcela.
-- Exemplo (fecha dia 5, vence dia 12): R$ 100,00 em 3× em 06/12/2026 → jan/2027 **R$ 33,34**, fev/2027 R$ 33,33, mar/2027 R$ 33,33.
-- Uma compra parcelada é editada ou excluída inteira.
+| Renda pessoal do mês | Valor da despesa |
+| --- | --- |
+| R$ 8.000,00 | R$ 800,00 |
+| R$ 9.000,00 | R$ 900,00 |
 
-**Qual fatura aparece em cada mês** (ADR-045). Início, Contas, *Mês → Cartões* e "A pagar" mostram a fatura que **vence no mês selecionado**, não a que está aberta hoje. Com o cartão do exemplo (fecha 25, vence 5), em dez/2026 aparece a fatura que vence em 05/12, fechada em 25/11. Sem nada lançado nela: R$ 0,00 e "Sem registro".
+Se o resultado tiver fração de centavo, o app arredonda para o centavo mais próximo.
 
-**Pagar a fatura é uma transferência, não um gasto** (ADR-008, ADR-022). O dinheiro sai da conta corrente e abate a fatura; as compras já contaram quando foram lançadas. Dá para pagar em partes, nunca mais do que falta. Um pagamento ainda não pode ser desfeito pelo app.
+Se a base do cálculo ficar negativa (um prejuízo), a despesa vale R$ 0,00.
 
-**Faturas já existentes** (ADR-023, ADR-024): o valor que o banco já mostrava de compras feitas antes do app, digitado no detalhe do cartão. Um por cartão e por mês; aparece como "Parcelas anteriores" e as compras novas somam a ele.
+A porcentagem também serve para **Outras saídas** e para custos da empresa. Um imposto de 6% sobre uma receita de R$ 10.000,00 dá R$ 600,00.
 
-**Editar e excluir cartão** (ADR-024): mudar os dias de fechamento ou vencimento não move as compras já lançadas. "Excluir" apaga um cartão sem lançamentos; com lançamentos, o cartão é arquivado: some de Contas, de *Mês → Cartões* e do **+ Gasto**, e o histórico fica guardado.
+**Mudar um valor** não mexe nos meses que já passaram:
 
-### 3.7 Ajustes de conciliação
+- **Só este mês**: muda apenas o mês que você está vendo. Ex.: a academia cobrou uma taxa extra.
+- **A partir deste mês**: muda este e os próximos. Ex.: a academia reajustou o preço. Um mês que você já tinha ajustado sozinho continua como está.
+- **Encerrar a partir deste mês**: a conta some deste mês em diante. Ex.: você cancelou a academia.
 
-- **Conferir saldo** (conta corrente e Conta PJ): informe o saldo real do banco; o app lança a diferença como ajuste (ADR-009, ADR-031).
-- **Informar fatura real** (cartões): o mesmo, para uma fatura (ADR-009).
-- O saldo nunca é digitado por cima: ele só muda por lançamentos (ADR-007).
-- No extrato, só os lançamentos feitos à mão (gastos do dia a dia e ajustes) podem ser editados ou excluídos. Os que vieram do plano mostram "Gerado pelo item <nome> do Mês" e são desfeitos por lá (ADR-021).
+Em uma despesa por porcentagem, você pode **Alterar % a partir deste mês** ou **Pular este mês**.
 
-### 3.8 Dívidas (fora do cartão)
+Depois que você marca uma conta como paga, o valor dela fica guardado como foi pago. Mudanças posteriores não alteram esse valor.
 
-- Cadastro: nome, credor, valor original, mês de início e, se quiser, valor e número de parcelas (só informativos) (ADR-033).
-- **Saldo devedor** = o saldo informado mais recente (um por mês, copiado do extrato do banco); sem nenhum, o valor original.
-- **% pago** = (original − devedor) ÷ original, entre 0% e 100%.
-- **Ritmo**: redução média por mês nos últimos 6 saldos informados, e a previsão de quitação. Precisa de pelo menos 2 saldos e de o saldo estar caindo.
-- Para registrar pagamentos, escolha a **Dívida vinculada** ao criar a despesa fixa ou saída (não dá para vincular depois). Pagar o item lança a despesa na conta corrente e o pagamento aparece na dívida. O saldo devedor **não** muda sozinho.
-- Dívida com saldo zero pode ser arquivada ("Quitadas").
+### 2.6 O plano do mês
 
-### 3.9 Backup
+O plano divide a sua renda pessoal em partes, chamadas **grupos**. Você começa com estes:
 
-- Em *Mais → Backup*: **Fazer backup no Google Drive** (pasta "PJ&PF – Backups") ou **Baixar no aparelho**. É um arquivo com todos os dados do lar, e os dois contam como o backup da semana (ADR-034).
-- No computador (tela de 1024px ou mais), na primeira abertura de uma semana (segunda a domingo) sem backup, aparece "Backup semanal". "Agora não" vale até fechar a aba e deixa um aviso no Início. No celular não há lembrete.
-- Se algo falhar (janela do Google bloqueada, sem internet, tempo esgotado), o app avisa e oferece baixar o arquivo.
-- O app só enxerga no Drive os arquivos que ele mesmo criou.
-- Também há um comando no computador, `npm run backup`. Restaurar é só por comando (`npm run restore`), num projeto **vazio**, com os mesmos usuários recriados com os mesmos e-mails.
-- O arquivo tem dados reais: guarde em lugar privado.
+| Grupo | O que entra | Valor inicial |
+| --- | --- | --- |
+| **Fixos** | Contas que voltam todo mês | 30,6% da renda |
+| **Cartões** | Faturas que vencem no mês | 12,6% da renda |
+| **Dia a dia** | O envelope dos gastos comuns | R$ 6.000,00 |
+| **Poupança** | O que você quer guardar | 35,2% da renda |
+| **Outros** | Gastos que não cabem nos demais | 0% |
 
-### 3.10 Segurança: saída automática e ocultar valores
+Você pode mudar esses valores. Cada um pode ser em **%** ou em **R$**.
 
-- Depois de **15 minutos** sem uso, o app sai da conta. O mesmo ao voltar para a aba após mais de 15 minutos fora. Não dá para desligar (ADR-028). Uma aba aberta só para ler a Ajuda não encerra a sessão (ADR-046).
-- O ícone de **olho** troca todos os valores por "R$ •••••". A escolha vale só para o aparelho. Os campos em que você está digitando continuam visíveis (ADR-028).
+Para cada grupo, o app mostra:
+
+- **Destinado**: quanto você separou.
+- **Previsto**: quanto o grupo já tem de compromisso.
+- **Pago**: quanto já saiu.
+- **Sobra**: destinado menos previsto.
+
+**O plano precisa fechar em 100%.** Toda a renda precisa ter um destino, e você não pode distribuir mais do que ganha. O botão **Completar** faz essa conta por você: ele ajusta a Poupança com o que resta.
+
+Exemplo: sua renda é de R$ 8.000,00.
+
+| Grupo | Você escolheu | Dá | Depois de **Completar** |
+| --- | --- | --- | --- |
+| Fixos | 30,6% | R$ 2.448,00 | R$ 2.448,00 |
+| Cartões | 12,6% | R$ 1.008,00 | R$ 1.008,00 |
+| Dia a dia | R$ 2.000,00 | R$ 2.000,00 | R$ 2.000,00 |
+| Outros | 0% | R$ 0,00 | R$ 0,00 |
+| Poupança | 35,2% | R$ 2.816,00 | **R$ 2.544,00** |
+| **Total** | | R$ 8.272,00 | **R$ 8.000,00** |
+
+Antes, o app avisa que faltam R$ 272,00, e o botão **Salvar** fica desligado.
+
+Depois de **Completar**, o total mostra 100,0% e você pode salvar. Como a Poupança ficou menor do que a meta, o app também avisa isso.
+
+### 2.7 Saldo econômico, saldo da conta e saldo projetado
+
+São três números diferentes. Cada um responde a uma pergunta.
+
+| Número | Pergunta | Onde aparece |
+| --- | --- | --- |
+| **Saldo econômico** | Meu plano cabe na minha renda? | Topo do Início e fim de **Mês → Plano** |
+| **Saldo da conta** | Quanto tenho no banco agora? | Início, Contas e **Mês → Entradas** |
+| **Saldo projetado** | Quanto vai sobrar no fim do mês? | Início e topo de **Mês → Plano** |
+
+**Saldo econômico** é a renda pessoal menos tudo o que está previsto no mês, pago ou não.
+
+Exemplo:
+
+| Linha | Valor |
+| --- | --- |
+| Renda pessoal | R$ 8.000,00 |
+| − Fixos | R$ 2.500,00 |
+| − Cartões | R$ 1.200,00 |
+| − Dia a dia | R$ 2.000,00 |
+| − Poupança | R$ 1.500,00 |
+| **Saldo econômico** | **R$ 800,00** |
+
+Seu plano cabe na renda e ainda sobram R$ 800,00.
+
+**Saldo da conta**, no mesmo dia, pode ser R$ 3.500,00. É o que está no banco agora. Parte desse dinheiro já tem destino.
+
+**Saldo projetado** parte do saldo de hoje e considera o que ainda vai entrar e sair:
+
+| Linha | Valor |
+| --- | --- |
+| Saldo atual da conta corrente | R$ 3.500,00 |
+| + Entradas a receber (pró-labore e lucro) | R$ 4.000,00 |
+| − Saídas a pagar (contas e faturas) | R$ 3.700,00 |
+| − Dia a dia restante (gastou 500 de 2.000) | R$ 1.500,00 |
+| − Poupança a transferir (guardou 500 de 1.500) | R$ 1.000,00 |
+| **Saldo projetado no fim do mês** | **R$ 1.300,00** |
+
+Se o resultado for negativo, o app mostra **Vai faltar** e o valor.
+
+### 2.8 Não identificado
+
+É normal esquecer de anotar algum gasto. Aí o app e o banco mostram valores diferentes.
+
+Para acertar, use **Conferir saldo** (nas contas) ou **Informar fatura real** (nos cartões). Você digita o valor que o banco mostra. O app registra a diferença como **Não identificado**.
+
+Exemplo: o app mostra R$ 3.500,00 e o banco mostra R$ 3.420,00. O app registra R$ 80,00 como não identificado, e o saldo fica igual ao do banco.
+
+O Início mostra o total do mês, somando a conta corrente e os cartões. A Conta PJ não entra nessa soma. O quadro fica destacado quando o total passa de 5% do envelope do dia a dia.
 
 ---
 
-## 4. Telas
+## 3. Tela por tela
 
-No celular, o menu fica embaixo (Início, Mês, Contas, Relatórios, Mais), o olho no topo e o botão **+ Gasto** flutua no canto. No computador, tudo isso fica numa barra no topo, com o link **Ajuda** ao lado do olho (ADR-038, ADR-046).
+### 3.1 Início
 
-### 4.1 Início
+#### Para que serve
 
-Resumo do mês escolhido. Abaixo do menu (ou na barra do topo): seletor de mês e a pílula **Saldo econômico**. O ⓘ dela abre "Por que seu saldo está assim" (ADR-044).
+Para ver como está o mês em uma olhada.
 
-Blocos, nesta ordem (ADR-038):
+#### O que aparece
 
-1. **Conta corrente**: saldo; **Conferir saldo** (leva a Contas); **Projeção no fim do mês** (leva a *Mês → Plano*); gráfico do saldo no mês; barra do **Dia a dia** com gasto, envelope e dias restantes; logo abaixo, o **ritmo semanal** (ver 2.4): "Esta semana", com **Ver semanas**. Em um mês passado ou futuro, aparece só a lista das semanas.
-2. **Para onde foi o dinheiro**: gastos por categoria em **Dia a dia** (padrão), **Cartões** (cada parcela no mês da fatura) ou **Tudo**. Mostra as 6 maiores e junta o resto em "Outras". Contas fixas, pagamentos de fatura, transferências, ajustes e faturas já existentes não entram (ADR-039).
-3. **A pagar**: despesas fixas, outras saídas e faturas do mês ainda não pagas, por vencimento, com "Atrasado", "Vence hoje" ou "Vence em N dias". Itens sem vencimento ficam no fim, como "Sem data". **Ver no Mês** leva a Saídas.
-4. **A receber**: **Para você** = pró-labore a receber + lucro ainda não distribuído. Lista as receitas do CNPJ e o pró-labore pendentes (a receita do CNPJ não entra no total "Para você"). O quadro **Conta PJ · disponível para distribuir** mostra quanto dá para tirar agora, com o botão **Distribuir** (em mês fechado, um link para Entradas).
-5. **Cartões**: por cartão, a fatura que vence no mês, o status (Aberta, Fechada, Paga ou "Sem registro") e barras dessa fatura e das 5 seguintes. **Comprometido nos próximos 6 meses** soma o que falta pagar nessas 6 faturas, de todos os cartões. **Ver todas as faturas** leva a Contas (ADR-045).
-6. **Planejamento**: uma barra por grupo (preenchimento = pago, traço = previsto, fim = destinado). Ao lado: "sobra" (no Dia a dia, destinado − gasto), "a transferir" (Poupança) ou "—"; "▲ faltam R$ X" quando o previsto passa do destinado e "▲ passou R$ X" quando o pago passa.
-7. **Caixinhas**: saldo e meta de cada uma; abaixo, o **Não identificado no mês** (ADR-036).
+No topo ficam o mês e o **Saldo econômico**. Abaixo vêm estes blocos:
 
-Se faltar alguma conta, uma linha leva a Contas. Em meses anteriores ao primeiro mês com dados, a pílula e o Planejamento mostram "Sem dados neste mês" (ADR-045). No computador, o aviso "Backup da semana pendente" aparece acima de tudo (ADR-034).
+- **Conta corrente**: o saldo, a projeção do fim do mês, quanto você já gastou do Dia a dia e o ritmo da semana.
+- **Para onde foi o dinheiro**: seus gastos por categoria. Escolha **Dia a dia**, **Cartões** ou **Tudo**. Contas fixas e pagamentos de fatura não entram aqui.
+- **A pagar**: contas e faturas do mês que faltam pagar, na ordem do vencimento. As atrasadas aparecem marcadas.
+- **A receber**: o que ainda falta entrar. **Para você** soma o pró-labore e o lucro que você ainda não retirou.
+- **Cartões**: a fatura que vence no mês, as dos meses seguintes e quanto você já deve nos próximos 6 meses.
+- **Planejamento**: uma barra por grupo. A parte preenchida é o que foi pago, o traço é o previsto e o fim da barra é o destinado.
+- **Caixinhas**: quanto há em cada uma e quanto falta para a meta.
+- **Não identificado no mês**: aparece só quando há diferença com o banco.
 
-### 4.2 Mês
+#### Como fazer
 
-Seletor de mês e quatro abas: **Entradas**, **Saídas**, **Cartões** e **Plano**. Cada aba tem a cor e o nome de onde o dinheiro se move: Entradas = Conta PJ; Saídas = conta corrente; Cartões = neutra, com cada cartão na sua cor; Plano = verde (ADR-041).
+**Entender o seu saldo econômico:**
 
-- **Entradas**
-  - Resumo: saldos da **Conta PJ** e da **Conta corrente**; **Saldo final previsto**, **Renda pessoal** e **Já distribuído no mês**, cada um com ajuda (ⓘ).
-  - **CNPJ**: Receitas, Custos (o pró-labore vem identificado) e **Distribuições de lucro**, com **Registrar distribuição**.
-  - **Pessoa física**: Entradas pessoais.
-  - Em cada lista: marcar como recebido ou pago, tocar no valor para editar, **Adicionar**.
-- **Saídas**: totais **Previsto** e **Pago**; listas **Fixas** e **Outras saídas** (ADR-018, ADR-030).
-- **Cartões**: total das faturas do mês e quanto falta pagar; por cartão, a fatura que vence no mês, **Informar fatura real**, **Pagar fatura** e **Ver compras** (ADR-045).
-- **Plano**
-  - **Projeção do fim do mês** (ADR-025, ver 2.3).
-  - Os grupos, com destinado, previsto, pago e sobra; "Sem destino" com **Mandar para a Poupança**.
-  - **Saldo econômico**.
-  - **Ajustar este mês**: % e R$ lado a lado por grupo, total em centavos, **Completar**, **Cobrir faltas** e, se o mês tiver valores próprios, **Usar o planejamento padrão** (ADR-030, ADR-043).
+1. Toque no **ⓘ** ao lado de **Saldo econômico**.
+2. Leia o que mais pesa no mês.
+3. Toque em **Ver plano do mês** para ajustar.
 
-**Fechar mês** (ao lado do seletor, ADR-032) mostra:
+**Ver o ritmo de cada semana:**
 
-- **Falta pagar** (despesas fixas e outras saídas pendentes), com **Ver os itens**;
-- **Poupança**: destinado, já transferido e falta transferir;
-- **Sobra além do plano** (o saldo econômico, quando positivo);
-- **Valor a mover para a caixinha**, sugerido como "falta transferir" + sobra, que você pode mudar;
-- a **Caixinha** (sugere a primeira abaixo da meta; senão "Excedente"; senão a primeira).
+1. No bloco **Conta corrente**, toque em **Ver semanas**.
+2. Confira o gasto e o limite de cada uma.
 
-**Transferir e fechar** faz o depósito e fecha; **Fechar sem transferir** só fecha. Se o valor for maior que o saldo da conta corrente, aparece um alerta, sem bloquear.
+Em um mês passado ou futuro, a lista das semanas já aparece aberta.
 
-Um mês fechado mostra "Fechado" e **Reabrir mês**, e bloqueia alterações nas abas (ajuda e links funcionam). Reabrir não muda nenhum dado e mantém a transferência feita. O bloqueio é só da tela Mês: Contas e **+ Gasto** ainda aceitam lançamentos nesse mês (ADR-040).
+**Retirar lucro da empresa:**
 
-**+ Gasto** (de qualquer tela, ADR-044):
+1. No bloco **A receber**, toque em **Distribuir**.
+2. Confira o valor sugerido e a data.
+3. Toque em **Salvar**.
 
-- **Pago com**: **À vista** (débito ou Pix, com a data de hoje) ou um cartão.
-- Valor e categoria (as mais usadas nos últimos 90 dias aparecem primeiro). Descrição é opcional; sem ela, vale o nome da categoria (ADR-020).
-- Com cartão: data da compra (hoje, mas pode mudar), parcelas e a prévia da fatura (ADR-042).
-- **Salvar e lançar outro** mantém a conta ou cartão, a data e a categoria; **Salvar e fechar** encerra.
-- No celular há um teclado numérico; no computador, o valor é digitado num campo.
+### 3.2 Novo gasto (botão + Gasto)
 
-### 4.3 Contas
+#### Para que serve
 
-O seletor de mês escolhe quais faturas e extratos aparecem; os saldos são sempre os de agora. Cada conta tem sua cor, **Editar** e **Ver extrato (N)** (ADR-041).
+Para anotar um gasto na hora, em qualquer tela.
 
-Nesta ordem:
+#### O que aparece
 
-- **Conta corrente**: saldo, **Conferir saldo** e extrato. Lançamentos manuais podem ser editados ou excluídos (ADR-021).
-- **Cartões**: a fatura que vence no mês (ADR-045) e **Ver faturas**. No detalhe: **Lançar compra** (abre o + Gasto com o cartão escolhido), a linha das faturas, os lançamentos, **Informar fatura real**, **Pagar fatura**, **Editar** e **Faturas já existentes** (ADR-022, ADR-024, ADR-044).
-- **Caixinhas**: saldo, meta, **Resgatar** e **Ver movimentos**. No detalhe: **Depositar**, **Rendimento** e **Resgatar** (até o saldo, com motivo obrigatório, destacado no histórico).
-- **Conta PJ**: saldo, **Conferir saldo** e extrato. Sem ela: **Cadastrar Conta PJ**, informando o saldo atual no banco (ADR-031).
+- O valor, bem grande.
+- **Pago com**: **À vista** (débito ou Pix) ou um dos seus cartões.
+- As **categorias** (o tipo de gasto, como Supermercado). As que você mais usa vêm primeiro.
+- Uma descrição, se você quiser.
 
-### 4.4 Relatórios
+#### Como fazer
 
-**(em breve)** A tela ainda mostra "Em construção". Planejado: visão do ano, gastos por categoria, onde economizar e metas.
+**Anotar um gasto à vista:**
 
-### 4.5 Mais
+1. Toque em **+ Gasto**.
+2. Digite o valor.
+3. Escolha a categoria.
+4. Toque em **Salvar e fechar**.
 
-- **Dívidas**: em aberto e quitadas; em cada uma, saldo devedor, % pago, ritmo, evolução, saldos informados e pagamentos (ADR-033).
-- **Categorias**: criar, renomear, arquivar e reativar (ADR-020). **(em breve)** marcar como essencial ou supérflua.
-- **Planejamento padrão**: o padrão de cada grupo em % ou R$, com a conversão pela renda do mês escolhido; adicionar, renomear e arquivar grupos (ADR-030).
-- **Backup**: data do último backup, Google Drive, baixar no aparelho e, quando conectado, **Desconectar Google Drive** (ADR-034).
-- **Ajuda** (no celular): este guia (ADR-046).
-- **Sair**.
+O gasto entra com a data de hoje. Se foi em outro dia, mude a data depois, no extrato em **Contas**.
+
+**Anotar uma compra no cartão:**
+
+1. Toque em **+ Gasto**.
+2. Em **Pago com**, escolha o cartão.
+3. Digite o valor.
+4. Se a compra não foi hoje, toque na linha abaixo do valor e mude a **Data da compra**.
+5. Escolha o número de parcelas.
+6. Confira a frase "Entra na fatura de…".
+7. Escolha a categoria.
+8. Toque em **Salvar e fechar**.
+
+Para anotar vários gastos seguidos, use **Salvar e lançar outro**.
+
+### 3.3 Mês: Entradas
+
+#### Para que serve
+
+Para controlar o dinheiro da empresa e o que vem para você.
+
+#### O que aparece
+
+- Os saldos da **Conta PJ** e da **Conta corrente**.
+- **Saldo final previsto**, **Renda pessoal** e **Já distribuído no mês** (tudo o que já foi da empresa para você).
+- **Receitas do CNPJ** e **Custos do CNPJ**.
+- **Distribuições de lucro**.
+- **Entradas pessoais**.
+
+Cada linha mostra se é **Recorrente** (volta todo mês) ou **Avulso** (só uma vez).
+
+#### Como fazer
+
+**Adicionar uma receita, um custo ou uma entrada:**
+
+1. Toque em **Adicionar** no quadro certo.
+2. Digite o nome e o valor.
+3. Escolha **Todo mês** ou **Só uma vez**.
+4. Escolha o mês em que começa.
+5. Toque em **Salvar**.
+
+Se for o seu pró-labore, adicione em **Custos do CNPJ**, escolha **Todo mês** e marque **É o pró-labore**.
+
+**Marcar como recebido ou pago:**
+
+1. Toque no círculo ao lado do item.
+
+O saldo da conta muda na hora. O pró-labore sai da Conta PJ e entra na sua conta corrente. Para desfazer, toque no círculo de novo.
+
+**Registrar uma distribuição de lucro:**
+
+1. Toque em **Registrar distribuição**.
+2. Confira o valor. O app sugere o lucro que falta retirar, até o limite da Conta PJ.
+3. Confira a data.
+4. Toque em **Salvar**.
+
+Para corrigir ou apagar, toque na distribuição na lista.
+
+### 3.4 Mês: Saídas
+
+#### Para que serve
+
+Para controlar as contas que você paga pela conta corrente.
+
+#### O que aparece
+
+- No topo, o total **Previsto** e o total **Pago**.
+- **Fixas**: contas que voltam todo mês.
+- **Outras saídas**: dívidas, presentes, imprevistos.
+
+#### Como fazer
+
+**Adicionar uma conta:**
+
+1. Toque em **Adicionar** em **Fixas** ou em **Outras saídas**.
+2. Digite o nome.
+3. Se for todo mês, escolha o tipo de valor: **Fixo** ou **% de…**.
+4. Digite o valor ou a porcentagem.
+5. Escolha **Todo mês** ou **Só uma vez**.
+6. Se a conta tem fim, desmarque **Sem data de fim** e escolha o último mês.
+7. Se quiser, informe o **Dia do vencimento**. Assim ela aparece em ordem no **A pagar**.
+8. Escolha o **Grupo do plano**.
+9. Toque em **Salvar**.
+
+Escolha com calma o tipo de valor, o dia do vencimento e o grupo. Ainda não dá para mudar depois.
+
+**Pagar uma conta:**
+
+1. Toque no círculo ao lado dela.
+
+O valor sai da conta corrente com a data de hoje. Para desfazer, toque de novo.
+
+**Mudar o valor ou o nome:**
+
+1. Toque no valor.
+2. Faça a mudança.
+3. Escolha **Só este mês** ou **A partir deste mês**.
+4. Toque em **Salvar**.
+
+Um nome novo vale para todos os meses.
+
+**Parar uma conta que voltava todo mês:**
+
+1. Vá até o primeiro mês em que ela não deve aparecer.
+2. Toque no valor.
+3. Toque em **Encerrar a partir deste mês**.
+
+Não dá para encerrar no primeiro mês da conta.
+
+**Apagar uma conta avulsa:**
+
+1. Toque no valor.
+2. Toque em **Excluir** e confirme.
+
+Se ela já estava paga, o dinheiro volta para o saldo.
+
+### 3.5 Mês: Cartões
+
+#### Para que serve
+
+Para ver e pagar as faturas que vencem no mês.
+
+#### O que aparece
+
+- O total das faturas e quanto **Falta pagar**.
+- Um quadro por cartão, com valor, datas e situação.
+
+A situação pode ser:
+
+| Situação | O que quer dizer |
+| --- | --- |
+| **Aberta** | Ainda recebe compras. |
+| **A pagar** | Já fechou e falta pagar. |
+| **Paga em parte** | Você pagou um pedaço. |
+| **Paga** | Está quitada. |
+| **Sem registro** | Nada foi anotado nela. |
+| **Sem lançamentos** | Não há valor a pagar. |
+
+#### Como fazer
+
+**Pagar uma fatura:**
+
+1. Toque em **Pagar fatura**.
+2. Confira o valor. Você pode pagar só uma parte.
+3. Toque em **Pagar fatura** para confirmar.
+
+Confira antes de confirmar: ainda não dá para desfazer um pagamento.
+
+**Acertar o valor com o banco:**
+
+1. Toque em **Informar fatura real**.
+2. Digite o valor que o banco mostra.
+3. Toque em **Conferir**.
+
+**Ver as compras:** toque em **Ver compras**.
+
+### 3.6 Mês: Plano
+
+#### Para que serve
+
+Para decidir para onde vai a sua renda e ver se o mês fecha.
+
+#### O que aparece
+
+- A **Projeção do fim do mês**.
+- Os grupos, com **Destinado**, **Previsto**, **Pago** e **Sobra**.
+- **Sem destino**, quando ainda há renda sem grupo.
+- O **Saldo econômico**.
+
+Em um mês anterior ao seu primeiro registro no app, aparece **Sem dados neste mês**.
+
+#### Como fazer
+
+**Ajustar o plano do mês:**
+
+1. Toque em **Ajustar este mês**.
+2. Em cada grupo, digite a porcentagem ou o valor em reais. O outro campo se atualiza sozinho.
+3. Se o total não fechar, toque em **Completar**.
+4. Toque em **Salvar**.
+
+Esse ajuste vale só para o mês escolhido.
+
+**Cobrir um grupo que está estourado:**
+
+1. Toque em **Ajustar este mês**.
+2. Toque em **Cobrir faltas (sai da Poupança)**.
+3. Confira o total e toque em **Salvar**.
+
+**Guardar o que está sem destino:** toque em **Mandar para a Poupança**. O app salva na hora.
+
+**Voltar ao plano de sempre:**
+
+1. Toque em **Ajustar este mês**.
+2. Toque em **Usar o planejamento padrão**.
+
+### 3.7 Fechar o mês
+
+#### Para que serve
+
+Para encerrar o mês e guardar o que sobrou.
+
+#### O que aparece
+
+- Quanto **Falta pagar**.
+- Quanto você planejou guardar, quanto já guardou e quanto falta.
+- A **Sobra além do plano**.
+- Um valor sugerido para guardar e a caixinha de destino.
+
+O valor sugerido é o que falta guardar mais a sobra.
+
+#### Como fazer
+
+**Fechar:**
+
+1. Em **Mês**, toque em **Fechar mês**.
+2. Confira se ficou algo sem pagar.
+3. Ajuste o valor, se quiser.
+4. Escolha a caixinha.
+5. Toque em **Transferir e fechar**.
+
+Se não quiser guardar nada agora, toque em **Fechar sem transferir**.
+
+**Reabrir:**
+
+1. Vá até o mês fechado.
+2. Toque em **Reabrir mês**.
+
+Um mês fechado não aceita mudanças na tela **Mês**. Mas você ainda consegue anotar coisas nele por **Contas** e pelo **+ Gasto**.
+
+Reabrir não apaga nada. O dinheiro que você guardou continua na caixinha.
+
+### 3.8 Contas
+
+#### Para que serve
+
+Para ver quanto há em cada lugar e o histórico de cada conta.
+
+#### O que aparece
+
+- **Conta corrente**: saldo e **Conferir saldo**.
+- **Cartões**: a fatura que vence no mês escolhido.
+- **Caixinhas**: saldo e meta.
+- **Conta PJ**: saldo e **Conferir saldo**.
+
+Os saldos são sempre os de agora. O seletor de mês muda só os extratos e as faturas. **Extrato** é a lista de tudo o que entrou e saiu.
+
+#### Como fazer
+
+**Ver o extrato:** toque em **Ver extrato**.
+
+**Corrigir um gasto anotado errado:**
+
+1. Abra o extrato da conta corrente.
+2. Toque no gasto.
+3. Mude o que precisar e toque em **Salvar**. Para apagar, toque em **Excluir**.
+
+Se o lançamento veio de um item da tela **Mês**, desfaça por lá.
+
+**Acertar o saldo com o banco:**
+
+1. Toque em **Conferir saldo**.
+2. Digite o saldo que o banco mostra.
+3. Toque em **Conferir**.
+
+**Criar uma caixinha:**
+
+1. Toque em **Criar caixinha** (ou **Nova caixinha**).
+2. Digite o nome e quanto já há nela.
+3. Se quiser, defina uma meta.
+4. Toque em **Salvar**.
+
+**Guardar dinheiro:**
+
+1. Na caixinha, toque em **Ver movimentos**.
+2. Toque em **Depositar**.
+3. Digite o valor e confirme.
+
+O dinheiro sai da conta corrente e entra na caixinha.
+
+**Registrar um rendimento** (os juros que o banco pagou): em **Ver movimentos**, toque em **Rendimento**.
+
+**Tirar dinheiro:**
+
+1. Na caixinha, toque em **Resgatar**.
+2. Digite o valor.
+3. Escreva o motivo.
+4. Toque em **Resgatar**.
+
+O dinheiro volta para a conta corrente. O motivo é obrigatório, para você lembrar por que mexeu na reserva.
+
+Depósitos, rendimentos e resgates ainda não podem ser editados nem apagados.
+
+**Cadastrar um cartão:**
+
+1. Toque em **Cadastrar cartão** (ou **Novo cartão**).
+2. Digite um nome.
+3. Escolha o dia do fechamento e o dia do vencimento.
+4. Toque em **Salvar**.
+
+### 3.9 Tela do cartão
+
+#### Para que serve
+
+Para ver todas as faturas de um cartão e as compras de cada uma. Chegue até ela em **Contas → Ver faturas**.
+
+#### O que aparece
+
+- Os dias de fechamento e vencimento.
+- Uma linha com as faturas, incluindo as que ainda vão vencer.
+- As compras da fatura escolhida.
+- **Faturas já existentes**: valores de compras feitas antes de você usar o app.
+
+#### Como fazer
+
+**Lançar uma compra:** toque em **Lançar compra**.
+
+**Corrigir ou apagar uma compra:**
+
+1. Toque na compra.
+2. Mude e toque em **Salvar**, ou toque em **Excluir**.
+
+Em uma compra parcelada, a mudança vale para todas as parcelas.
+
+**Registrar parcelas antigas:**
+
+1. Em **Faturas já existentes**, toque em **Adicionar fatura**.
+2. Escolha o mês do vencimento.
+3. Digite o total que o banco mostra nessa fatura.
+4. Toque em **Salvar**.
+
+Faça uma por mês. As compras novas somam a esse valor.
+
+**Mudar o cartão:** toque em **Editar**. Mudar os dias não move as compras já anotadas.
+
+**Excluir o cartão:** em **Editar**, toque em **Excluir**. Se o cartão já tem histórico, ele é **arquivado**: some das listas, mas o histórico fica guardado.
+
+### 3.10 Relatórios
+
+#### Para que serve
+
+Vai mostrar a visão do ano e onde dá para economizar.
+
+#### O que aparece
+
+Ainda está em construção. **Em breve.**
+
+#### Como fazer
+
+Por enquanto, não há nada para fazer aqui. Para ver os gastos por categoria, use o bloco **Para onde foi o dinheiro**, no Início.
+
+### 3.11 Mais
+
+#### Para que serve
+
+Para chegar aos ajustes do app.
+
+#### O que aparece
+
+**Dívidas**, **Categorias**, **Planejamento padrão**, **Backup** e **Sair**. No celular, também há a **Ajuda**, com este guia.
+
+#### Como fazer
+
+1. Toque em **Mais**.
+2. Escolha o que quer abrir.
+
+### 3.12 Dívidas
+
+#### Para que serve
+
+Para acompanhar dívidas pagas fora do cartão, como um empréstimo ou um financiamento.
+
+#### O que aparece
+
+- As dívidas **Em aberto** e as **Quitadas**.
+- Em cada uma: quanto falta, quanto já foi pago e os pagamentos feitos.
+- O **Ritmo**: uma previsão de quando a dívida acaba.
+
+#### Como fazer
+
+**Cadastrar uma dívida:**
+
+1. Em **Mais → Dívidas**, toque em **Nova dívida**.
+2. Digite o nome, para quem você deve, o valor original e o mês em que começou.
+3. Toque em **Salvar**.
+
+**Atualizar quanto falta:**
+
+1. Abra a dívida.
+2. Toque em **Atualizar saldo do mês**.
+3. Digite o saldo devedor que aparece no extrato do banco.
+4. Toque em **Salvar**.
+
+Esse número não diminui sozinho quando você paga, porque os juros mudam a conta. Atualize todo mês.
+
+Com dois meses atualizados, e o saldo caindo, a previsão aparece.
+
+**Ligar um pagamento à dívida:** quando criar a conta em **Mês → Saídas**, escolha a dívida em **Dívida vinculada**. Só dá para fazer isso na criação.
+
+**Arquivar uma dívida paga:** quando o saldo chegar a zero, toque em **Arquivar dívida quitada**.
+
+### 3.13 Categorias
+
+#### Para que serve
+
+Para organizar seus gastos por tipo.
+
+#### O que aparece
+
+As categorias em uso e as arquivadas. Você já começa com Supermercado, Farmácia, Transporte, Casa, Lazer e outras.
+
+#### Como fazer
+
+**Criar:**
+
+1. Toque em **Nova categoria**.
+2. Digite o nome e toque em **Salvar**.
+
+**Mudar o nome:** toque na categoria, edite e salve.
+
+**Parar de usar:** toque na categoria e em **Arquivar**. Os gastos antigos continuam com ela. Para trazer de volta, toque em **Reativar**.
+
+### 3.14 Planejamento padrão
+
+#### Para que serve
+
+Para definir o plano que se repete todo mês.
+
+#### O que aparece
+
+Cada grupo com seu valor, em % ou em R$. Ao lado, o app mostra quanto isso dá na renda do mês escolhido.
+
+#### Como fazer
+
+**Mudar o plano padrão:**
+
+1. Em **Mais → Planejamento padrão**, escolha **%** ou **R$** em cada grupo.
+2. Digite os valores.
+3. Toque em **Salvar**.
+
+Meses que você ajustou um por um não mudam.
+
+**Criar um grupo** (por exemplo, "Viagens"):
+
+1. Toque em **Adicionar grupo**.
+2. Digite o nome e o valor.
+3. Toque em **Salvar**.
+
+**Mudar o nome ou arquivar:** toque em **Editar** no grupo. Cartões, Dia a dia e Poupança não podem ser arquivados.
+
+### 3.15 Backup
+
+#### Para que serve
+
+Para guardar uma cópia dos seus dados.
+
+#### O que aparece
+
+A data da última cópia e os botões para fazer uma nova.
+
+#### Como fazer
+
+**Guardar no Google Drive:**
+
+1. Em **Mais**, toque em **Fazer backup no Google Drive**.
+2. Autorize na janela do Google.
+3. Espere a mensagem **Backup salvo**.
+
+O arquivo fica na pasta "PJ&PF – Backups". O app só enxerga os arquivos que ele mesmo criou no seu Drive.
+
+**Guardar no aparelho:** toque em **Baixar no aparelho**.
+
+No computador, o app lembra você uma vez por semana. Se tocar em **Agora não**, fica um aviso no Início.
+
+O arquivo tem todos os seus dados. Guarde em um lugar que só você acessa.
+
+Ainda não há um botão para recuperar os dados de uma cópia. Se precisar, peça ajuda a quem cuida do app.
+
+---
+
+## 4. Segurança e privacidade
+
+**Para entrar**, use seu e-mail e sua senha. As contas são criadas por quem cuida do app.
+
+**Saída automática.** Depois de 15 minutos sem uso, o app pede a senha de novo. Isso protege você se o celular ficar desbloqueado.
+
+**Esconder valores.** Toque no ícone de **olho** para trocar os valores por "R$ •••••". É útil em lugares públicos. O que você está digitando continua visível.
 
 ---
 
 ## 5. Perguntas frequentes
 
 **Por que meu saldo econômico está negativo?**
-O que está previsto no mês passa da renda pessoal. Toque no ⓘ da pílula: o app mostra até três causas, da maior para a menor, como "▲ Cartões: planejado 12,6%, previsto 40,0% (+R$ X)". Ele também aponta a Poupança quando está abaixo da meta: "▲ Poupança: meta 35,2%, destinado 8,0% (−R$ X)". Se nenhuma causa aparecer, confira em *Mês → Plano* se o destinado soma mais que a renda (ADR-044).
 
-**O saldo econômico é positivo, mas a projeção diz "Vai faltar". Por quê?**
-O saldo econômico compara o plano com a renda. A projeção parte do dinheiro que há hoje na conta corrente: se ele está baixo, ou se há uma fatura grande vencendo, pode faltar mesmo com o plano equilibrado (ADR-025, ADR-027).
+Você planejou gastar e guardar mais do que ganha no mês. Toque no **ⓘ** ao lado do saldo para ver o que mais pesa.
 
-**Comprei hoje e a compra caiu na fatura de outro mês. Está certo?**
-Compras feitas no dia do fechamento ou depois vão para a fatura seguinte, e a fatura leva o nome do mês em que vence. Confira os dias do cartão e a data da compra; o app mostra a fatura antes de salvar (ADR-042).
+**O saldo econômico é positivo, mas aparece "Vai faltar". Por quê?**
 
-**Por que o pagamento da fatura não aparece como gasto?**
-Porque cada compra já contou quando foi lançada. O pagamento só leva o dinheiro da conta corrente para o cartão (ADR-008, ADR-022).
+O saldo econômico olha o plano. A projeção olha o dinheiro na conta. Se há pouco no banco hoje, pode faltar mesmo com um plano equilibrado.
 
-**Por que não consigo registrar uma distribuição?**
-Verifique: há uma Conta PJ e uma conta corrente cadastradas? O valor cabe no saldo da Conta PJ? Se as receitas ainda não foram marcadas como recebidas, o saldo dela pode estar menor do que você espera. E o mês não pode estar fechado (ADR-031, ADR-040).
+**Comprei no cartão e a compra foi para outro mês. Está certo?**
 
-**Por que o mês não me deixa editar nada?**
-Ele está fechado. Toque em **Reabrir mês** (ADR-040).
+Provavelmente sim. Compras no dia do fechamento ou depois vão para a fatura seguinte (ver 2.3). Confira a data da compra e os dias do cartão.
 
-**Por que aparece "Sem dados neste mês"?**
-O mês é anterior ao primeiro mês com itens ou lançamentos do lar (ADR-045).
+**Por que o pagamento da fatura não aparece nos gastos?**
 
-**Marquei uma conta como paga com o valor errado. Como corrijo?**
-Desmarque, toque no valor para corrigir e marque de novo. O lançamento na conta é refeito com o valor certo (ADR-018).
+Porque cada compra já foi contada quando você anotou. Contar o pagamento seria contar duas vezes.
+
+**Marquei uma conta como paga com o valor errado. E agora?**
+
+Toque no círculo para desmarcar. Corrija o valor e marque de novo.
+
+**Por que não consigo registrar uma distribuição de lucro?**
+
+Confira se você cadastrou a conta corrente e a Conta PJ. Veja se a Conta PJ tem saldo suficiente: talvez falte marcar uma receita como recebida. E o mês não pode estar fechado.
+
+**Por que não consigo mudar nada no mês?**
+
+Ele está fechado. Toque em **Reabrir mês**.
+
+**Depositei o valor errado na caixinha. Como corrijo?**
+
+Ainda não dá para apagar um depósito. Se depositou a mais, use **Resgatar** com a diferença. Se depositou a menos, faça outro depósito.

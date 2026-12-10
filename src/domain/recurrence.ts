@@ -11,6 +11,10 @@
 // Percent items (ADR-026): the same precedence picks the percent (latest change carrying a
 // percent, else the item's percent); the amount is then computed from the month's base by
 // resolvePercentAmounts (src/domain/percent.ts), unless the month entry sets an amount (0 = skipped).
+//
+// Paid lines (ADR-026, amended): an item marked done whose transaction is known shows the amount
+// that transaction moved, whatever the precedence above says now. A later base change or a
+// "from month X on" edit only reaches lines that are not paid.
 
 import { compareMonths, isBetween, type Month } from './month.ts'
 import { resolvePercentAmounts, type AmountType, type PercentBase } from './percent.ts'
@@ -93,6 +97,18 @@ export type MonthItem = {
   debtId: string | null
   /** Day of the month the outflow is due (1–31); absent = no due day. */
   dueDay?: number
+  /** True when amountCents is what the paid transaction moved, not the plan's amount. */
+  amountFromPayment?: boolean
+}
+
+/** Amount each paid transaction moved, by transaction id (any sign; the line shows its size). */
+export type PaidAmounts = ReadonlyMap<string, number>
+
+/** A done line with a known transaction takes that transaction's amount. */
+function withPaidAmount(item: MonthItem, paid: PaidAmounts): MonthItem {
+  if (item.status !== 'done' || item.transactionId === null) return item
+  const cents = paid.get(item.transactionId)
+  return cents === undefined ? item : { ...item, amountCents: Math.abs(cents), amountFromPayment: true }
 }
 
 /** A percent item set to 0 for its month ("Pular este mês"). */
@@ -136,14 +152,16 @@ export function currentPercent(
 
 /**
  * Items of a month: active recurring items (in the given order), then that month's one-offs
- * (in the given order). Entries and amount changes from other months are ignored. Percent items
- * get their amount from the month's base.
+ * (in the given order). Entries and amount changes from other months are ignored. Paid lines take
+ * their transaction's amount (paidAmounts); the other percent items get theirs from the month's
+ * base, which is computed from the lines as shown, paid ones included.
  */
 export function buildMonth(
   month: Month,
   items: readonly RecurringItemInput[],
   amounts: readonly RecurringAmountInput[],
   entries: readonly MonthEntryInput[],
+  paidAmounts: PaidAmounts = new Map(),
 ): MonthItem[] {
   const monthEntries = entries.filter((entry) => compareMonths(entry.month, month) === 0)
   const entryByItem = new Map<string, MonthEntryInput>()
@@ -209,5 +227,5 @@ export function buildMonth(
     })
   }
 
-  return resolvePercentAmounts(result)
+  return resolvePercentAmounts(result.map((item) => withPaidAmount(item, paidAmounts)))
 }

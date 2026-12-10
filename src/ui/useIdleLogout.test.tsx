@@ -30,6 +30,7 @@ describe('useIdleLogout', () => {
 
   it.each([
     ['pointerdown', (d: Document) => fireEvent.pointerDown(d)],
+    ['pointermove (mouse movement)', (d: Document) => fireEvent.pointerMove(d)],
     ['keydown', (d: Document) => fireEvent.keyDown(d, { key: 'a' })],
     ['touchstart', (d: Document) => fireEvent.touchStart(d)],
     ['scroll', (d: Document) => fireEvent.scroll(d)],

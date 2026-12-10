@@ -7,6 +7,7 @@
 //   3. net profit, personal income (src/domain/business.ts), now with every business cost known
 //   4. percent personal outflows (base: net profit or personal income)
 // A month entry's amount still wins (ADR-006); for a percent item the app only writes 0 ("Pular este mês").
+// A paid line keeps the amount its transaction moved (amountFromPayment) and is never recomputed.
 
 import { netProfit, personalIncome } from './business.ts'
 import { roundHalfUp } from './money.ts'
@@ -76,7 +77,11 @@ function grossRevenue(items: readonly MonthItem[]): number {
 /** Fills in the amount of percent items that have no month entry amount. Other items are returned as they are. */
 export function resolvePercentAmounts(items: readonly MonthItem[]): MonthItem[] {
   const computes = (item: MonthItem) =>
-    item.amountType === 'percent' && item.amountSource !== 'entry' && item.percent !== null && item.base !== null
+    item.amountType === 'percent' &&
+    item.amountSource !== 'entry' &&
+    !item.amountFromPayment &&
+    item.percent !== null &&
+    item.base !== null
 
   const apply = (list: readonly MonthItem[], bases: Partial<MonthBases>, kinds: readonly ItemKind[]) =>
     list.map((item) => {

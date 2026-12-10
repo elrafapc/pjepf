@@ -2334,6 +2334,12 @@ a.btn {
   font: var(--text-heading);
 }
 
+.help__body h4 {
+  margin: var(--space-4) 0 var(--space-2);
+  font: var(--text-label);
+  color: var(--ink-muted);
+}
+
 .help__body p,
 .help__body ul,
 .help__body ol,

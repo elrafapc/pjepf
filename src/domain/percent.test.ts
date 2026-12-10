@@ -36,8 +36,8 @@ const salary = (cents: number) =>
   item({ id: 'salary', kind: 'business_cost', default_amount_cents: cents, is_owner_salary: true })
 const accountant = (cents: number) => item({ id: 'accountant', kind: 'business_cost', default_amount_cents: cents })
 const das = item({ id: 'das', kind: 'business_cost', amount_type: 'percent', percent: 600, base: 'gross_revenue' })
-const tithe = item({
-  id: 'tithe',
+const percentItem = item({
+  id: 'percent-item',
   kind: 'other_outflow',
   amount_type: 'percent',
   percent: 1000,
@@ -135,16 +135,16 @@ describe('buildMonth — percent items', () => {
 
   it('10% of personal income 8,000.00 → 800.00', () => {
     // revenue 10,000 − costs 3,000 (salary 1,000) → net profit 7,000; personal income 8,000
-    const items = [revenue(1000000), salary(100000), accountant(200000), tithe]
+    const items = [revenue(1000000), salary(100000), accountant(200000), percentItem]
     expect(personalIncome(buildMonth(MAR, items, [], []))).toBe(800000)
-    expect(amountOf('tithe', MAR, items)).toBe(80000)
+    expect(amountOf('percent-item', MAR, items)).toBe(80000)
   })
 
   it('a percent business cost lowers net profit before personal outflows are computed', () => {
     // revenue 10,000; DAS 600; salary 1,000 → net profit 8,400; personal income 9,400
-    const items = [revenue(1000000), salary(100000), das, tithe]
-    expect(amountOf('tithe', MAR, items)).toBe(94000)
-    const onProfit = { ...tithe, id: 'p', base: 'net_profit' as const }
+    const items = [revenue(1000000), salary(100000), das, percentItem]
+    expect(amountOf('percent-item', MAR, items)).toBe(94000)
+    const onProfit = { ...percentItem, id: 'p', base: 'net_profit' as const }
     expect(amountOf('p', MAR, [...items, onProfit])).toBe(84000)
   })
 
@@ -157,13 +157,13 @@ describe('buildMonth — percent items', () => {
   })
 
   it('"Pular este mês" (entry amount 0) sets that month to 0 and no other', () => {
-    const items = [revenue(1000000), salary(100000), tithe]
-    const skipMar = [entry({ recurring_item_id: 'tithe', amount_cents: 0 })]
-    const mar = buildMonth(MAR, items, [], skipMar).find((row) => row.recurringItemId === 'tithe')!
+    const items = [revenue(1000000), salary(100000), percentItem]
+    const skipMar = [entry({ recurring_item_id: 'percent-item', amount_cents: 0 })]
+    const mar = buildMonth(MAR, items, [], skipMar).find((row) => row.recurringItemId === 'percent-item')!
     expect(mar.amountCents).toBe(0)
     expect(isSkipped(mar)).toBe(true)
-    expect(amountOf('tithe', '2026-02-01', items, [], skipMar)).toBe(100000)
-    expect(amountOf('tithe', '2026-04-01', items, [], skipMar)).toBe(100000)
+    expect(amountOf('percent-item', '2026-02-01', items, [], skipMar)).toBe(100000)
+    expect(amountOf('percent-item', '2026-04-01', items, [], skipMar)).toBe(100000)
   })
 
   it('a paid entry without an amount keeps computing from the base', () => {
@@ -197,19 +197,50 @@ describe('buildMonth — percent items', () => {
   })
 
   it('is 0 when the business lost money', () => {
-    const items = [revenue(100000), accountant(300000), { ...tithe, base: 'net_profit' as const }]
-    expect(amountOf('tithe', MAR, items)).toBe(0)
+    const items = [revenue(100000), accountant(300000), { ...percentItem, base: 'net_profit' as const }]
+    expect(amountOf('percent-item', MAR, items)).toBe(0)
   })
 
   it('fixed items carry no percent and no group of their own unless given one', () => {
     const row = buildMonth(MAR, [item({ id: 'rent', kind: 'fixed', default_amount_cents: 100 })], [], [])[0]!
     expect(row).toMatchObject({ amountType: 'fixed', percent: null, base: null, budgetGroupId: null })
-    expect(amountOf('tithe', MAR, [revenue(1000000), tithe])).toBeGreaterThan(0)
-    expect(buildMonth(MAR, [tithe], [], []).find((i) => i.recurringItemId === 'tithe')?.budgetGroupId).toBe('group-fixos')
+    expect(amountOf('percent-item', MAR, [revenue(1000000), percentItem])).toBeGreaterThan(0)
+    expect(buildMonth(MAR, [percentItem], [], []).find((i) => i.recurringItemId === 'percent-item')?.budgetGroupId).toBe('group-fixos')
+  })
+
+  it('a paid line keeps its transaction amount when the base or the plan changes; unpaid months follow', () => {
+    // A 10% item and a fixed R$ 500 item, both paid in March with the amounts of that day.
+    const fixedItem = item({ id: 'fixed-item', kind: 'fixed', default_amount_cents: 50000 })
+    const items = [revenue(1000000), percentItem, fixedItem]
+    const paid = [
+      entry({ id: 'e1', recurring_item_id: 'percent-item', status: 'done', transaction_id: 'tx-1' }),
+      entry({ id: 'e2', recurring_item_id: 'fixed-item', kind: 'fixed', status: 'done', transaction_id: 'tx-2' }),
+    ]
+    const paidAmounts = new Map([['tx-1', -100000], ['tx-2', -50000]])
+    // Afterwards: income raised and both items changed "a partir de março".
+    const changes: RecurringAmountInput[] = [
+      { recurring_item_id: 'revenue', from_month: MAR, amount_cents: 3000000 },
+      { recurring_item_id: 'percent-item', from_month: MAR, amount_cents: null, percent: 1500 },
+      { recurring_item_id: 'fixed-item', from_month: MAR, amount_cents: 70000 },
+    ]
+    const mar = buildMonth(MAR, items, changes, paid, paidAmounts)
+    const of = (rows: typeof mar, id: string) => rows.find((row) => row.recurringItemId === id)!
+    expect(of(mar, 'percent-item')).toMatchObject({ amountCents: 100000, amountFromPayment: true })
+    expect(of(mar, 'fixed-item')).toMatchObject({ amountCents: 50000, amountFromPayment: true })
+    const apr = buildMonth('2026-04-01', items, changes, [], paidAmounts)
+    expect(of(apr, 'percent-item').amountCents).toBe(450000)
+    expect(of(apr, 'fixed-item').amountCents).toBe(70000)
+  })
+
+  it('a done line without a known transaction keeps the plan amount', () => {
+    const paid = [entry({ recurring_item_id: 'percent-item', status: 'done', transaction_id: 'tx-unknown' })]
+    const row = buildMonth(MAR, [revenue(1000000), percentItem], [], paid, new Map()).find((r) => r.recurringItemId === 'percent-item')!
+    expect(row.amountCents).toBe(100000)
+    expect(row.amountFromPayment).toBeUndefined()
   })
 
   it('a one-off keeps its budget group', () => {
-    const offering = entry({ recurring_item_id: null, name: 'Oferta', amount_cents: 5000, budget_group_id: 'group-fixos' })
-    expect(buildMonth(MAR, [], [], [offering])[0]).toMatchObject({ budgetGroupId: 'group-fixos', amountType: 'fixed' })
+    const oneOff = entry({ recurring_item_id: null, name: 'Avulso', amount_cents: 5000, budget_group_id: 'group-fixos' })
+    expect(buildMonth(MAR, [], [], [oneOff])[0]).toMatchObject({ budgetGroupId: 'group-fixos', amountType: 'fixed' })
   })
 })

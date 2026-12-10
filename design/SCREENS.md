@@ -39,7 +39,7 @@ None: "✓ Nenhum grupo passa do planejado e a poupança não está abaixo da me
 At the top of Mês → Plano (Início shows its result in the Conta corrente card). Cash-based: what the checking account should hold on the last day of the month (ADR-025). For the selected month:
 - Saldo atual da conta corrente — checking balance now
 - \+ Entradas a receber — income not yet in checking this month: pró-labore not yet paid, entradas pessoais not yet received, and the saldo final previsto not yet distributed (never below 0, ADR-031)
-- − Saídas a pagar — outflows not yet paid: fixas, outras saídas, faturas de cartão com vencimento no mês (what is left to pay), contribuições
+- − Saídas a pagar — outflows not yet paid: fixas, outras saídas, faturas de cartão com vencimento no mês (what is left to pay)
 - − Dia a dia restante — daily envelope remaining (0 when the envelope is already spent)
 - − Poupança a transferir — planned savings not yet transferred to a caixinha
 - = Saldo projetado no fim do mês — `.t-amount-xl`, right-aligned below the 5-line breakdown

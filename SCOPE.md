@@ -16,9 +16,9 @@ Replace a household's monthly finance spreadsheet with a mobile-first web app th
 - [ ] Checking account: receives personal income; computed balance; weekly reconciliation (real balance − recorded = "unidentified")
 - [ ] Savings boxes (Emergency fund, Surplus...): opening balance, bank, goal, deposit, yield; withdrawal only with a mandatory reason, highlighted
 - [ ] Credit cards: one-time or installment purchase spreads across future statements; existing statements pre-loaded; reconciliation with the real statement
-- [ ] Outflows from checking: fixed expenses, card payments, daily spending (logged one by one, with category), other outflows, contributions (e.g. tithe, offerings, donations)
+- [ ] Outflows from checking: fixed expenses, card payments, daily spending (logged one by one, with category), other outflows (e.g. donations)
 - [ ] Default categories (based on the "Analise Cartão" sheet), editable; shared by daily spending and cards
-- [ ] Optional percentage-based items: any recurring item can be a fixed amount or a % of a base computed each month (business costs: gross revenue; personal outflows: net profit or personal income), e.g. a tithe of 10% of personal income or a business tax of 6% of revenue; skip a single month; change the % from a month on
+- [ ] Optional percentage-based items: any recurring item can be a fixed amount or a % of a base computed each month (business costs: gross revenue; personal outflows: net profit or personal income), e.g. an item of 10% of personal income or a business tax of 6% of revenue; skip a single month; change the % from a month on
 - [ ] Percentage budget (Fixed, Cards, Daily, Contributions, Savings, Other; Contributions shown only when it has items; global default + monthly override): allocated, planned, paid, leftover; overspend alert; month close suggests moving leftover to a savings box
 - [ ] Non-card debts: monthly outstanding balance, linked payments, evolution
 - [ ] Monthly dashboard with success-metric progress, yearly view (months × groups), spending by category

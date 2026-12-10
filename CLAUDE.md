@@ -1,7 +1,7 @@
 # PJ&PF
 
 ## What it is
-Household finance manager (2 users, same view): business income, checking account, savings boxes, credit cards with installments, recurring expenses (fixed or % of a base, e.g. a tithe), percentage budget, debts and goals. Scope: @SCOPE.md
+Household finance manager (2 users, same view): business income, checking account, savings boxes, credit cards with installments, recurring expenses (fixed or % of a base, e.g. 10% of personal income), percentage budget, debts and goals. Scope: @SCOPE.md
 
 ## Stack
 - Vite + React + TypeScript + React Router
@@ -29,7 +29,7 @@ Household finance manager (2 users, same view): business income, checking accoun
 
 ## Language
 - Code, comments, commits, tests and docs in English.
-- UI text in pt-BR. Domain terms follow the glossary in README.md (e.g. savings box = "caixinha", tithe = "dízimo").
+- UI text in pt-BR. Domain terms follow the glossary in README.md (e.g. savings box = "caixinha", percent item = "item em %").
 - Exception: `docs/GUIDE.md` (user guide and business rules) is in pt-BR, because it is end-user material like the UI copy.
 
 ## Personal data stays out of Git
@@ -54,5 +54,5 @@ Household finance manager (2 users, same view): business income, checking accoun
 ## Workflow
 - Backlog: @TASKS.md · Decisions: @DECISIONS.md (record new ones there)
 - When done: `npm run validate` and check the task in TASKS.md.
-- Any change to a business rule or screen must update docs/GUIDE.md in the same commit.
+- Any change to a business rule or screen must update docs/GUIDE.md in the same commit, written for non-technical users (no code references).
 - No PR or commit checklist exists in the repo; if one is added, include this line in it.

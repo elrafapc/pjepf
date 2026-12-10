@@ -294,7 +294,7 @@ describe('percent items (ADR-026)', () => {
   })
 
   it('a budget group only on outflows', async () => {
-    const tithe = await createRecurringItem(HOUSEHOLD, {
+    const percentItem = await createRecurringItem(HOUSEHOLD, {
       kind: 'other_outflow',
       name: 'Dízimo',
       defaultAmountCents: 0,
@@ -304,7 +304,7 @@ describe('percent items (ADR-026)', () => {
       base: 'personal_income',
       budgetGroupId: 'group-fixos',
     })
-    expect(tithe.budgetGroupId).toBe('group-fixos')
+    expect(percentItem.budgetGroupId).toBe('group-fixos')
     await expect(
       createRecurringItem(HOUSEHOLD, { kind: 'business_revenue', name: 'X', defaultAmountCents: 1, startMonth: '2026-01-01', budgetGroupId: 'group-outros' }),
     ).rejects.toThrow('Only outflows')

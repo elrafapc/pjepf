@@ -106,10 +106,10 @@ describe('EditAmountSheet', () => {
   })
 
   describe('percent items (ADR-026)', () => {
-    const tithe: EditableItem = { name: 'Dízimo', amount: 80000, recurring: true, percent: 1000, caption: '10% da renda pessoal' }
+    const percentItem: EditableItem = { name: 'Item em %', amount: 80000, recurring: true, percent: 1000, caption: '10% da renda pessoal' }
 
     it('shows the computed value and the percent instead of an amount', () => {
-      setup(tithe)
+      setup(percentItem)
       expect(screen.queryByLabelText('Valor')).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'Só este mês' })).not.toBeInTheDocument()
       expect(screen.getByText('R$ 800,00')).toBeInTheDocument()
@@ -118,14 +118,14 @@ describe('EditAmountSheet', () => {
     })
 
     it('changes the percent from this month on', () => {
-      const { onSave } = setup(tithe)
+      const { onSave } = setup(percentItem)
       fireEvent.change(screen.getByLabelText('Alterar % a partir deste mês'), { target: { value: '12,5' } })
       fireEvent.click(screen.getByRole('button', { name: 'Salvar' }))
-      expect(onSave).toHaveBeenCalledWith('percent_from_month', 1250, 'Dízimo')
+      expect(onSave).toHaveBeenCalledWith('percent_from_month', 1250, 'Item em %')
     })
 
     it('rejects an invalid percent', () => {
-      const { onSave } = setup(tithe)
+      const { onSave } = setup(percentItem)
       fireEvent.change(screen.getByLabelText('Alterar % a partir deste mês'), { target: { value: '0' } })
       fireEvent.click(screen.getByRole('button', { name: 'Salvar' }))
       expect(screen.getByText('Informe um percentual entre 0,01 e 100.')).toBeInTheDocument()
@@ -133,22 +133,22 @@ describe('EditAmountSheet', () => {
     })
 
     it('skips this month, or brings a skipped month back', () => {
-      const { onSave } = setup(tithe)
+      const { onSave } = setup(percentItem)
       fireEvent.click(screen.getByRole('button', { name: 'Pular este mês' }))
-      expect(onSave).toHaveBeenCalledWith('skip_month', 80000, 'Dízimo')
+      expect(onSave).toHaveBeenCalledWith('skip_month', 80000, 'Item em %')
     })
 
     it('a skipped month offers "Voltar a calcular este mês"', () => {
-      const { onSave } = setup({ ...tithe, amount: 0, skipped: true })
+      const { onSave } = setup({ ...percentItem, amount: 0, skipped: true })
       expect(screen.getByText(/Pulado este mês/)).toBeInTheDocument()
       fireEvent.click(screen.getByRole('button', { name: 'Voltar a calcular este mês' }))
-      expect(onSave).toHaveBeenCalledWith('unskip_month', 0, 'Dízimo')
+      expect(onSave).toHaveBeenCalledWith('unskip_month', 0, 'Item em %')
     })
 
     it('can still end the item from this month on', () => {
-      const { onSave } = setup(tithe)
+      const { onSave } = setup(percentItem)
       fireEvent.click(screen.getByRole('button', { name: 'Encerrar a partir deste mês' }))
-      expect(onSave).toHaveBeenCalledWith('end_from_month', 80000, 'Dízimo')
+      expect(onSave).toHaveBeenCalledWith('end_from_month', 80000, 'Item em %')
     })
   })
 })

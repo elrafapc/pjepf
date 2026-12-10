@@ -52,6 +52,6 @@ describe('Help', () => {
       scrolled.push(this.textContent ?? '')
     })
     renderAt('/ajuda#cartoes')
-    expect(scrolled).toEqual(['3.6 Cartões'])
+    expect(scrolled).toEqual(['2.3 Cartões'])
   })
 })

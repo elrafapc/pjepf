@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createFakeSupabase, type FakeSupabase } from '../test/fakeSupabase.ts'
+import type { BudgetGroup } from '../domain/budget.ts'
 
 const db = vi.hoisted(() => ({ fake: undefined as unknown as FakeSupabase }))
 vi.mock('./client.ts', () => ({ getClient: () => db.fake.client }))
@@ -17,7 +18,8 @@ const {
   updateOneOffAmount,
 } = await import('./monthEntries.ts')
 const { getBalance } = await import('./transactions.ts')
-const { changeAmountFrom, createRecurringItem, endRecurringItem } = await import('./recurring.ts')
+const { changeAmountFrom, changePercentFrom, createRecurringItem, endRecurringItem } = await import('./recurring.ts')
+const { buildBudget } = await import('../domain/budget.ts')
 
 // Fake values only.
 const HOUSEHOLD = 'household-1'
@@ -493,7 +495,7 @@ describe('updateOneOffAmount', () => {
 })
 
 describe('clearOverride', () => {
-  it('lets the month follow the amount change again, keeping the status', async () => {
+  it('lets the month follow the amount change again, keeping the status; a paid line keeps its paid amount', async () => {
     seedChecking()
     const rent = await createRent()
     await overrideAmount(rent.id, '2026-03-01', 120000)
@@ -502,7 +504,12 @@ describe('clearOverride', () => {
     expect(await amountIn('2026-03-01')).toEqual([120000])
 
     await clearOverride(rent.id, '2026-03-01')
-    expect((await getMonth('2026-03-01'))[0]).toMatchObject({ amountCents: 130000, amountSource: 'amount_change', status: 'done' })
+    expect((await getMonth('2026-03-01'))[0]).toMatchObject({
+      amountCents: 120000,
+      amountSource: 'amount_change',
+      amountFromPayment: true,
+      status: 'done',
+    })
   })
 
   it('touches no other month', async () => {
@@ -604,14 +611,14 @@ describe('deleteOneOff', () => {
 describe('percent items (ADR-026)', () => {
   const MAR = '2026-03-01'
 
-  async function setupTithe() {
+  async function setupPercentItem() {
     // revenue 10,000 − costs 3,000 (salary 1,000) → personal income 8,000
     const revenue = await createRecurringItem(HOUSEHOLD, { kind: 'business_revenue', name: 'Cliente', defaultAmountCents: 1000000, startMonth: '2026-01-01' })
     await createRecurringItem(HOUSEHOLD, { kind: 'business_cost', name: 'Pró-labore', defaultAmountCents: 100000, startMonth: '2026-01-01', isOwnerSalary: true })
     await createRecurringItem(HOUSEHOLD, { kind: 'business_cost', name: 'Contador', defaultAmountCents: 200000, startMonth: '2026-01-01' })
-    const tithe = await createRecurringItem(HOUSEHOLD, {
+    const percentItem = await createRecurringItem(HOUSEHOLD, {
       kind: 'other_outflow',
-      name: 'Dízimo',
+      name: 'Item em %',
       defaultAmountCents: 0,
       startMonth: '2026-01-01',
       amountType: 'percent',
@@ -619,60 +626,134 @@ describe('percent items (ADR-026)', () => {
       base: 'personal_income',
       budgetGroupId: 'group-fixos',
     })
-    return { revenue, tithe }
+    return { revenue, percentItem }
   }
 
-  async function titheIn(month: string, id: string) {
+  async function itemIn(month: string, id: string) {
     return (await getMonth(month)).find((item) => item.recurringItemId === id)
   }
 
   it('10% of personal income 8,000.00 → 800.00, in its budget group', async () => {
-    const { tithe } = await setupTithe()
-    expect(await titheIn(MAR, tithe.id)).toMatchObject({ amountCents: 80000, budgetGroupId: 'group-fixos', percent: 1000 })
+    const { percentItem } = await setupPercentItem()
+    expect(await itemIn(MAR, percentItem.id)).toMatchObject({ amountCents: 80000, budgetGroupId: 'group-fixos', percent: 1000 })
   })
 
   it('recalculates when its base changes in that month', async () => {
-    const { revenue, tithe } = await setupTithe()
+    const { revenue, percentItem } = await setupPercentItem()
     await overrideAmount(revenue.id, MAR, 2000000)
     // revenue 20,000 − 3,000 → net profit 17,000; personal income 18,000
-    expect((await titheIn(MAR, tithe.id))?.amountCents).toBe(180000)
-    expect((await titheIn('2026-04-01', tithe.id))?.amountCents).toBe(80000)
+    expect((await itemIn(MAR, percentItem.id))?.amountCents).toBe(180000)
+    expect((await itemIn('2026-04-01', percentItem.id))?.amountCents).toBe(80000)
   })
 
   it('skipping one month does not affect others; clearOverride brings it back', async () => {
-    const { tithe } = await setupTithe()
-    await skipMonth(tithe.id, MAR)
-    expect((await titheIn('2026-02-01', tithe.id))?.amountCents).toBe(80000)
-    expect((await titheIn(MAR, tithe.id))?.amountCents).toBe(0)
-    expect((await titheIn('2026-04-01', tithe.id))?.amountCents).toBe(80000)
-    await clearOverride(tithe.id, MAR)
-    expect((await titheIn(MAR, tithe.id))?.amountCents).toBe(80000)
+    const { percentItem } = await setupPercentItem()
+    await skipMonth(percentItem.id, MAR)
+    expect((await itemIn('2026-02-01', percentItem.id))?.amountCents).toBe(80000)
+    expect((await itemIn(MAR, percentItem.id))?.amountCents).toBe(0)
+    expect((await itemIn('2026-04-01', percentItem.id))?.amountCents).toBe(80000)
+    await clearOverride(percentItem.id, MAR)
+    expect((await itemIn(MAR, percentItem.id))?.amountCents).toBe(80000)
   })
 
   it('never overrides a percent item with an amount, and never skips a fixed one', async () => {
-    const { tithe } = await setupTithe()
+    const { percentItem } = await setupPercentItem()
     const rent = await createRent()
-    await expect(overrideAmount(tithe.id, MAR, 5000)).rejects.toThrow('skip the month instead')
+    await expect(overrideAmount(percentItem.id, MAR, 5000)).rejects.toThrow('skip the month instead')
     await expect(skipMonth(rent.id, MAR)).rejects.toThrow('override its amount instead')
     expect(db.fake.tables.month_entries ?? []).toHaveLength(0)
   })
 
   it('paid → expense in checking with the computed amount (ADR-018)', async () => {
     seedChecking()
-    const { tithe } = await setupTithe()
-    await markDone({ month: MAR, recurringItemId: tithe.id, entryId: null })
+    const { percentItem } = await setupPercentItem()
+    await markDone({ month: MAR, recurringItemId: percentItem.id, entryId: null })
     expect(transactions()).toEqual([
-      expect.objectContaining({ type: 'expense', amount_cents: -80000, description: 'Dízimo', month_entry_id: expect.any(String) }),
+      expect.objectContaining({ type: 'expense', amount_cents: -80000, description: 'Item em %', month_entry_id: expect.any(String) }),
     ])
-    expect(await titheIn(MAR, tithe.id)).toMatchObject({ status: 'done', amountCents: 80000 })
+    expect(await itemIn(MAR, percentItem.id)).toMatchObject({ status: 'done', amountCents: 80000 })
   })
 
   it('a one-off outflow keeps its group', async () => {
-    await createOneOff(HOUSEHOLD, { month: MAR, kind: 'other_outflow', name: 'Oferta', amountCents: 5000, budgetGroupId: 'group-fixos' })
-    expect((await getMonth(MAR))[0]).toMatchObject({ name: 'Oferta', budgetGroupId: 'group-fixos' })
+    await createOneOff(HOUSEHOLD, { month: MAR, kind: 'other_outflow', name: 'Avulso', amountCents: 5000, budgetGroupId: 'group-fixos' })
+    expect((await getMonth(MAR))[0]).toMatchObject({ name: 'Avulso', budgetGroupId: 'group-fixos' })
     await expect(
       createOneOff(HOUSEHOLD, { month: MAR, kind: 'personal_income', name: 'X', amountCents: 1, budgetGroupId: 'group-outros' }),
     ).rejects.toThrow('Only outflows')
+  })
+})
+
+describe('paid lines keep the paid amount (ADR-026, amended)', () => {
+  const MAR = '2026-03-01'
+  const APR = '2026-04-01'
+  const FIXOS: BudgetGroup = { id: 'group-fixos', name: 'Fixos', kind: 'items', defaultValue: { type: 'percent', value: 5000 }, sort: 1, archived: false }
+
+  /** Revenue 10,000 → personal income 10,000; a 10% item (1,000) and a fixed R$ 500 item, both in Fixos. */
+  async function setup() {
+    seedChecking()
+    seedBusiness()
+    const revenue = await createRecurringItem(HOUSEHOLD, { kind: 'business_revenue', name: 'Cliente', defaultAmountCents: 1000000, startMonth: '2026-01-01' })
+    const percentItem = await createRecurringItem(HOUSEHOLD, {
+      kind: 'fixed',
+      name: 'Item em %',
+      defaultAmountCents: 0,
+      startMonth: '2026-01-01',
+      amountType: 'percent',
+      percent: 1000,
+      base: 'personal_income',
+      budgetGroupId: 'group-fixos',
+    })
+    const fixedItem = await createRecurringItem(HOUSEHOLD, {
+      kind: 'fixed',
+      name: 'Item fixo',
+      defaultAmountCents: 50000,
+      startMonth: '2026-01-01',
+      budgetGroupId: 'group-fixos',
+    })
+    await markDone({ month: MAR, recurringItemId: percentItem.id, entryId: null })
+    await markDone({ month: MAR, recurringItemId: fixedItem.id, entryId: null })
+    return { revenue, percentItem, fixedItem }
+  }
+
+  async function amounts(month: string, ids: string[]) {
+    const items = await getMonth(month)
+    return ids.map((id) => items.find((item) => item.recurringItemId === id)?.amountCents)
+  }
+
+  async function fixosPaid(month: string) {
+    const items = await getMonth(month)
+    const budget = buildBudget({ groups: [FIXOS], monthValues: [], items, dailySpentCents: 0, cards: { totalCents: 0, paidCents: 0 }, savingsTransferredCents: 0 })
+    return budget.rows[0]?.paidCents
+  }
+
+  it('income change in the paid month: paid lines and the Plano paid total stay; the unpaid month follows', async () => {
+    const { revenue, percentItem, fixedItem } = await setup()
+    expect(await amounts(MAR, [percentItem.id, fixedItem.id])).toEqual([100000, 50000])
+    expect(await fixosPaid(MAR)).toBe(150000)
+
+    await overrideAmount(revenue.id, MAR, 2000000)
+    await changeAmountFrom(revenue.id, MAR, 3000000)
+    expect(await amounts(MAR, [percentItem.id, fixedItem.id])).toEqual([100000, 50000])
+    expect(await fixosPaid(MAR)).toBe(150000)
+    // April is not paid: 10% of the new income (30,000).
+    expect(await amounts(APR, [percentItem.id, fixedItem.id])).toEqual([300000, 50000])
+  })
+
+  it('"a partir deste mês" edits from the paid month: paid lines stay; the unpaid month takes the new values', async () => {
+    const { percentItem, fixedItem } = await setup()
+    await changePercentFrom(percentItem.id, MAR, 1500)
+    await changeAmountFrom(fixedItem.id, MAR, 70000)
+    expect(await amounts(MAR, [percentItem.id, fixedItem.id])).toEqual([100000, 50000])
+    expect(await fixosPaid(MAR)).toBe(150000)
+    expect(await amounts(APR, [percentItem.id, fixedItem.id])).toEqual([150000, 70000])
+    expect(await fixosPaid(APR)).toBe(0)
+  })
+
+  it('undo makes the line follow the plan again', async () => {
+    const { revenue, percentItem } = await setup()
+    await changeAmountFrom(revenue.id, MAR, 2000000)
+    await markPending({ month: MAR, recurringItemId: percentItem.id, entryId: null })
+    expect(await amounts(MAR, [percentItem.id])).toEqual([200000])
   })
 })
 

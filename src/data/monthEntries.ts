@@ -109,6 +109,7 @@ export async function getMonth(month: Month): Promise<MonthItem[]> {
   if (error) throw new Error(`Failed to load month: ${error.message}`)
   const amountRows = (amounts.data ?? []) as RecurringAmountRow[]
   const entryRows = (entries.data ?? []) as MonthEntryRow[]
+  const paidAmounts = await getPaidAmounts(entryRows)
   return buildMonth(
     month,
     ((items.data ?? []) as RecurringItemRow[]).map(itemInput),
@@ -119,7 +120,17 @@ export async function getMonth(month: Month): Promise<MonthItem[]> {
       budget_group_id: row.budget_group_id ?? null,
       debt_id: row.debt_id ?? null,
     })),
+    paidAmounts,
   )
+}
+
+/** Amount each done entry's transaction moved, so a paid line keeps it (ADR-026, amended). */
+async function getPaidAmounts(entries: readonly MonthEntryRow[]): Promise<Map<string, number>> {
+  const ids = entries.flatMap((row) => (row.status === 'done' && row.transaction_id ? [row.transaction_id] : []))
+  if (ids.length === 0) return new Map()
+  const { data, error } = await getClient().from('transactions').select('id, amount_cents').in('id', ids)
+  if (error) throw new Error(`Failed to load paid amounts: ${error.message}`)
+  return new Map(((data ?? []) as { id: string; amount_cents: number | string }[]).map((row) => [row.id, Number(row.amount_cents)]))
 }
 
 /** Upserts the (item, month) entry, changing only the given columns. */

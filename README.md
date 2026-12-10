@@ -2,7 +2,7 @@
 
 > Da empresa para o seu bolso.
 
-Personal finance for people who earn through a CNPJ (read "PJ e PF"; pjepf.com.br). Mobile-first household finance manager: business income, checking account, savings boxes, credit cards with installments, recurring expenses, tithe, percentage budget and debts.
+Personal finance for people who earn through a CNPJ (read "PJ e PF"; pjepf.com.br). Mobile-first household finance manager: business income, checking account, savings boxes, credit cards with installments, recurring expenses (fixed or % of a base), percentage budget and debts.
 
 > Status: in development (MVP). Scope in [SCOPE.md](SCOPE.md).
 
@@ -96,7 +96,7 @@ data/          spreadsheet and CSVs (not in Git)
 | personal income | renda pessoal |
 | daily spending / envelope | dia a dia / envelope |
 | other outflows | outras saídas |
-| tithe / offering | dízimo / oferta |
+| percent item | item em % |
 | statement | fatura |
 | unidentified | não identificado |
 | budget | planejamento |

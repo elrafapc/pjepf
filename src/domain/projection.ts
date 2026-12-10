@@ -4,7 +4,7 @@
 //   projected = checking balance now
 //             + income not yet in checking: owner's salary not yet paid, personal income not yet
 //               received, and max(0, planned net profit − distributed this month) (ADR-031)
-//             − outflows not yet paid (fixed, other outflows, contributions, card statements due)
+//             − outflows not yet paid (fixed, other outflows, card statements due)
 //             − daily envelope remaining (never below 0)
 //             − planned savings not yet transferred (never below 0)
 //

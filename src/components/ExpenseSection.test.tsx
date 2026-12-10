@@ -331,10 +331,10 @@ describe('ExpenseSection', () => {
   })
 
   describe('budget groups and percent items (ADR-026, ADR-030)', () => {
-    const tithe = item({
+    const percentItem = item({
       recurringItemId: 'item-7',
       kind: 'other_outflow',
-      name: 'Dízimo',
+      name: 'Item em %',
       amountCents: 80_000,
       amountType: 'percent',
       percent: 1000,
@@ -343,7 +343,7 @@ describe('ExpenseSection', () => {
     })
 
     it('has no Contribuições card; an item outside its default group names the group', async () => {
-      renderSection([rent, tithe])
+      renderSection([rent, percentItem])
       expect(screen.queryByRole('region', { name: 'Contribuições' })).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'Adicionar contribuição' })).not.toBeInTheDocument()
       const others = card('Outras saídas')
@@ -361,14 +361,14 @@ describe('ExpenseSection', () => {
       expect(select).toHaveValue('g-outros')
       expect(within(select).getAllByRole('option').map((option) => option.textContent)).toEqual(['Fixos', 'Doações', 'Outros'])
       fireEvent.change(select, { target: { value: 'g-doacoes' } })
-      fireEvent.change(sheet.getByLabelText('Nome'), { target: { value: 'Dízimo' } })
+      fireEvent.change(sheet.getByLabelText('Nome'), { target: { value: 'Item em %' } })
       fireEvent.click(sheet.getByRole('radio', { name: '% de…' }))
       fireEvent.change(sheet.getByLabelText('Percentual'), { target: { value: '10' } })
       fireEvent.click(sheet.getByRole('button', { name: 'Salvar' }))
       await waitFor(() =>
         expect(recurring.createRecurringItem).toHaveBeenCalledWith(HOUSEHOLD, {
           kind: 'other_outflow',
-          name: 'Dízimo',
+          name: 'Item em %',
           defaultAmountCents: 0,
           startMonth: MONTH,
           endMonth: null,
@@ -439,14 +439,14 @@ describe('ExpenseSection', () => {
     })
 
     it('marks a percent item paid through the same path (ADR-018)', async () => {
-      renderSection([tithe])
-      fireEvent.click(screen.getByRole('checkbox', { name: 'Pago: Dízimo' }))
-      await waitFor(() => expect(entries.markDone).toHaveBeenCalledWith(tithe))
+      renderSection([percentItem])
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Pago: Item em %' }))
+      await waitFor(() => expect(entries.markDone).toHaveBeenCalledWith(percentItem))
     })
 
     it('skips this month only', async () => {
-      renderSection([tithe])
-      fireEvent.click(screen.getByRole('button', { name: 'Editar valor de Dízimo' }))
+      renderSection([percentItem])
+      fireEvent.click(screen.getByRole('button', { name: 'Editar valor de Item em %' }))
       fireEvent.click(screen.getByRole('button', { name: 'Pular este mês' }))
       await waitFor(() => expect(entries.skipMonth).toHaveBeenCalledWith('item-7', MONTH))
       expect(entries.overrideAmount).not.toHaveBeenCalled()
@@ -454,25 +454,25 @@ describe('ExpenseSection', () => {
     })
 
     it('a skipped month shows it and can be calculated again', async () => {
-      renderSection([{ ...tithe, amountCents: 0, amountSource: 'entry', entryId: 'entry-7' }])
+      renderSection([{ ...percentItem, amountCents: 0, amountSource: 'entry', entryId: 'entry-7' }])
       expect(card('Outras saídas').getByText(/Pulado este mês/)).toBeInTheDocument()
-      fireEvent.click(screen.getByRole('button', { name: 'Editar valor de Dízimo' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Editar valor de Item em %' }))
       fireEvent.click(screen.getByRole('button', { name: 'Voltar a calcular este mês' }))
       await waitFor(() => expect(entries.clearOverride).toHaveBeenCalledWith('item-7', MONTH))
     })
 
     it('changes the percent from this month on; an unchanged percent adds no change', async () => {
-      renderSection([tithe])
-      fireEvent.click(screen.getByRole('button', { name: 'Editar valor de Dízimo' }))
+      renderSection([percentItem])
+      fireEvent.click(screen.getByRole('button', { name: 'Editar valor de Item em %' }))
       fireEvent.change(screen.getByLabelText('Alterar % a partir deste mês'), { target: { value: '12' } })
       fireEvent.click(screen.getByRole('button', { name: 'Salvar' }))
       await waitFor(() => expect(recurring.changePercentFrom).toHaveBeenCalledWith('item-7', MONTH, 1200))
 
       vi.clearAllMocks()
-      fireEvent.click(screen.getByRole('button', { name: 'Editar valor de Dízimo' }))
-      fireEvent.change(screen.getByLabelText('Nome'), { target: { value: 'Dízimo da igreja' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Editar valor de Item em %' }))
+      fireEvent.change(screen.getByLabelText('Nome'), { target: { value: 'Item em % renomeado' } })
       fireEvent.click(screen.getByRole('button', { name: 'Salvar' }))
-      await waitFor(() => expect(entries.renameItem).toHaveBeenCalledWith(tithe, 'Dízimo da igreja'))
+      await waitFor(() => expect(entries.renameItem).toHaveBeenCalledWith(percentItem, 'Item em % renomeado'))
       expect(recurring.changePercentFrom).not.toHaveBeenCalled()
     })
   })

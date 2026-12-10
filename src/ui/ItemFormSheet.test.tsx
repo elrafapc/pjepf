@@ -138,7 +138,7 @@ describe('ItemFormSheet', () => {
 
     it('saves an outflow as 10% of personal income by default', () => {
       const { form, onSave } = renderForm('other_outflow')
-      fireEvent.change(form.getByLabelText('Nome'), { target: { value: 'Dízimo' } })
+      fireEvent.change(form.getByLabelText('Nome'), { target: { value: 'Item em %' } })
       expect(form.getByRole('radio', { name: 'Fixo' })).toHaveAttribute('aria-checked', 'true')
       fireEvent.click(form.getByRole('radio', { name: '% de…' }))
       expect(form.queryByLabelText('Valor')).not.toBeInTheDocument()
@@ -148,7 +148,7 @@ describe('ItemFormSheet', () => {
       fireEvent.change(form.getByLabelText('Percentual'), { target: { value: '10' } })
       fireEvent.click(form.getByRole('button', { name: 'Salvar' }))
       expect(onSave).toHaveBeenCalledWith(
-        expect.objectContaining({ name: 'Dízimo', amount: 0, amountType: 'percent', percent: 1000, base: 'personal_income', recurring: true }),
+        expect.objectContaining({ name: 'Item em %', amount: 0, amountType: 'percent', percent: 1000, base: 'personal_income', recurring: true }),
       )
     })
 
@@ -194,9 +194,9 @@ describe('ItemFormSheet', () => {
       const select = form.getByLabelText('Grupo do plano')
       expect(select).toHaveValue('g-outros')
       fireEvent.change(select, { target: { value: 'g-fixos' } })
-      fill(form, 'Dízimo', '5000')
+      fill(form, 'Item em %', '5000')
       fireEvent.click(form.getByRole('button', { name: 'Salvar' }))
-      expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ name: 'Dízimo', budgetGroupId: 'g-fixos' }))
+      expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ name: 'Item em %', budgetGroupId: 'g-fixos' }))
     })
 
     it('is not offered for income or without groups', () => {
