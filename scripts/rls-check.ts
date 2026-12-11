@@ -1,4 +1,4 @@
-// RLS check (T04, T05, T14b, T09b, T16c): proves a signed-in user outside a household can neither read nor change
+// RLS check (T04, T05, T14b, T09b, T16c, T16d): proves a signed-in user outside a household can neither read nor change
 // it or any of its finance rows, while members can.
 // Run: npm run rls-check   (needs VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY and
 // SUPABASE_SECRET_KEY in .env.local; migrations already pushed).
@@ -133,6 +133,187 @@ async function checkInviteSignUp(
   }
   const still = await admin.from('invite_codes').select('used_by').eq('code', used).single()
   check('invite_codes: the used code is unchanged', still.data?.used_by === insider.id, still)
+}
+
+const ADMIN_RPCS: [string, Record<string, unknown>][] = [
+  ['list_requests', {}],
+  ['approve_request', { p_id: crypto.randomUUID() }],
+  ['reject_request', { p_id: crypto.randomUUID() }],
+  ['create_invite', { p_email: 'rls-check-nobody@example.com', p_creates_household: true }],
+  ['list_codes', {}],
+  ['revoke_code', { p_code: 'RLSCHECKNOTHING0' }],
+  ['get_signup_settings', {}],
+  ['set_master_code', { p_code: 'RLSCHECKHIJACK00' }],
+  ['set_requests_enabled', { p_enabled: true }],
+]
+
+/**
+ * T16d (ADR-049): access requests and the admin RPCs. The real general code and switch are saved
+ * first and put back at the end, so a run never changes them. Refused sign-ups are attempted with
+ * the admin API exactly like checkInviteSignUp does.
+ */
+async function checkAccessRequests(
+  clients: Record<'insider' | 'outsider' | 'anonymous', SupabaseClient>,
+  users: TempUser[],
+  householdIds: string[],
+) {
+  const requestEmails: string[] = []
+  const saved = await admin.from('signup_settings').select('master_code_hash, requests_enabled').eq('id', true).single()
+  if (saved.error) throw new Error(`Could not read signup_settings: ${saved.error.message}`)
+  try {
+    // An admin without a household (code with creates_household = false), made admin by the secret key.
+    const adminUser = await createTempUser('admin', false)
+    users.push(adminUser)
+    const made = await admin.from('admins').insert({ user_id: adminUser.id })
+    check('admins: the secret key adds an admin (fixture)', !made.error, made)
+    const asAdmin = await signInAs(adminUser)
+    check('admin: has no household', (await householdsOf(adminUser, householdIds)).length === 0)
+    const yes = await asAdmin.rpc('is_admin')
+    check('is_admin() is true for the admin', yes.data === true, yes)
+
+    // Nobody else is an admin or can reach the admin RPCs or the tables behind them.
+    for (const [who, client] of Object.entries(clients)) {
+      const no = await client.rpc('is_admin')
+      check(`is_admin() is not true for ${who}`, no.data !== true, no)
+      for (const [fn, args] of ADMIN_RPCS) {
+        const res = await client.rpc(fn, args)
+        check(`${fn}: refused for ${who}`, Boolean(res.error), res)
+      }
+      for (const table of ['admins', 'signup_settings', 'access_requests']) {
+        const read = await client.from(table).select('*')
+        check(`${table}: ${who} reads nothing`, Boolean(read.error) || read.data?.length === 0, read)
+      }
+      const addAdmin = await client.from('admins').insert({ user_id: adminUser.id })
+      check(`admins: ${who} cannot add an admin`, Boolean(addAdmin.error), addAdmin)
+      const flip = await client.from('signup_settings').update({ requests_enabled: true }).eq('id', true).select('id')
+      check(`signup_settings: ${who} cannot change it`, Boolean(flip.error) || flip.data?.length === 0, flip)
+      const direct = await client
+        .from('access_requests')
+        .insert({ name: 'RLS check', email: `rls-check-direct-${crypto.randomUUID()}@example.com` })
+      check(`access_requests: ${who} cannot insert directly`, Boolean(direct.error), direct)
+    }
+
+    // The admin sets a general code and opens requests.
+    const master = `RLSCHECK${crypto.randomUUID().slice(0, 8).toUpperCase()}`
+    const setCode = await asAdmin.rpc('set_master_code', { p_code: master })
+    check('set_master_code: admin sets the general code', !setCode.error, setCode)
+    const hash = await admin.from('signup_settings').select('master_code_hash').eq('id', true).single()
+    check('signup_settings: only a hash of the general code is stored', Boolean(hash.data?.master_code_hash) && hash.data?.master_code_hash !== master, hash)
+
+    const ask = (email: string, code: string) =>
+      clients.anonymous.rpc('request_access', { p_name: 'RLS check', p_email: email, p_master_code: code, p_message: 'RLS check' })
+    const email = `rls-check-request-${crypto.randomUUID()}@example.com`
+    requestEmails.push(email)
+
+    const closed = await asAdmin.rpc('set_requests_enabled', { p_enabled: false })
+    check('set_requests_enabled: admin closes requests', !closed.error, closed)
+    const whileClosed = await ask(email, master)
+    const wrong = await ask(email, `${master}X`)
+    check('request_access: refused while requests are closed', whileClosed.error?.message === 'request_refused', whileClosed)
+    check('request_access: a wrong general code is refused', wrong.error?.message === 'request_refused', wrong)
+    check('request_access: closed and wrong-code refusals look the same', whileClosed.error?.message === wrong.error?.message)
+
+    const opened = await asAdmin.rpc('set_requests_enabled', { p_enabled: true })
+    check('set_requests_enabled: admin opens requests', !opened.error, opened)
+    const ok = await ask(email, master.toLowerCase().replace(/(.{4})/, '$1 '))
+    check('request_access: anonymous asks with the general code (any case, spaces ignored)', !ok.error, ok)
+    const again = await ask(email, master)
+    check('request_access: a second request from the same email is accepted', !again.error, again)
+    const rows = await admin.from('access_requests').select('id, status').eq('email', email)
+    check('request_access: one pending request per email', rows.data?.length === 1 && rows.data[0]?.status === 'pending', rows)
+    const longEmail = `rls-check-long-${crypto.randomUUID()}@example.com`
+    requestEmails.push(longEmail)
+    const long = await clients.anonymous.rpc('request_access', {
+      p_name: 'RLS check',
+      p_email: longEmail,
+      p_master_code: master,
+      p_message: 'x'.repeat(501),
+    })
+    check('request_access: a message over 500 characters is refused', long.error?.message === 'request_invalid', long)
+
+    // Throttle: at 20 pending requests nobody can add more.
+    const pendingNow = await admin.from('access_requests').select('id', { count: 'exact', head: true }).eq('status', 'pending')
+    const fillers = Array.from({ length: Math.max(0, 20 - (pendingNow.count ?? 0)) }, () => {
+      const filler = `rls-check-filler-${crypto.randomUUID()}@example.com`
+      requestEmails.push(filler)
+      return { name: 'RLS check', email: filler }
+    })
+    if (fillers.length > 0) await admin.from('access_requests').insert(fillers)
+    const overflow = `rls-check-overflow-${crypto.randomUUID()}@example.com`
+    requestEmails.push(overflow)
+    const limited = await ask(overflow, master)
+    check('request_access: refused at 20 pending requests', limited.error?.message === 'request_limit', limited)
+    await admin.from('access_requests').delete().in('email', requestEmails.filter((e) => e.includes('-filler-')))
+
+    // Approve: the code works for that email only.
+    const listed = await asAdmin.rpc('list_requests')
+    const mine = ((listed.data ?? []) as { id: string; email: string }[]).find((row) => row.email === email)
+    check('list_requests: admin sees the request', !listed.error && Boolean(mine), listed.error)
+    const approved = await asAdmin.rpc('approve_request', { p_id: mine?.id })
+    const approvedCode = approved.data as string | null
+    check('approve_request: returns a code', !approved.error && typeof approvedCode === 'string', approved)
+    if (approvedCode) inviteCodes.push(approvedCode)
+    const twice = await asAdmin.rpc('approve_request', { p_id: mine?.id })
+    check('approve_request: a decided request cannot be approved again', Boolean(twice.error), twice)
+
+    const otherEmail = await createAuthUser('wrong-email', { invite_code: approvedCode })
+    if (otherEmail.data.user) users.push({ id: otherEmail.data.user.id, email: otherEmail.email, password: otherEmail.password })
+    check('approved code: refused for another email', Boolean(otherEmail.error) && !otherEmail.data.user, otherEmail.error?.message)
+
+    const password = crypto.randomUUID()
+    const right = await admin.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { invite_code: approvedCode } })
+    if (right.data.user) {
+      const created = { id: right.data.user.id, email, password }
+      users.push(created)
+      check('approved code: works for the request email and creates a household', (await householdsOf(created, householdIds)).length === 1)
+    }
+    check('approved code: works for the request email', !right.error && Boolean(right.data.user), right.error?.message)
+
+    // Reject.
+    const rejectEmail = `rls-check-reject-${crypto.randomUUID()}@example.com`
+    requestEmails.push(rejectEmail)
+    await ask(rejectEmail, master)
+    const toReject = await admin.from('access_requests').select('id').eq('email', rejectEmail).single()
+    const rejected = await asAdmin.rpc('reject_request', { p_id: toReject.data?.id })
+    const after = await admin.from('access_requests').select('status').eq('email', rejectEmail).single()
+    check('reject_request: admin rejects', !rejected.error && after.data?.status === 'rejected', { rejected, after })
+
+    // create_invite + revoke: a revoked code fails even for its own email.
+    const inviteEmail = `rls-check-revoked-${crypto.randomUUID()}@example.com`
+    const invite = await asAdmin.rpc('create_invite', { p_email: inviteEmail, p_creates_household: false })
+    const inviteCode = invite.data as string | null
+    check('create_invite: admin creates an email-bound code', !invite.error && typeof inviteCode === 'string', invite)
+    if (inviteCode) inviteCodes.push(inviteCode)
+    const codes = await asAdmin.rpc('list_codes')
+    const listedCode = ((codes.data ?? []) as { code: string; email: string }[]).find((row) => row.code === inviteCode)
+    check('list_codes: admin sees the code with its email', listedCode?.email === inviteEmail, codes.error)
+    const revoked = await asAdmin.rpc('revoke_code', { p_code: inviteCode })
+    check('revoke_code: admin revokes an unused code', !revoked.error, revoked)
+    const revokedSignUp = await admin.auth.admin.createUser({
+      email: inviteEmail,
+      password: crypto.randomUUID(),
+      email_confirm: true,
+      user_metadata: { invite_code: inviteCode },
+    })
+    if (revokedSignUp.data.user) users.push({ id: revokedSignUp.data.user.id, email: inviteEmail, password: '' })
+    check('revoked code: refused', Boolean(revokedSignUp.error) && !revokedSignUp.data.user, revokedSignUp.error?.message)
+    const usedRevoke = await asAdmin.rpc('revoke_code', { p_code: approvedCode })
+    check('revoke_code: a used code cannot be revoked', Boolean(usedRevoke.error), usedRevoke)
+
+    const settings = await asAdmin.rpc('get_signup_settings')
+    const row = (settings.data as { requests_enabled: boolean; has_master_code: boolean }[] | null)?.[0]
+    check('get_signup_settings: admin reads the switch, never the code', row?.requests_enabled === true && row.has_master_code === true && !('master_code_hash' in (row ?? {})), settings)
+  } finally {
+    const restore = await admin
+      .from('signup_settings')
+      .update({ master_code_hash: saved.data.master_code_hash, requests_enabled: saved.data.requests_enabled })
+      .eq('id', true)
+    if (restore.error) console.error(`Cleanup: could not restore signup_settings: ${restore.error.message}`)
+    if (requestEmails.length > 0) {
+      const { error } = await admin.from('access_requests').delete().in('email', requestEmails)
+      if (error) console.error(`Cleanup: could not delete the access requests: ${error.message}`)
+    }
+  }
 }
 
 // Postgres error codes as PostgREST reports them.
@@ -643,6 +824,7 @@ async function run() {
     }
 
     await checkInviteSignUp(insider, hid, outsiderHouseholds, { insider: asInsider, outsider: asOutsider, anonymous: anon }, users)
+    await checkAccessRequests({ insider: asInsider, outsider: asOutsider, anonymous: anon }, users, householdIds)
 
     const asNeighbor = await signInAs(neighbor)
     await checkFinanceTables(hid, asInsider, asOutsider, anon, asNeighbor, neighborHid)

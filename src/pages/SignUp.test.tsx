@@ -4,6 +4,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const signUp = vi.fn()
 vi.mock('../data/auth.ts', () => ({ signUp: (...args: unknown[]) => signUp(...args) }))
+const requestAccess = vi.fn()
+vi.mock('../data/admin.ts', () => ({ requestAccess: (...args: unknown[]) => requestAccess(...args) }))
 
 const { default: SignUp } = await import('./SignUp.tsx')
 
@@ -19,6 +21,7 @@ function fill({ email = 'a@example.com', password = 'longsecret', confirm = unde
 
 beforeEach(() => {
   signUp.mockReset()
+  requestAccess.mockReset()
 })
 
 describe('SignUp', () => {
@@ -68,5 +71,61 @@ describe('SignUp', () => {
     show()
     expect(screen.getByRole('link', { name: 'Já tenho conta' })).toHaveAttribute('href', '/login')
     expect(screen.getByRole('link', { name: 'Como funciona' })).toHaveAttribute('href', '/ajuda')
+  })
+
+  it('starts on the invite code form', () => {
+    show()
+    expect(screen.getByRole('tab', { name: 'Tenho um código de convite' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByLabelText('Código de convite')).toBeInTheDocument()
+  })
+})
+
+describe('SignUp → Solicitar acesso', () => {
+  function request({ name = 'Ana', email = 'Ana@Example.com', master = 'GERAL123', message = 'Sou a Ana' } = {}) {
+    fireEvent.click(screen.getByRole('tab', { name: 'Solicitar acesso' }))
+    fireEvent.change(screen.getByLabelText('Nome'), { target: { value: name } })
+    fireEvent.change(screen.getByLabelText('E-mail'), { target: { value: email } })
+    fireEvent.change(screen.getByLabelText('Código geral'), { target: { value: master } })
+    fireEvent.change(screen.getByLabelText('Mensagem (opcional)'), { target: { value: message } })
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar pedido' }))
+  }
+
+  it('sends the request and confirms it', async () => {
+    requestAccess.mockResolvedValue(null)
+    show()
+    request()
+    await waitFor(() =>
+      expect(requestAccess).toHaveBeenCalledWith({ name: 'Ana', email: 'Ana@Example.com', masterCode: 'GERAL123', message: 'Sou a Ana' }),
+    )
+    expect(await screen.findByRole('heading', { name: 'Pedido enviado' })).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('ana@example.com')
+    expect(signUp).not.toHaveBeenCalled()
+  })
+
+  it('limits the message to 500 characters and counts them', () => {
+    show()
+    fireEvent.click(screen.getByRole('tab', { name: 'Solicitar acesso' }))
+    const message = screen.getByLabelText('Mensagem (opcional)')
+    expect(message).toHaveAttribute('maxLength', '500')
+    fireEvent.change(message, { target: { value: 'abc' } })
+    expect(screen.getByText('3 de 500 caracteres.')).toBeInTheDocument()
+  })
+
+  it.each([
+    ['refused', 'Código geral inválido ou pedidos fechados no momento.'],
+    ['limit', 'Há muitos pedidos aguardando resposta.'],
+    ['invalid', 'Confira o nome e o e-mail.'],
+  ])('a %s answer gives one message, with no hint about the code', async (code, message) => {
+    requestAccess.mockResolvedValue(code)
+    show()
+    request()
+    expect(await screen.findByRole('alert')).toHaveTextContent(message)
+  })
+
+  it('shows a generic error when the request throws', async () => {
+    requestAccess.mockRejectedValue(new Error('network'))
+    show()
+    request()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível enviar o pedido.')
   })
 })

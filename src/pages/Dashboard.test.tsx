@@ -8,8 +8,10 @@ import type { BudgetGroup } from '../domain/budget.ts'
 import type { MonthItem } from '../domain/recurrence.ts'
 import { HideValuesProvider, HideValuesToggle } from '../ui/HideValues.tsx'
 
-const api = vi.hoisted(() => ({ getDashboard: vi.fn(), createDistribution: vi.fn() }))
+const api = vi.hoisted(() => ({ getDashboard: vi.fn(), createDistribution: vi.fn(), getCurrentHousehold: vi.fn(), isAdmin: vi.fn() }))
 vi.mock('../data/dashboard.ts', () => ({ getDashboard: api.getDashboard }))
+vi.mock('../data/household.ts', () => ({ getCurrentHousehold: api.getCurrentHousehold }))
+vi.mock('../data/admin.ts', () => ({ isAdmin: api.isAdmin }))
 vi.mock('../data/profitDistribution.ts', async (original) => ({
   ...(await original<typeof import('../data/profitDistribution.ts')>()),
   createDistribution: api.createDistribution,
@@ -178,10 +180,32 @@ beforeEach(() => {
   api.getDashboard.mockResolvedValue(data())
   api.createDistribution.mockReset()
   api.createDistribution.mockResolvedValue({})
+  api.getCurrentHousehold.mockReset()
+  api.getCurrentHousehold.mockResolvedValue({ id: 'h1', name: 'Casa' })
+  api.isAdmin.mockReset()
+  api.isAdmin.mockResolvedValue(false)
 })
 
 afterEach(() => {
   vi.useRealTimers()
+})
+
+describe('Início without a household (ADR-049)', () => {
+  it('says so and loads nothing else', async () => {
+    api.getCurrentHousehold.mockResolvedValue(null)
+    renderDashboard()
+    expect(await screen.findByText('Sua conta ainda não faz parte de um domicílio.')).toBeInTheDocument()
+    expect(api.getDashboard).not.toHaveBeenCalled()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Abrir o Admin' })).not.toBeInTheDocument()
+  })
+
+  it('points an admin to the admin screen', async () => {
+    api.getCurrentHousehold.mockResolvedValue(null)
+    api.isAdmin.mockResolvedValue(true)
+    renderDashboard()
+    expect(await screen.findByRole('link', { name: 'Abrir o Admin' })).toHaveAttribute('href', '/admin')
+  })
 })
 
 describe('Início', () => {
@@ -401,7 +425,7 @@ describe('Início', () => {
     renderDashboard()
     await loaded()
     fireEvent.click(screen.getByRole('button', { name: 'Mês anterior' }))
-    expect(api.getDashboard).toHaveBeenLastCalledWith('2026-11-01')
+    await waitFor(() => expect(api.getDashboard).toHaveBeenLastCalledWith('2026-11-01'))
   })
 
   it('hides "Não identificado" when it is zero, even with a pre-loaded statement', async () => {

@@ -95,8 +95,8 @@ describe('table list', () => {
       for (const m of sql.matchAll(/create table (?:if not exists )?public\.(\w+)/gi)) created.add(m[1]!)
       for (const m of sql.matchAll(/drop table (?:if exists )?public\.(\w+)/gi)) created.delete(m[1]!)
     }
-    // invite_codes belongs to no household and no client can read it (ADR-048): never backed up.
-    created.delete('invite_codes')
+    // Sign-up tables belong to no household and no client can read them (ADR-048, ADR-049): never backed up.
+    for (const table of ['invite_codes', 'admins', 'signup_settings', 'access_requests']) created.delete(table)
     expect([...created].sort()).toEqual([...TABLE_NAMES].sort())
   })
 })

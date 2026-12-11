@@ -29,6 +29,9 @@ vi.mock('./pages/Dashboard.tsx', async () => {
   }
 })
 vi.mock('./pages/Categories.tsx', () => ({ default: () => <h1>Categorias</h1> }))
+vi.mock('./pages/Admin.tsx', () => ({ default: () => <h1>Admin</h1> }))
+const isAdmin = vi.hoisted(() => vi.fn())
+vi.mock('./data/admin.ts', () => ({ isAdmin: () => isAdmin() }))
 vi.mock('./components/QuickExpense.tsx', () => ({
   QuickExpense: ({ open, onClose, onSaved }: { open: boolean; onClose: () => void; onSaved: (e: { amountCents: number; categoryName: string }) => void }) =>
     open ? (
@@ -60,10 +63,26 @@ function renderAt(path: string) {
 
 beforeEach(() => {
   signOut.mockReset()
+  isAdmin.mockReset()
+  isAdmin.mockResolvedValue(false)
   mounts.home = 0
 })
 
 describe('App', () => {
+  it('routes /admin for an admin (ADR-049)', async () => {
+    isAdmin.mockResolvedValue(true)
+    renderAt('/admin')
+    act(() => emit(user))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Admin' })).toBeInTheDocument()
+  })
+
+  it('sends anyone else from /admin to Início', async () => {
+    renderAt('/admin')
+    act(() => emit(user))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Início' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Admin' })).not.toBeInTheDocument()
+  })
+
   it.each([
     ['before the session is known', false],
     ['signed out', true],

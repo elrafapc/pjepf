@@ -2408,3 +2408,56 @@ a.btn {
   font: var(--text-label);
   text-decoration: none;
 }
+
+/* A multi-line .input (access request message). */
+.textarea {
+  min-height: 96px;
+  padding: var(--space-3);
+  resize: vertical;
+}
+
+/* ---------- Admin (/admin, ADR-049) ---------- */
+.admin-row {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.item-list > .admin-row:last-child {
+  border-bottom: 0;
+}
+
+.admin-row__email,
+.admin-row__message {
+  overflow-wrap: anywhere;
+}
+
+.admin-row__message {
+  color: var(--ink-muted);
+  white-space: pre-wrap;
+}
+
+.admin-row__actions,
+.admin-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.issued-invite {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid var(--pine);
+  border-radius: var(--radius-md);
+  background: var(--pine-soft);
+}
+
+.issued-invite__code {
+  font: var(--text-title);
+  letter-spacing: 0.08em;
+  overflow-wrap: anywhere;
+}

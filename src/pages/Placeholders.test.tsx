@@ -1,14 +1,38 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const signOut = vi.fn()
 vi.mock('../data/auth.ts', () => ({ signOut: () => signOut() }))
+const isAdmin = vi.fn()
+vi.mock('../data/admin.ts', () => ({ isAdmin: () => isAdmin() }))
 
 const { default: Reports } = await import('./Reports.tsx')
 const { default: More } = await import('./More.tsx')
 
+beforeEach(() => {
+  isAdmin.mockReset()
+  isAdmin.mockResolvedValue(false)
+})
+
 describe('placeholder pages', () => {
+  it.each([
+    [true, true],
+    [false, false],
+  ])('Mais shows Admin only to admins (admin: %s)', async (admin, shown) => {
+    isAdmin.mockResolvedValue(admin)
+    render(
+      <MemoryRouter>
+        <More />
+      </MemoryRouter>,
+    )
+    if (shown) expect(await screen.findByRole('link', { name: 'Admin' })).toHaveAttribute('href', '/admin')
+    else {
+      await waitFor(() => expect(isAdmin).toHaveBeenCalled())
+      expect(screen.queryByRole('link', { name: 'Admin' })).not.toBeInTheDocument()
+    }
+  })
+
   it.each([
     [Reports, 'Relatórios'],
     [More, 'Mais'],

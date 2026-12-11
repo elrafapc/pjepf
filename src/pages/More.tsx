@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { BackupCard } from '../components/BackupCard.tsx'
+import { useIsAdmin } from '../components/useIsAdmin.ts'
 import { signOut } from '../data/auth.ts'
 import { Button } from '../ui/Button.tsx'
 import { ChevronRightIcon } from '../ui/icons.tsx'
@@ -12,12 +13,15 @@ const text = {
   categories: 'Categorias',
   budget: 'Planejamento padrão',
   help: 'Ajuda',
+  admin: 'Admin',
   signOut: 'Sair',
 }
 
 export default function More() {
   // From 1024px "Ajuda" is in the top bar.
   const desktop = useIsDesktop()
+  // Only admins see the link (ADR-049); the route refuses everyone else anyway.
+  const admin = useIsAdmin()
   return (
     <div className="month-screen">
       <h1 className="t-title">{text.title}</h1>
@@ -41,6 +45,14 @@ export default function More() {
               <ChevronRightIcon size={20} />
             </Link>
           </li>
+          {admin && (
+            <li>
+              <Link to="/admin" className="category-row">
+                <span className="category-row__name">{text.admin}</span>
+                <ChevronRightIcon size={20} />
+              </Link>
+            </li>
+          )}
           {!desktop && (
             <li>
               <Link to="/ajuda" className="category-row">

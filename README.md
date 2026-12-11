@@ -131,6 +131,28 @@ Google Cloud setup (once):
 - Auth users are not exported (no passwords). To restore, create a new, empty Supabase project, apply the migrations (`npx supabase db push --remote`), and create the users again with the same emails. Since migration 0012 every new user needs an invite code (ADR-048): insert one code per member with `creates_household = false` and sign up at `/cadastro` (or use the admin API with `user_metadata.invite_code`); the dashboard's "Add user" sends no code and fails. Restore matches the users by email.
 - `npm run restore -- backups/<file>.json --dry-run` checks the file and prints the counts without touching anything. Without `--dry-run` it inserts everything in foreign-key order, and refuses if any app table already has rows. The file's schema version must match the latest migration.
 
+## Admin (invites and access requests)
+
+Since migration 0013 (ADR-049) an admin manages sign-up in the app at `/admin` (link "Admin" in Mais): pending access requests, invites bound to an email, the code list and the general code. No admin email is written in the repository; add one in the Supabase SQL editor (the user must already exist):
+
+```sql
+insert into public.admins (user_id)
+select id from auth.users where email = lower('<ADMIN_EMAIL>')
+on conflict do nothing;
+```
+
+The first general code (people type it in "Solicitar acesso" on `/cadastro`; only its hash is stored). Pick a code of at least 8 characters; spaces are dropped and case is ignored:
+
+```sql
+update public.signup_settings
+   set master_code_hash = extensions.crypt(upper(regexp_replace('<MASTER_CODE>', '\s', '', 'g')), extensions.gen_salt('bf', 10)),
+       requests_enabled = true,
+       updated_at = now()
+ where id;
+```
+
+Later changes are made in `/admin` → Código geral.
+
 ## Documentation
 
 - [SCOPE.md](SCOPE.md) — MVP scope and success metric

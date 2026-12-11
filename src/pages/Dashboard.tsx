@@ -10,11 +10,13 @@ import { GoalBar } from '../components/AccountSheets.tsx'
 import { BalanceInsight } from '../components/BalanceInsight.tsx'
 import { formatValue } from '../components/budgetFormat.ts'
 import { DistributionSheet } from '../components/IncomeSection.tsx'
+import { useIsAdmin } from '../components/useIsAdmin.ts'
 import { useWeeklyBackup } from '../components/useWeeklyBackup.ts'
 import { WeekPace } from '../components/WeekPace.tsx'
 import { NoBusinessAccountError, NoCheckingAccountError, type Account } from '../data/accounts.ts'
 import { isCard, type Card } from '../data/cards.ts'
 import { getDashboard, type DashboardData } from '../data/dashboard.ts'
+import { getCurrentHousehold } from '../data/household.ts'
 import { createDistribution, DistributionTooLargeError, type DistributionInput } from '../data/profitDistribution.ts'
 import { localDate } from '../data/transactions.ts'
 import { formatShare, shareOf, type Budget, type BudgetGroup, type BudgetRow } from '../domain/budget.ts'
@@ -55,6 +57,8 @@ const text = {
   loading: 'Carregando…',
   loadError: 'Não foi possível carregar o resumo.',
   retry: 'Tentar de novo',
+  noHousehold: 'Sua conta ainda não faz parte de um domicílio.',
+  toAdmin: 'Abrir o Admin',
   backupPending: '● Backup da semana pendente ·',
   backupNow: 'Fazer agora',
   economic: 'Saldo econômico',
@@ -171,22 +175,26 @@ export default function Dashboard() {
   // The month lives in the URL, so it survives the remount after a "+ Gasto".
   const [searchParams, setSearchParams] = useSearchParams()
   const month = monthFromParam(searchParams.get('mes'))
-  // data: null = failed
-  const [loaded, setLoaded] = useState<{ month: Month; data: DashboardData | null } | null>(null)
+  // data: null = failed. noHousehold: a signed-in user who belongs to no household yet (e.g. an admin, ADR-049).
+  const [loaded, setLoaded] = useState<{ month: Month; data: DashboardData | null; noHousehold?: boolean } | null>(null)
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     let active = true
-    getDashboard(month).then(
-      (data) => active && setLoaded({ month, data }),
-      () => active && setLoaded({ month, data: null }),
-    )
+    getCurrentHousehold()
+      .then((household) => (household ? getDashboard(month) : null))
+      .then(
+        (data) => active && setLoaded(data ? { month, data } : { month, data: null, noHousehold: true }),
+        () => active && setLoaded({ month, data: null }),
+      )
     return () => {
       active = false
     }
   }, [month, attempt])
 
   const data = loaded?.month === month ? loaded.data : undefined
+  const noHousehold = loaded?.month === month && loaded.noHousehold === true
+  if (noHousehold) return <NoHousehold />
   const plan = data ? planOf(data) : null
   // Before the household's first month there is nothing to compute a balance from.
   const withData = data ? hasMonthData(month, data.startMonth, localDate()) : true
@@ -481,6 +489,22 @@ function BillRow({ bill, today }: { bill: Bill; today: string }) {
       {status.kind === 'none' && <Badge>{text.noDate}</Badge>}
       <Money cents={bill.amountCents} />
     </li>
+  )
+}
+
+/** Início for a user without a household: nothing to show but where to go (an admin goes to /admin). */
+function NoHousehold() {
+  const admin = useIsAdmin()
+  return (
+    <div className="month-screen">
+      <h1 className="visually-hidden">{text.title}</h1>
+      <p className="t-body">{text.noHousehold}</p>
+      {admin && (
+        <Link to="/admin" className="dash-link">
+          {text.toAdmin}
+        </Link>
+      )}
+    </div>
   )
 }
 

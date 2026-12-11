@@ -24,10 +24,24 @@ Se você divide as contas de casa com outra pessoa, cada uma entra com o própri
 
 ### 1.2 Criar sua conta
 
-O PJ&PF só aceita cadastro com convite. Peça um **código de convite** a quem cuida do app. Cada código serve para uma conta só.
+O PJ&PF só aceita cadastro com convite. Cada **código de convite** serve para uma conta só e, quase sempre, só para o e-mail que foi informado a quem cuida do app.
 
-1. Na tela de entrada, toque em **Criar conta**.
-2. Preencha o seu e-mail.
+**Ainda não tem um código?** Peça acesso:
+
+1. Na tela de entrada, toque em **Criar conta** e escolha **Solicitar acesso**.
+2. Preencha seu nome e seu e-mail.
+3. Digite o **código geral**, que você recebeu de quem indicou o app. Ele não é um código de convite: só serve para fazer o pedido.
+4. Se quiser, escreva uma mensagem curta (até 500 caracteres), por exemplo quem indicou você.
+5. Toque em **Enviar pedido**.
+
+Quando o pedido for aprovado, você recebe uma mensagem com um código de convite feito para o seu e-mail. Aí siga os passos abaixo.
+
+Se o app disser **Código geral inválido ou pedidos fechados no momento**, confira o código geral. Se ele estiver certo, os pedidos podem estar fechados por enquanto: tente de novo mais tarde ou fale com quem indicou o app.
+
+**Já tem um código de convite?** Crie a conta:
+
+1. Na tela de entrada, toque em **Criar conta**. A opção **Tenho um código de convite** já vem escolhida.
+2. Preencha o seu e-mail. Use o mesmo e-mail para o qual o código foi feito.
 3. Crie uma senha com pelo menos 8 caracteres e repita em **Confirmar senha**.
 4. Digite o **código de convite**. Tanto faz usar letras maiúsculas ou minúsculas.
 5. Toque em **Criar conta**.
@@ -38,7 +52,7 @@ A sua conta começa vazia: sem contas, sem saldos e sem itens. Ela já vem com a
 
 Se algo der errado, o app avisa:
 
-- **Código de convite inválido ou já usado.** Confira o código. Se ele já foi usado, peça outro.
+- **Código de convite inválido ou já usado.** Confira o código e o e-mail: um código feito para um e-mail não funciona com outro. Se ele já foi usado ou foi cancelado, peça outro.
 - **Este e-mail já tem uma conta.** Entre pela tela de entrada. Se esqueceu a senha, peça ajuda a quem cuida do app.
 - **Senha fraca.** Use uma senha mais longa, misturando letras e números.
 - **Confirme seu e-mail antes de entrar.** Falta tocar no link que chegou no seu e-mail.
@@ -715,7 +729,7 @@ Para chegar aos ajustes do app.
 
 #### O que aparece
 
-**Dívidas**, **Categorias**, **Planejamento padrão**, **Backup** e **Sair**. No celular, também há a **Ajuda**, com este guia.
+**Dívidas**, **Categorias**, **Planejamento padrão**, **Backup** e **Sair**. No celular, também há a **Ajuda**, com este guia. Quem cuida dos convites do app vê também o **Admin** (veja **Admin: convites e pedidos de acesso**).
 
 #### Como fazer
 
@@ -834,11 +848,50 @@ O arquivo tem todos os seus dados. Guarde em um lugar que só você acessa.
 
 Ainda não há um botão para recuperar os dados de uma cópia. Se precisar, peça ajuda a quem cuida do app.
 
+### 3.16 Admin: convites e pedidos de acesso
+
+#### Para que serve
+
+Para quem cuida do app decidir quem entra: aprovar pedidos de acesso, gerar convites e trocar o código geral. Só aparece para quem é administrador. Quem não é não vê o link e não consegue abrir a tela.
+
+#### O que aparece
+
+- **Pedidos pendentes**: nome, e-mail, data e a mensagem de cada pedido, com **Aprovar** e **Recusar**.
+- **Gerar convite**: um e-mail e se a pessoa vai ter uma **Casa nova** ou **Entrar numa casa existente**.
+- **Códigos**: todos os códigos de convite, com o e-mail de cada um e a situação: **Sem uso**, **Usado** ou **Revogado**.
+- **Código geral**: se os pedidos estão abertos ou fechados e quando o código geral foi trocado pela última vez. O código geral em si não aparece: o app guarda só uma versão protegida dele.
+
+#### Como fazer
+
+**Aprovar um pedido:**
+
+1. Em **Pedidos pendentes**, toque em **Aprovar**.
+2. Aparece o código de convite, feito só para o e-mail do pedido, e uma mensagem pronta com o endereço de cadastro e o código.
+3. Toque em **Copiar mensagem** e envie para a pessoa pelo canal que preferir.
+
+**Recusar um pedido:** toque em **Recusar** e depois em **Confirmar recusa**. A pessoa não é avisada pelo app.
+
+**Convidar alguém sem pedido:**
+
+1. Em **Gerar convite**, digite o e-mail da pessoa.
+2. Escolha **Casa nova** (a conta começa com uma casa só dela, vazia) ou **Entrar numa casa existente** (a conta começa sem casa, e depois é preciso ligar a pessoa à casa certa).
+3. Toque em **Gerar convite** e copie o código ou a mensagem pronta.
+
+**Cancelar um convite:** em **Códigos**, toque em **Revogar** ao lado de um código **Sem uso** e confirme. Um código já usado não pode ser revogado.
+
+**Trocar o código geral:** em **Código geral**, digite o novo código (pelo menos 8 caracteres; espaços e maiúsculas não importam) e toque em **Salvar código geral**. O código antigo para de funcionar na hora. Envie o novo para quem você quiser que possa pedir acesso.
+
+**Abrir ou fechar os pedidos:** toque em **Abrir pedidos** ou **Fechar pedidos**. Fechados, ninguém consegue pedir acesso, mesmo com o código geral certo.
+
+Se houver 20 pedidos esperando resposta, o app não aceita novos até você aprovar ou recusar alguns.
+
+Um administrador sem casa também entra no app: o Início avisa que a conta ainda não faz parte de um domicílio e mostra o link para o Admin.
+
 ---
 
 ## 4. Segurança e privacidade
 
-**Para entrar**, use seu e-mail e sua senha. Só cria conta quem tem um código de convite (ver **Criar sua conta**). Cada conta nova ganha um lar só dela, e ninguém de fora vê os seus dados.
+**Para entrar**, use seu e-mail e sua senha. Só cria conta quem tem um código de convite (ver **Criar sua conta**), e um código feito para um e-mail só vale para ele. Cada conta nova ganha um lar só dela, e ninguém de fora vê os seus dados.
 
 **Saída automática.** Depois de 15 minutos sem uso, o app pede a senha de novo. Isso protege você se o celular ficar desbloqueado.
 

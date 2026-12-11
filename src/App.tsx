@@ -1,9 +1,11 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { QuickExpense, type SavedExpense } from './components/QuickExpense.tsx'
+import { useIsAdmin } from './components/useIsAdmin.ts'
 import { WeeklyBackupProvider } from './components/WeeklyBackup.tsx'
 import { onAuthChange, signOut, type AuthUser } from './data/auth.ts'
 import Accounts from './pages/Accounts.tsx'
+import Admin from './pages/Admin.tsx'
 import BudgetDefaults from './pages/BudgetDefaults.tsx'
 import Cards from './pages/Cards.tsx'
 import Categories from './pages/Categories.tsx'
@@ -41,6 +43,14 @@ type RedirectState = { from?: string } | null
 function RequireAuth({ user, children }: { user: AuthUser | null; children: ReactNode }) {
   const location = useLocation()
   if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />
+  return children
+}
+
+/** /admin exists only for admins (ADR-049); anyone else is sent to Início. */
+function RequireAdmin({ children }: { children: ReactNode }) {
+  const admin = useIsAdmin()
+  if (admin === undefined) return <p className="t-body tone-neutral">{text.loading}</p>
+  if (!admin) return <Navigate to="/" replace />
   return children
 }
 
@@ -133,6 +143,14 @@ export default function App() {
         <Route path="/mais/dividas/:id" element={<DebtDetail />} />
         <Route path="/mais/categorias" element={<Categories />} />
         <Route path="/mais/planejamento" element={<BudgetDefaults />} />
+        <Route
+          path="/admin"
+          element={
+            <RequireAdmin>
+              <Admin />
+            </RequireAdmin>
+          }
+        />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
