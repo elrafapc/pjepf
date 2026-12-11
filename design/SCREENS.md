@@ -3,15 +3,33 @@
 Mobile-first (390px reference). Desktop (≥ 1024px): a top header nav replaces the bottom nav and the "+ Gasto" button moves into it. All screens use `AppShell` and the UI kit in @design/DESIGN.md. UI copy in pt-BR.
 
 ## Header (every protected screen)
-Below 1024px: eye toggle on top, bottom nav, floating "+ Gasto". From 1024px: one top bar with the logo "PJ&PF", the month picker (Início), the nav links (current one on `pine-soft`), the "Saldo econômico" pill (Início), "Ajuda" (help icon + label, opens `/ajuda` in a new tab), the eye toggle and "+ Gasto" (§3), the only way to log spending, card purchases included. Tapping any nav item, in either bar, scrolls the page to the top, including the current one.
+Below 1024px: bell and eye toggle on top, bottom nav, floating "+ Gasto". From 1024px: one top bar with the logo "PJ&PF", the month picker (Início), the nav links (current one on `pine-soft`), the "Saldo econômico" pill (Início), "Ajuda" (help icon + label, opens `/ajuda` in a new tab), the bell, the eye toggle and "+ Gasto" (§3), the only way to log spending, card purchases included. Tapping any nav item, in either bar, scrolls the page to the top, including the current one.
 
 `AppShell` header, eye toggle: eye toggle (icon button, 44px, `aria-label` "Ocultar valores" / "Mostrar valores", `aria-pressed`). On: every amount shows "R$ •••••" (through `Money`); inputs being edited stay visible. Saved per device. Session ends after 15 min idle or 15 min with the tab hidden → Login (ADR-028).
+
+## Pendências (every protected screen, ADR-053)
+Bell (`NotificationBell`, 44px, `aria-label` "Pendências" / "Pendências: N itens") with a `brass` count badge, hidden at 0. From 1024px it opens a 360px popover under it (Esc or a click outside closes); below, a `BottomSheet`. Title "Pendências"; empty: "✓ Nenhuma pendência.".
+
+One row per open item: title, a short text, secondary primary action ("Fazer agora" / "Ir para…", closes the panel), ghost "Lembrar em 1 semana" (hides it for 7 days, per user) and, for first steps only, ghost "Não mostrar mais". In order:
+
+| Item | Open while | Action |
+|---|---|---|
+| "Fazer o backup da semana" (≥ 1024px only) | the household is at least 7 days old and this week has no backup | "Fazer agora" → full-screen "Backup semanal": "Fazer backup no Google Drive" · "Baixar no aparelho" · "Cancelar" |
+| "Montar meu plano" | the onboarding was skipped | "Ir para as boas-vindas" → `/boas-vindas` |
+| "Informar o saldo da conta corrente" | balance never informed | "Ir para Contas" → "Conferir saldo" |
+| "Cadastrar seus cartões" | no card | "Ir para Contas" → "Novo cartão" |
+| "Lançar as despesas fixas" | no fixed expense | "Ir para Saídas" → "Nova despesa fixa" |
+| "Criar uma caixinha" | no savings box | "Ir para Contas" → "Nova caixinha" |
+| "Lançar o primeiro gasto" | no Dia a dia expense | "Fazer agora" → "+ Gasto" |
+| "Assistir ao vídeo de 2 minutos" | only with `VITE_INTRO_VIDEO_URL`, until opened | "Fazer agora" (new tab) |
+
+A user without a household has no first steps.
 
 ## New version (every screen, ADR-052)
 When a newer deploy exists (checked every 5 min and when the window gets focus), a floating `pine-soft` banner "Nova versão disponível · Recarregar" sits above the bottom nav and "+ Gasto" (bottom center from 1024px). The page reloads only when "Recarregar" is tapped; an open sheet covers the banner.
 
 ## Breadcrumb (every screen and sheet)
-Top of every screen inside the `AppShell`, of `/ajuda`, and of `/boas-vindas` for a household that skipped it (not on the forced first run; Login and Criar conta have none): the route's hierarchy, "Início › Mês › Plano", every part a link (44px). Card and debt screens end with their name. Every sheet starts with the screen's trail plus its own name ("Início › Mês › Plano › Ajustar"); following a part closes the sheet. In "+ Gasto" it stays on one line and scrolls sideways. When a hint or a first step took the user to another screen, "← Voltar para <Início|Mês|Contas>" comes first.
+Top of every screen inside the `AppShell`, of `/ajuda`, and of `/boas-vindas` for a household that skipped it (not on the forced first run; Login and Criar conta have none): the route's hierarchy, "Início › Mês › Plano", every part a link (44px). Card and debt screens end with their name. Every sheet starts with the screen's trail plus its own name ("Início › Mês › Plano › Ajustar"); following a part closes the sheet. In "+ Gasto" it stays on one line and scrolls sideways. When a hint or an item of "Pendências" took the user to another screen, "← Voltar para <Início|Mês|Contas>" comes first.
 
 ## Hints (ADR-051)
 `Hint`: a short sentence, one secondary button that deep-links to the fix, and × ("Dispensar dica: …"). Dismissed per user. Never blocks; at most one per block; not shown in a closed month's tabs.
@@ -40,7 +58,7 @@ Public, without the `AppShell`; a signed-in user goes to Início. Invite-only (A
 ## 0b. Boas-vindas (`/boas-vindas`)
 Onboarding (ADR-050). Protected, without the `AppShell`; one column, max-width 480px. After login, the founder (first member) of a household with `onboarding_done = false` is sent here from any protected route; members who joined an existing household and users without a household never are. A household already set up (and not skipped) goes to Início.
 
-Six steps, one per screen: progress dots (`pine`, filled up to the current step; "Passo N de 6" for screen readers), the question as `.t-title`, the fields, primary "Continuar", ghost "Voltar" (from step 2) and ghost "Pular" (every step = the suggestion, same as "Não sei"). Step 1 also has a secondary "Fazer depois" with the help "Você pode montar o plano depois, pelo Início.": it saves the name, keeps the zeroed plan, marks the household done and skipped, and lands on Início.
+Six steps, one per screen: progress dots (`pine`, filled up to the current step; "Passo N de 6" for screen readers), the question as `.t-title`, the fields, primary "Continuar", ghost "Voltar" (from step 2) and ghost "Pular" (every step = the suggestion, same as "Não sei"). Step 1 also has a secondary "Fazer depois" with the help "Você pode montar o plano depois, pelo sino de pendências.": it saves the name, keeps the zeroed plan, marks the household done and skipped, and lands on Início.
 1. "Como quer ser chamado?": `Field` "Seu nome" (saved as the member's display name).
 2. "Como você recebe?": three large radio options "Salário (CLT)" · "Empresa (CNPJ)" · "Os dois", each with a one-line caption; "Continuar" disabled until one is chosen.
 3. "Quanto você recebe?": CLT → `AmountInput` "Salário líquido por mês"; CNPJ → "Faturamento médio do CNPJ por mês", "Custos e impostos do CNPJ por mês (opcional)", "Quanto você tira para você por mês" (prefilled with faturamento − custos until typed; help "Vira o seu pró-labore…"); both → both blocks. A live box "Sua renda pessoal R$ X" = salário + faturamento − custos (the app's rule, ADR-031), with a caption per profile. "Continuar" disabled at R$ 0,00.
@@ -53,11 +71,9 @@ Skipping step 2 or 3 (no income) ends right away like "Fazer depois".
 **Seu plano** (after step 6): "Para uma renda pessoal de R$ X por mês."; a list Fixos · Cartões · Dia a dia · Poupança · Outros, each with `Money` and its % (two decimals); "O que sobra vai para Outros (R$ X), para o plano fechar na sua renda." or, when the groups pass the income, `clay` "▲ O plano passa da sua renda em R$ X. Ajuste os valores." (and "Começar" disabled). Block "Regra 50-30-20": one line per part "você 52,00% · regra 50%" (Fixos; Dia a dia + Cartões; Poupança), neutral notes "● Seus fixos passam de 50% da renda." / "● Você está guardando menos de 20% da renda.", link "Entenda a regra 50-30-20" (InfoMoney, new tab). Primary "Começar", secondary "Ajustar" (shows an `AmountInput` per group above the list, Outros stays the remainder; the button reads "Pronto" while open), ghost "Voltar". "Começar" saves everything in one call and lands on Início.
 
 ## 1. Início (home, `/`)
-Approved mockup: canvas "Finanças — Telas", artboard "Início — computador (v2)". Every number is the one Mês and Contas show for the same month. Desktop backup banner (ADR-034) above everything.
+Approved mockup: canvas "Finanças — Telas", artboard "Início — computador (v2)". Every number is the one Mês and Contas show for the same month. No banner or first-steps card on top: both live in "Pendências".
 
 **Month and economic balance**: from 1024px both live in the top bar. Below it, the `MonthPicker` is first, the pill sits under it. Pill: "Saldo econômico" + `pine` "▲ R$ X" when ≥ 0, `clay` "▼ R$ X" when negative. Its ⓘ opens "Por que seu saldo está assim" (below). Before the household's first month with data, the pill and Planejamento say "Sem dados neste mês" (ADR-045).
-
-**Primeiros passos** (ADR-051): a bordered block above the month: title, "N de M", ghost "Dispensar" (per user), a `ProgressBar` and one 44px row per step; a done step shows ✓ and is not a link. Steps, each completing itself from the data: "Montar meu plano" (only while the onboarding was skipped) → `/boas-vindas`; saldo atual da conta corrente → "Conferir saldo"; cartões com fechamento e vencimento → "Novo cartão"; despesas fixas uma a uma → "Nova despesa fixa"; criar uma caixinha → "Nova caixinha"; primeiro gasto do dia a dia → "+ Gasto"; vídeo de 2 minutos (only when `VITE_INTRO_VIDEO_URL` is set; new tab, done once opened). The block is gone when all are done.
 
 **Layout**: from 1024px a 12-column grid, max-width 1360px, gap 20px (span in brackets). Below, the same blocks stacked in the same order.
 

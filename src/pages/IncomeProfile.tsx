@@ -179,7 +179,7 @@ export default function IncomeProfile() {
     <div className="month-screen">
       <h1 className="t-title">{text.title}</h1>
       {body}
-      {/* The way back to the onboarding when "Primeiros passos" was dismissed. */}
+      {/* The way back to the onboarding when its item in "Pendências" was hidden. */}
       {onboarding?.skipped && (
         <Link to="/boas-vindas" className="dash-link">
           {text.buildPlan}

@@ -113,7 +113,7 @@ The Supabase free tier has no backups, so export the data yourself (ADR-034). Th
 ### In the app (Mais → Backup)
 
 - "Fazer backup no Google Drive" saves `backup-YYYY-MM-DD-HHmm.json` into the folder "PJ&PF – Backups" of your Google Drive (created on the first backup). "Baixar no aparelho" saves the file on the device. Both count as the week's backup. "Desconectar Google Drive" revokes access and forgets the folder.
-- On a screen 1024px wide or more, the first time you open the app in an ISO week without a backup, a full-screen "Backup semanal" asks for one. "Agora não" postpones it for the session and leaves a banner on Início. On phones there is no prompt: use Mais → Backup.
+- On a screen 1024px wide or more, once the household is 7 days old, the bell ("Pendências") lists the backup in any ISO week without one. "Fazer agora" opens the full-screen "Backup semanal"; "Lembrar em 1 semana" snoozes it. On phones there is no reminder: use Mais → Backup.
 - The file is built in the browser with your session (no secret key). Google access tokens are kept in memory only.
 - Apply migration 0009 first: `npx supabase db push --remote`.
 

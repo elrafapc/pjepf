@@ -241,6 +241,12 @@ Legend: [ ] todo · [~] in progress · [x] done · ∥ can run in parallel
   - Acceptance: the donut's bucket reads "Demais categorias (N)" in a neutral color apart from the grays; clicking it lists the grouped categories with values (`aria-expanded`); a category named "Outros" is never grouped; test fixtures use "Item 10%"; a newer deploy (version file, checked every 5 min and on window focus) shows "Nova versão disponível · Recarregar"; no automatic reload; tests for each
   - Done: ADR-052; no migration
 
+- [x] P-7 — Notification center ("Pendências")
+  - Files: `src/domain/notices.ts`, `src/domain/backupSchedule.ts` + tests, `src/data/backup.ts`, `src/components/notices.ts`, `src/components/NotificationCenter.tsx` + test, `src/components/WeeklyBackup.tsx` + test, `src/components/DismissalsProvider.tsx`, `src/ui/NotificationBell.tsx`, `src/ui/AppShell.tsx` + test, `src/pages/Dashboard.tsx` + test, `src/App.tsx`, `src/ui/ui.css`, `README.md`, `design/SCREENS.md`, `design/DESIGN.md`, `docs/GUIDE.md`, `DECISIONS.md`
+  - Depends on: T16g, T24a · no new dependencies, no migration
+  - Acceptance: bell in the desktop and phone headers with a count badge (hidden at 0); panel "Pendências" (popover on desktop, sheet on phone); items from one registry: open first steps and the weekly backup (desktop only); each has a primary action and "Lembrar em 1 semana" (per user, in the dismissals), first steps also "Não mostrar mais"; "Primeiros passos" card removed from Início, hints stay; backup reminder only once the household is 7 days old, cleared by a backup; old backup banner removed; tests: badge count, 7-day snooze, no backup reminder in the first week, card gone, actions navigate
+  - Done: ADR-053; "Backup semanal" no longer opens on its own, only from "Fazer agora"
+
 ## Docs
 - [x] DOC-1 — User guide and business rules (`docs/GUIDE.md`, pt-BR)
   - Files: `docs/GUIDE.md`, `CLAUDE.md`, `TASKS.md`

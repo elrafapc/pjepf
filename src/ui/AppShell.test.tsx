@@ -52,6 +52,22 @@ describe('AppShell', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
+  it.each([
+    ['phone', 390, '.app-shell__header'],
+    ['desktop', 1280, '.top-bar'],
+  ])('puts the notifications bell in the %s header', (_, width, header) => {
+    viewport(width)
+    const { container } = render(
+      <MemoryRouter>
+        <AppShell expenseSheet={() => null} notifications={<button type="button">Sino</button>}>
+          <p>Conteúdo</p>
+        </AppShell>
+      </MemoryRouter>,
+    )
+    expect(container.querySelector(header)).toContainElement(screen.getByRole('button', { name: 'Sino' }))
+    vi.unstubAllGlobals()
+  })
+
   it('has an eye toggle in the header that masks every amount below it', () => {
     localStorage.clear()
     render(

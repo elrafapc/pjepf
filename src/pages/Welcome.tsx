@@ -52,7 +52,7 @@ const text = {
   next: 'Continuar',
   dontKnow: 'Não sei',
   later: 'Fazer depois',
-  laterHelp: 'Você pode montar o plano depois, pelo Início.',
+  laterHelp: 'Você pode montar o plano depois, pelo sino de pendências.',
   saving: 'Salvando…',
 
   nameTitle: 'Como quer ser chamado?',

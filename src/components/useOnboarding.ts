@@ -30,7 +30,7 @@ export function useOnboardingStatus(userId: string): OnboardingStatus | null | u
   return loaded?.userId === userId ? loaded.status : undefined
 }
 
-/** The status ProtectedLayout loaded, for Início's "Montar meu plano". */
+/** The status ProtectedLayout loaded, for "Montar meu plano" in "Pendências". */
 export const OnboardingContext = createContext<OnboardingStatus | null>(null)
 
 export function useOnboarding(): OnboardingStatus | null {

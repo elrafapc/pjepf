@@ -1,17 +1,15 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { promptState } from '../domain/backupSchedule.ts'
+import { backupReminderDue, isDesktopWidth } from '../domain/backupSchedule.ts'
 import { Button } from '../ui/Button.tsx'
 import { formatBackupDate, useBackup } from './useBackup.ts'
 import { WeeklyBackupContext } from './useWeeklyBackup.ts'
-
-const DISMISSED_KEY = 'pjepf.weeklyBackupDismissed'
 
 const text = {
   title: 'Backup semanal',
   body: 'Salve uma cópia dos seus dados no Google Drive. Leva poucos segundos.',
   drive: 'Fazer backup no Google Drive',
   download: 'Baixar no aparelho',
-  later: 'Agora não',
+  cancel: 'Cancelar',
   working: 'Realizando backup de dados…',
   saved: (when: string) => `Backup salvo ✓ ${when}`,
   continue: 'Continuar',
@@ -28,51 +26,35 @@ function useViewportWidth(): number {
   return width
 }
 
-function readDismissed(): boolean {
-  try {
-    return sessionStorage.getItem(DISMISSED_KEY) === '1'
-  } catch {
-    return false
-  }
-}
-
 /**
- * The weekly backup prompt: on the first open of an ISO week with no backup, and only on viewports
- * of 1024px or more, a full-screen "Backup semanal". "Agora não" hides it for this session and
- * leaves a banner on Início. Below 1024px nothing is shown and nothing is fetched.
+ * The weekly backup (ADR-034, ADR-053): says whether the reminder is due and holds the full-screen
+ * "Backup semanal", which opens only when asked for from "Pendências". Desktop only: below 1024px
+ * nothing is shown and nothing is fetched.
  */
 export function WeeklyBackupProvider({ children, now = () => new Date() }: { children: ReactNode; now?: () => Date }) {
   const width = useViewportWidth()
-  const desktop = width >= 1024
+  const desktop = isDesktopWidth(width)
   const { state, phase, runDrive, runDownload, reset } = useBackup(desktop)
-  const [dismissed, setDismissed] = useState(readDismissed)
+  const [open, setOpen] = useState(false)
 
-  const { showPrompt, showBanner } = state
-    ? promptState({ width, lastBackupAt: state.lastBackupAt, now: now(), dismissed })
-    : { showPrompt: false, showBanner: false }
+  const due = state
+    ? backupReminderDue({
+        width,
+        householdCreatedAt: state.householdCreatedAt,
+        lastBackupAt: state.lastBackupAt,
+        now: now(),
+      })
+    : false
 
-  const dismiss = useCallback(() => {
-    try {
-      sessionStorage.setItem(DISMISSED_KEY, '1')
-    } catch {
-      // Private mode: the dismissal then lasts until the next render only.
-    }
-    setDismissed(true)
+  const openPrompt = useCallback(() => setOpen(true), [])
+  const close = useCallback(() => {
+    setOpen(false)
     reset()
   }, [reset])
 
-  const openPrompt = useCallback(() => {
-    try {
-      sessionStorage.removeItem(DISMISSED_KEY)
-    } catch {
-      // Nothing stored to remove.
-    }
-    setDismissed(false)
-  }, [])
-
-  const value = useMemo(() => ({ bannerVisible: showBanner && desktop, openPrompt }), [showBanner, desktop, openPrompt])
-  // The overlay stays while a backup is running, finished or failed, even after the week counts as done.
-  const overlay = desktop && (showPrompt || phase.kind !== 'idle')
+  const value = useMemo(() => ({ due, openPrompt }), [due, openPrompt])
+  // A backup that is running, finished or failed keeps the overlay until the user closes it.
+  const overlay = desktop && (open || phase.kind !== 'idle')
 
   return (
     <WeeklyBackupContext.Provider value={value}>
@@ -92,7 +74,7 @@ export function WeeklyBackupProvider({ children, now = () => new Date() }: { chi
                 <h1 id="backup-overlay-title" className="t-title">
                   {text.saved(formatBackupDate(phase.result.at.toISOString()))}
                 </h1>
-                <Button onClick={reset} autoFocus>
+                <Button onClick={close} autoFocus>
                   {text.continue}
                 </Button>
               </>
@@ -114,7 +96,7 @@ export function WeeklyBackupProvider({ children, now = () => new Date() }: { chi
                       <Button block onClick={runDownload} autoFocus>
                         {text.download}
                       </Button>
-                      <Button block variant="ghost" onClick={dismiss}>
+                      <Button block variant="ghost" onClick={close}>
                         {text.close}
                       </Button>
                     </>
@@ -126,8 +108,8 @@ export function WeeklyBackupProvider({ children, now = () => new Date() }: { chi
                       <Button block variant="secondary" onClick={runDownload}>
                         {text.download}
                       </Button>
-                      <Button block variant="ghost" onClick={dismiss}>
-                        {text.later}
+                      <Button block variant="ghost" onClick={close}>
+                        {text.cancel}
                       </Button>
                     </>
                   )}

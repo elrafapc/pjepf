@@ -205,84 +205,34 @@ const DONE: SetupFacts = {
 }
 
 function renderWithSetup({ skipped = false, dismissed = [] as string[] } = {}) {
-  const add = vi.fn()
   render(
     <MemoryRouter initialEntries={['/?mes=2026-12']}>
       <OnboardingContext.Provider value={{ householdId: 'h1', done: true, skipped, founder: true, displayName: null }}>
-        <DismissalsContext.Provider value={{ has: (id) => dismissed.includes(id), add }}>
+        <DismissalsContext.Provider
+          value={{ has: (id) => dismissed.includes(id), add: vi.fn(), snooze: vi.fn(), isSnoozed: () => false }}
+        >
           <Dashboard />
         </DismissalsContext.Provider>
       </OnboardingContext.Provider>
     </MemoryRouter>,
   )
-  return { add }
 }
 
-const steps = () => within(screen.getByRole('region', { name: 'Primeiros passos' }))
-
-describe('Início: "Primeiros passos" (ADR-051)', () => {
-  it('shows the progress and links each missing step to its screen or sheet', async () => {
-    api.getSetupFacts.mockResolvedValue({ ...DONE, checkingBalanceSet: false, hasFixedExpense: false, hasDailyExpense: false })
-    renderWithSetup()
-    await screen.findByRole('region', { name: 'Primeiros passos' })
-    expect(steps().getByText('2 de 5')).toBeInTheDocument()
-    expect(steps().getByRole('link', { name: /saldo atual/ })).toHaveAttribute('href', '/contas?abrir=saldo')
-    expect(steps().getByRole('link', { name: /despesas fixas/ })).toHaveAttribute('href', '/mes/2026-12?aba=saidas&abrir=fixa')
-    expect(steps().getByRole('link', { name: /primeiro gasto/ })).toHaveAttribute('href', '/?abrir=gasto')
-    // Done steps are text, not links; no video while no URL is configured.
-    expect(steps().queryByRole('link', { name: /caixinha/ })).not.toBeInTheDocument()
-    expect(steps().queryByText(/vídeo/)).not.toBeInTheDocument()
-  })
-
-  it('adds "Montar meu plano" only while the onboarding was skipped', async () => {
-    api.getSetupFacts.mockResolvedValue(DONE)
+describe('Início: no "Primeiros passos" card (ADR-053)', () => {
+  it('leaves the first steps to "Pendências", even with every step open', async () => {
+    api.getSetupFacts.mockResolvedValue({ ...DONE, checkingBalanceSet: false, hasSavingsBox: false, hasDailyExpense: false })
     renderWithSetup({ skipped: true })
-    await screen.findByRole('region', { name: 'Primeiros passos' })
-    expect(steps().getByText('5 de 6')).toBeInTheDocument()
-    expect(steps().getByRole('link', { name: 'Montar meu plano' })).toHaveAttribute('href', '/boas-vindas')
-  })
-
-  it('shows the video step once a URL is configured, and watching it completes it', async () => {
-    vi.stubEnv('VITE_INTRO_VIDEO_URL', 'https://example.com/video')
-    api.getSetupFacts.mockResolvedValue(DONE)
-    const { add } = renderWithSetup()
-    await screen.findByRole('region', { name: 'Primeiros passos' })
-    const video = steps().getByRole('link', { name: /vídeo de 2 minutos/ })
-    expect(video).toHaveAttribute('href', 'https://example.com/video')
-    expect(video).toHaveAttribute('target', '_blank')
-    fireEvent.click(video)
-    expect(add).toHaveBeenCalledWith('video-watched')
-    vi.unstubAllEnvs()
-  })
-
-  it('is gone when every step is done', async () => {
-    api.getSetupFacts.mockResolvedValue(DONE)
-    renderWithSetup()
-    await loaded()
-    expect(screen.queryByRole('region', { name: 'Primeiros passos' })).not.toBeInTheDocument()
-  })
-
-  it('can be dismissed, and stays dismissed', async () => {
-    api.getSetupFacts.mockResolvedValue({ ...DONE, hasSavingsBox: false })
-    const { add } = renderWithSetup()
-    await screen.findByRole('region', { name: 'Primeiros passos' })
-    fireEvent.click(steps().getByRole('button', { name: 'Dispensar' }))
-    expect(add).toHaveBeenCalledWith('first-steps')
-  })
-
-  it('does not show once dismissed', async () => {
-    api.getSetupFacts.mockResolvedValue({ ...DONE, hasSavingsBox: false })
-    renderWithSetup({ dismissed: ['first-steps'] })
     await loaded()
     await waitFor(() => expect(api.getSetupFacts).toHaveBeenCalled())
     expect(screen.queryByRole('region', { name: 'Primeiros passos' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Montar meu plano')).not.toBeInTheDocument()
   })
 })
 
 describe('Início: hints (ADR-051)', () => {
   it('offers what is missing, one hint per block', async () => {
     api.getSetupFacts.mockResolvedValue({ ...DONE, checkingBalanceSet: false, cardsHaveEntries: false, hasFixedExpense: false })
-    renderWithSetup({ dismissed: ['first-steps'] })
+    renderWithSetup()
     expect(await screen.findByRole('link', { name: 'Informe o saldo' })).toHaveAttribute('href', '/contas?abrir=saldo')
     expect(screen.getByRole('link', { name: 'Lance sua fatura' })).toHaveAttribute('href', '/contas/cartoes/card?abrir=fatura')
     expect(screen.getByRole('link', { name: 'Adicionar despesa fixa' })).toBeInTheDocument()

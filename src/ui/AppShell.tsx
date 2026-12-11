@@ -22,18 +22,20 @@ type AppShellProps = {
   children: ReactNode
   /** The "+ Gasto" sheet; the shell owns whether it is open. Kept out of src/ui so the kit never touches data. */
   expenseSheet: (state: ExpenseSheetState) => ReactNode
+  /** The bell of both headers; passed in for the same reason. */
+  notifications?: ReactNode
 }
 
 const text = { expense: 'Gasto', help: 'Ajuda' }
 
 /**
- * Around every protected screen. Below 1024px: header (hide-values toggle) + scroll area +
- * BottomNav + FabGasto. From 1024px: a top bar with the logo, nav, "Ajuda", toggle, "+ Gasto" and two slots
+ * Around every protected screen. Below 1024px: header (bell, hide-values toggle) + scroll area +
+ * BottomNav + FabGasto. From 1024px: a top bar with the logo, nav, "Ajuda", bell, toggle, "+ Gasto" and two slots
  * a screen may fill (month picker, balance pill).
  *
  * Every screen starts with its breadcrumb, which sheets repeat. "?abrir=gasto" opens "+ Gasto".
  */
-export function AppShell({ children, expenseSheet }: AppShellProps) {
+export function AppShell({ children, expenseSheet, notifications }: AppShellProps) {
   const { pathname, search, state } = useLocation()
   const [params, setParams] = useSearchParams()
   const [adding, setAdding] = useState(false)
@@ -79,6 +81,7 @@ export function AppShell({ children, expenseSheet }: AppShellProps) {
                       <HelpIcon size={20} />
                       {text.help}
                     </a>
+                    {notifications}
                     <HideValuesToggle />
                     <button type="button" className="btn btn--primary top-bar__expense" onClick={() => setAdding(true)}>
                       <PlusIcon size={20} />
@@ -88,6 +91,7 @@ export function AppShell({ children, expenseSheet }: AppShellProps) {
                 </header>
               ) : (
                 <header className="app-shell__header">
+                  {notifications}
                   <HideValuesToggle />
                 </header>
               )}

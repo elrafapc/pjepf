@@ -1,6 +1,6 @@
-// When the weekly backup prompt shows (T24a follow-up). Pure: the clock and the width come in as arguments.
+// When the weekly backup reminder is due (ADR-034, ADR-053). Pure: the clock and the width come in as arguments.
 
-/** The weekly prompt and banner are desktop only. */
+/** The weekly reminder is desktop only. */
 export const DESKTOP_MIN_WIDTH = 1024
 
 export function isDesktopWidth(width: number): boolean {
@@ -25,22 +25,18 @@ export function backupPendingThisWeek(lastBackupAt: string | null, now: Date): b
   return isoWeekKey(last) !== isoWeekKey(now)
 }
 
-export type PromptInput = {
+/** A household this new has no reminder yet. */
+export const FIRST_REMINDER_AFTER_DAYS = 7
+
+export type ReminderInput = {
   width: number
+  householdCreatedAt: string
   lastBackupAt: string | null
   now: Date
-  /** "Agora não" was chosen in this session. */
-  dismissed: boolean
 }
 
-export type PromptState = {
-  /** Full-screen "Backup semanal" on open. */
-  showPrompt: boolean
-  /** Brass banner on Início after "Agora não". */
-  showBanner: boolean
-}
-
-export function promptState({ width, lastBackupAt, now, dismissed }: PromptInput): PromptState {
-  const due = isDesktopWidth(width) && backupPendingThisWeek(lastBackupAt, now)
-  return { showPrompt: due && !dismissed, showBanner: due && dismissed }
+/** Desktop, a household at least a week old, and no backup in the current ISO week. */
+export function backupReminderDue({ width, householdCreatedAt, lastBackupAt, now }: ReminderInput): boolean {
+  const age = now.getTime() - new Date(householdCreatedAt).getTime()
+  return isDesktopWidth(width) && age >= FIRST_REMINDER_AFTER_DAYS * 86_400_000 && backupPendingThisWeek(lastBackupAt, now)
 }

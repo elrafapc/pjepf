@@ -364,3 +364,10 @@
 - Decision: the build stamps itself with the commit sha (`VERCEL_GIT_COMMIT_SHA`, else the build time) and emits it as `/version.json`. The app fetches it without cache every 5 minutes and on window focus; a different value shows "Nova versão disponível · Recarregar". The app never reloads on its own, so no form can be lost. Dev has no version and checks nothing. Amends ADR-039: the bucket is "Demais categorias (N)" in its own color and expands to its categories; a category named "Outros" is never put in it.
 - Alternatives: reloading automatically when no form is open: needs every form, sheet or not, to report itself, and one miss loses what was typed; a service worker: more moving parts before the PWA (T25).
 - Consequence: someone who ignores the banner stays on the old version until they reload.
+
+## ADR-053 — One place for what is pending: a bell, not cards, banners or popups
+- Date: 2026-12-11
+- Context: "Primeiros passos" took the top of Início, the weekly backup opened a full-screen prompt on its own (even for a household created that day) and left a banner behind. Each new reminder would have added another.
+- Decision: a bell in both headers opens "Pendências"; its badge counts what is open. Sources are hooks listed in one registry (`src/components/notices.ts`): the open first steps and the weekly backup. Every item has an action and "Lembrar em 1 semana"; first steps also "Não mostrar mais". Both are saved in the user's dismissals (ADR-051), a snooze as `snooze:<id>@<day it returns>`. Replaces ADR-051's "Primeiros passos" card (the hints stay; whoever had dismissed the card sees no first step) and ADR-034's automatic prompt, session "Agora não" and Início banner: "Backup semanal" now opens only from the item. The reminder stays desktop only and by ISO week, and starts once the household is 7 days old.
+- Alternatives: keeping the automatic prompt next to the bell: it would ignore the snooze; a notifications table: everything listed is derived from data the app already has.
+- Consequence: a backup is easier to ignore than with a full-screen prompt. No migration.

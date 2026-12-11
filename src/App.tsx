@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { DismissalsProvider } from './components/DismissalsProvider.tsx'
 import { NewVersionBanner } from './components/NewVersionBanner.tsx'
+import { NotificationCenter } from './components/NotificationCenter.tsx'
 import { QuickExpense, type SavedExpense } from './components/QuickExpense.tsx'
 import { useIsAdmin } from './components/useIsAdmin.ts'
 import { OnboardingContext, useOnboardingStatus } from './components/useOnboarding.ts'
@@ -83,6 +84,7 @@ function ProtectedLayout({ user }: { user: AuthUser }) {
       <DismissalsProvider userId={user.id}>
         <WeeklyBackupProvider>
           <AppShell
+            notifications={<NotificationCenter version={version} />}
             expenseSheet={({ open, onClose }) => (
               <QuickExpense
                 open={open}

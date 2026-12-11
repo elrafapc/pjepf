@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { backupPendingThisWeek, isDesktopWidth, isoWeekKey, promptState } from './backupSchedule.ts'
+import { backupPendingThisWeek, backupReminderDue, isDesktopWidth, isoWeekKey } from './backupSchedule.ts'
 
 describe('isDesktopWidth', () => {
   it('is false at 1023 and true at 1024', () => {
@@ -41,27 +41,29 @@ describe('backupPendingThisWeek', () => {
   })
 })
 
-describe('promptState', () => {
-  const now = new Date(2026, 11, 9, 10, 0)
+describe('backupReminderDue', () => {
+  const now = new Date(2026, 11, 9, 10, 0) // Wednesday
+  const old = new Date(2026, 9, 1).toISOString()
   const stale = new Date(2026, 11, 1).toISOString()
   const fresh = new Date(2026, 11, 8).toISOString()
+  const due = (over: Partial<Parameters<typeof backupReminderDue>[0]>) =>
+    backupReminderDue({ width: 1024, householdCreatedAt: old, lastBackupAt: stale, now, ...over })
 
-  it('shows the full-screen prompt on desktop when the week has no backup', () => {
-    expect(promptState({ width: 1024, lastBackupAt: stale, now, dismissed: false })).toEqual({ showPrompt: true, showBanner: false })
-    expect(promptState({ width: 1440, lastBackupAt: null, now, dismissed: false })).toEqual({ showPrompt: true, showBanner: false })
+  it('is due on a computer when the week has no backup', () => {
+    expect(due({})).toBe(true)
+    expect(due({ lastBackupAt: null })).toBe(true)
   })
 
-  it('shows neither below 1024px', () => {
-    expect(promptState({ width: 1023, lastBackupAt: stale, now, dismissed: false })).toEqual({ showPrompt: false, showBanner: false })
-    expect(promptState({ width: 375, lastBackupAt: null, now, dismissed: true })).toEqual({ showPrompt: false, showBanner: false })
+  it('is never due below 1024px', () => {
+    expect(due({ width: 1023 })).toBe(false)
   })
 
-  it('shows the banner instead after "Agora não"', () => {
-    expect(promptState({ width: 1200, lastBackupAt: stale, now, dismissed: true })).toEqual({ showPrompt: false, showBanner: true })
+  it('is cleared by a backup in this ISO week', () => {
+    expect(due({ lastBackupAt: fresh })).toBe(false)
   })
 
-  it('shows nothing once the week has a backup', () => {
-    expect(promptState({ width: 1200, lastBackupAt: fresh, now, dismissed: false })).toEqual({ showPrompt: false, showBanner: false })
-    expect(promptState({ width: 1200, lastBackupAt: fresh, now, dismissed: true })).toEqual({ showPrompt: false, showBanner: false })
+  it('waits until the household is 7 days old', () => {
+    expect(due({ householdCreatedAt: new Date(2026, 11, 2, 10, 1).toISOString(), lastBackupAt: null })).toBe(false)
+    expect(due({ householdCreatedAt: new Date(2026, 11, 2, 10, 0).toISOString(), lastBackupAt: null })).toBe(true)
   })
 })

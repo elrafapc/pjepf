@@ -9,12 +9,10 @@ import { accountColor } from '../domain/accountColor.ts'
 import { GoalBar } from '../components/AccountSheets.tsx'
 import { BalanceInsight } from '../components/BalanceInsight.tsx'
 import { formatValue } from '../components/budgetFormat.ts'
-import { FirstSteps } from '../components/FirstSteps.tsx'
 import { DistributionSheet } from '../components/IncomeSection.tsx'
 import { SetupHint } from '../components/SetupHint.tsx'
 import { useIsAdmin } from '../components/useIsAdmin.ts'
 import { useSetup } from '../components/useSetup.ts'
-import { useWeeklyBackup } from '../components/useWeeklyBackup.ts'
 import { WeekPace } from '../components/WeekPace.tsx'
 import { NoBusinessAccountError, NoCheckingAccountError, type Account } from '../data/accounts.ts'
 import { isCard, type Card } from '../data/cards.ts'
@@ -63,8 +61,6 @@ const text = {
   retry: 'Tentar de novo',
   noHousehold: 'Sua conta ainda não faz parte de um domicílio.',
   toAdmin: 'Abrir o Admin',
-  backupPending: '● Backup da semana pendente ·',
-  backupNow: 'Fazer agora',
   economic: 'Saldo econômico',
   noData: 'Sem dados neste mês',
   goToAccounts: 'Cadastrar em Contas',
@@ -177,7 +173,6 @@ function planOf({ budgetMonth, items, business }: DashboardData): MonthPlan {
 }
 
 export default function Dashboard() {
-  const { bannerVisible, openPrompt } = useWeeklyBackup()
   const slots = useHeaderSlots()
   // The month lives in the URL, so it survives the remount after a "+ Gasto".
   const [searchParams, setSearchParams] = useSearchParams()
@@ -223,15 +218,6 @@ export default function Dashboard() {
   return (
     <div className="month-screen">
       <h1 className="visually-hidden">{text.title}</h1>
-      {bannerVisible && (
-        <div className="backup-banner">
-          <span className="t-label">{text.backupPending}</span>
-          <Button variant="ghost" onClick={openPrompt}>
-            {text.backupNow}
-          </Button>
-        </div>
-      )}
-      <FirstSteps facts={setup} />
       {/* On a computer the month and the balance live in the top bar. */}
       {slots ? (
         <>

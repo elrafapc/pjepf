@@ -41,7 +41,8 @@ Use: borders, 4px strips, swatches, the selected tab's tint, a card's color mark
 ## UI kit (`src/ui/`) — every screen builds from these
 | Component | Props (summary) | Notes |
 |---|---|---|
-| `AppShell` | `children` | header (hide-values eye toggle) + scroll area + `BottomNav` + `FabGasto`; side margin `space-4` |
+| `AppShell` | `children`, `expenseSheet`, `notifications?` | header (bell, hide-values eye toggle) + scroll area + `BottomNav` + `FabGasto`; side margin `space-4` |
+| `NotificationBell` | `count`, `open`, `onOpenChange`, `children` | 44px bell with a `brass` count badge (none at 0); panel "Pendências": popover from 1024px, `BottomSheet` below |
 | `DashCard` | `title`, `aside?`, `help?`, `tone: default|dark`, `children` | a block of Início; `dark` = `ink` background with `surface` text |
 | `Donut` | `slices: {key, cents, color}[]`, `label` | SVG ring in chart colors, `label` + total (`Money`) in the center; the legend is the screen's |
 | `Sparkline` | `values` | SVG line with a soft area, no axes; decorative (the balance is written beside it) |

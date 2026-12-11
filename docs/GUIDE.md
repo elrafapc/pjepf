@@ -20,7 +20,7 @@ Em várias telas há um seletor de mês, como "dez/2026". Toque nas setas para a
 
 O **ⓘ** ao lado de um nome abre uma explicação curta.
 
-No alto de cada tela e de cada janela, o app mostra **onde você está**, por exemplo **Início › Mês › Plano › Ajustar**. Toque em qualquer parte para voltar até ela. Quando você chega a uma tela por uma dica ou pelos primeiros passos, aparece também **← Voltar para…**, que leva de volta aonde você estava.
+No alto de cada tela e de cada janela, o app mostra **onde você está**, por exemplo **Início › Mês › Plano › Ajustar**. Toque em qualquer parte para voltar até ela. Quando você chega a uma tela por uma dica ou pelas pendências, aparece também **← Voltar para…**, que leva de volta aonde você estava.
 
 Se você divide as contas de casa com outra pessoa, cada uma entra com o próprio e-mail e as duas veem os mesmos dados.
 
@@ -110,25 +110,36 @@ Exemplo:
 | Dia a dia (30%) | R$ 5.100,00 |
 | Poupança (20%) | R$ 3.400,00 |
 
-**Quer fazer depois?** Na primeira tela, toque em **Fazer depois**. O plano fica zerado e o Início mostra **Primeiros passos**, com o passo **Montar meu plano**, para você voltar quando quiser. Se pular a pergunta da renda, acontece o mesmo: sem renda, não dá para montar o plano.
+**Quer fazer depois?** Na primeira tela, toque em **Fazer depois**. O plano fica zerado e as **Pendências** (o sino no alto da tela) mostram **Montar meu plano**, para você voltar quando quiser. Se pular a pergunta da renda, acontece o mesmo: sem renda, não dá para montar o plano.
 
 Quem entra numa casa que já existe não vê essas perguntas: o plano da casa já está montado.
 
-### 1.4 Primeiros passos
+### 1.4 Pendências: o sino
 
-No alto do **Início**, o quadro **Primeiros passos** mostra o que falta para o app ficar com a sua cara, e quantos passos você já fez (por exemplo, **2 de 5**). Toque em um passo para ir direto ao lugar certo.
+No alto de todas as telas há um **sino**. O número em cima dele diz quantas coisas estão esperando por você. Sem número, não há nada pendente.
 
-| Passo | Fica pronto quando |
+Toque no sino para abrir as **Pendências**. Cada uma tem um botão que leva direto ao lugar certo (**Ir para…** ou **Fazer agora**).
+
+No começo, as pendências são os primeiros passos para o app ficar com a sua cara:
+
+| Pendência | Some quando |
 | --- | --- |
 | **Montar meu plano** (só aparece se você deixou as boas-vindas para depois) | você responde às perguntas e toca em **Começar** |
-| **Informar o saldo atual da conta corrente** | você informa o saldo, ao criar a conta ou em **Conferir saldo** |
+| **Informar o saldo da conta corrente** | você informa o saldo, ao criar a conta ou em **Conferir saldo** |
 | **Cadastrar seus cartões** | há pelo menos um cartão, com o dia de fechamento e o de vencimento |
-| **Lançar as despesas fixas, uma a uma** | há pelo menos uma despesa fixa em **Mês → Saídas** |
+| **Lançar as despesas fixas** | há pelo menos uma despesa fixa em **Mês → Saídas** |
 | **Criar uma caixinha** | há pelo menos uma caixinha |
-| **Lançar o primeiro gasto do dia a dia** | você anota um gasto **À vista** pelo **+ Gasto** |
+| **Lançar o primeiro gasto** | você anota um gasto **À vista** pelo **+ Gasto** |
 | **Assistir ao vídeo de 2 minutos** (só aparece quando o vídeo está disponível) | você toca para abrir o vídeo |
 
-Os passos se marcam sozinhos. Quando todos estão prontos, o quadro some. Se não quiser vê-lo, toque em **Dispensar**: ele some só para você.
+No computador, aparece também **Fazer o backup da semana** (ver 3.15).
+
+Em cada pendência você pode:
+
+- tocar em **Lembrar em 1 semana**: ela some e volta depois de 7 dias, se ainda não tiver sido feita;
+- tocar em **Não mostrar mais** (só nos primeiros passos): ela não volta.
+
+As duas escolhas valem só para você, não para a outra pessoa da casa.
 
 As despesas fixas que você lançar uma a uma passam a mostrar, no plano, quanto você realmente tem a pagar, no lugar da média que informou nas boas-vindas.
 
@@ -403,7 +414,7 @@ Para ver como está o mês em uma olhada.
 
 #### O que aparece
 
-No topo ficam o mês e o **Saldo econômico**. Enquanto faltar algo, aparece também o quadro **Primeiros passos** (ver 1.4). Abaixo vêm estes blocos:
+No topo ficam o mês e o **Saldo econômico**. O que falta fazer fica no sino das **Pendências** (ver 1.4). Abaixo vêm estes blocos:
 
 - **Conta corrente**: o saldo, a projeção do fim do mês, quanto você já gastou do Dia a dia e o ritmo da semana.
 - **Para onde foi o dinheiro**: seus gastos por categoria. Escolha **Dia a dia**, **Cartões** ou **Tudo**. Contas fixas e pagamentos de fatura não entram aqui. As categorias maiores aparecem pelo nome e as menores ficam juntas em **Demais categorias**, com a quantidade entre parênteses. Toque nela para ver cada uma. A categoria **Outros** sempre aparece sozinha.
@@ -418,7 +429,7 @@ No topo ficam o mês e o **Saldo econômico**. Enquanto faltar algo, aparece tam
 
 **Montar o plano que ficou para depois:**
 
-1. Em **Primeiros passos**, toque em **Montar meu plano**.
+1. Toque no sino e, em **Montar meu plano**, toque em **Ir para as boas-vindas**.
 2. Responda às perguntas das boas-vindas (ver 1.3).
 3. Toque em **Começar**.
 
@@ -958,7 +969,9 @@ O arquivo fica na pasta "PJ&PF – Backups". O app só enxerga os arquivos que e
 
 **Guardar no aparelho:** toque em **Baixar no aparelho**.
 
-No computador, o app lembra você uma vez por semana. Se tocar em **Agora não**, fica um aviso no Início.
+**Lembrete no computador:** quando a semana ainda não tem uma cópia, o sino das **Pendências** mostra **Fazer o backup da semana**. Toque em **Fazer agora** e escolha onde guardar. Feita a cópia, o lembrete some. Se preferir, toque em **Lembrar em 1 semana**.
+
+O primeiro lembrete só aparece 7 dias depois que a casa é criada no app.
 
 O arquivo tem todos os seus dados. Guarde em um lugar que só você acessa.
 

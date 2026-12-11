@@ -1,4 +1,4 @@
-// What the household already has, for "Primeiros passos" and the hints (ADR-051). Read only.
+// What the household already has, for the first steps in "Pendências" and the hints (ADR-051). Read only.
 
 import type { SetupFacts } from '../domain/setup.ts'
 import { listAccounts } from './accounts.ts'

@@ -40,7 +40,7 @@ vi.mock('./googleDrive.ts', async () => {
 
 const { BackupError, backupToDrive, buildBackupFile, disconnectDrive, downloadBackup } = await import('./backup.ts')
 
-const state = { householdId: 'h1', lastBackupAt: null, driveFolderId: null, driveConnected: false }
+const state = { householdId: 'h1', householdCreatedAt: '2026-01-01T00:00:00Z', lastBackupAt: null, driveFolderId: null, driveConnected: false }
 
 beforeEach(() => {
   updates.length = 0

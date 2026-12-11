@@ -15,7 +15,7 @@ const at = new Date(2026, 11, 9, 14, 30)
 
 beforeEach(() => {
   vi.clearAllMocks()
-  api.getBackupState.mockResolvedValue({ householdId: 'h1', lastBackupAt: at.toISOString(), driveFolderId: 'f1', driveConnected: false })
+  api.getBackupState.mockResolvedValue({ householdId: 'h1', householdCreatedAt: '2026-01-01T00:00:00Z', lastBackupAt: at.toISOString(), driveFolderId: 'f1', driveConnected: false })
   api.backupToDrive.mockResolvedValue({ fileName: 'b.json', at })
   api.downloadBackup.mockResolvedValue({ fileName: 'b.json', at })
   api.disconnectDrive.mockResolvedValue(undefined)
@@ -31,7 +31,7 @@ describe('BackupCard (Mais)', () => {
   })
 
   it('says so when there is no backup yet and hides "Desconectar" without a connection', async () => {
-    api.getBackupState.mockResolvedValue({ householdId: 'h1', lastBackupAt: null, driveFolderId: null, driveConnected: false })
+    api.getBackupState.mockResolvedValue({ householdId: 'h1', householdCreatedAt: '2026-01-01T00:00:00Z', lastBackupAt: null, driveFolderId: null, driveConnected: false })
     render(<BackupCard />, { wrapper: MemoryRouter })
     expect(await screen.findByText('Nenhum backup ainda.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Desconectar Google Drive' })).not.toBeInTheDocument()

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { getDismissed, saveDismissed } from '../data/preferences.ts'
+import { localDate } from '../data/transactions.ts'
+import { isSnoozed, withSnooze } from '../domain/notices.ts'
 import { DismissalsContext } from './dismissals.ts'
 import { useRetry } from './useRetry.ts'
 
@@ -7,7 +9,7 @@ export function DismissalsProvider({ userId, children }: { userId: string; child
   const [loaded, setLoaded] = useState<{ userId: string; ids: string[] } | null>(null)
   const [failed, setFailed] = useState(false)
   // Unknown = show nothing, rather than bring back what was dismissed; but ask again, or the hints
-  // and "Primeiros passos" would stay hidden for the whole session after one failed read.
+  // and "Pendências" would stay empty for the whole session after one failed read.
   const attempt = useRetry(failed)
 
   useEffect(() => {
@@ -30,17 +32,28 @@ export function DismissalsProvider({ userId, children }: { userId: string; child
 
   const ids = loaded?.userId === userId ? loaded.ids : null
 
-  const add = useCallback(
-    (id: string) => {
-      if (!ids || ids.includes(id)) return
-      const next = [...ids, id]
+  const save = useCallback(
+    (next: string[]) => {
       setLoaded({ userId, ids: next })
       // Offline: it stays hidden until the app is opened again.
       saveDismissed(next).catch(() => undefined)
     },
-    [ids, userId],
+    [userId],
   )
 
-  const value = useMemo(() => (ids ? { has: (id: string) => ids.includes(id), add } : null), [ids, add])
+  const value = useMemo(
+    () =>
+      ids
+        ? {
+            has: (id: string) => ids.includes(id),
+            add: (id: string) => {
+              if (!ids.includes(id)) save([...ids, id])
+            },
+            snooze: (noticeId: string) => save(withSnooze(ids, noticeId, localDate())),
+            isSnoozed: (noticeId: string) => isSnoozed(ids, noticeId, localDate()),
+          }
+        : null,
+    [ids, save],
+  )
   return <DismissalsContext.Provider value={value}>{children}</DismissalsContext.Provider>
 }

@@ -59,6 +59,7 @@ a {
 .app-shell__header {
   display: flex;
   justify-content: flex-end;
+  gap: var(--space-1);
   max-width: 640px;
   margin: 0 auto;
   padding: var(--space-2) var(--space-4) 0;
@@ -1164,54 +1165,6 @@ a.btn {
   gap: var(--space-2);
 }
 
-/* Início: "Primeiros passos" (ADR-051). */
-.first-steps {
-  display: grid;
-  gap: var(--space-2);
-  padding: var(--space-4);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--surface-raised);
-}
-
-.first-steps__head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.first-steps__dismiss {
-  margin-left: auto;
-}
-
-.first-steps__list {
-  display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.first-steps__item {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: 44px;
-  border-top: 1px solid var(--line);
-  color: var(--ink);
-  font: var(--text-body);
-  text-decoration: none;
-}
-
-.first-steps__item > svg {
-  flex-shrink: 0;
-  margin-left: auto;
-}
-
-.first-steps__item--done {
-  color: var(--ink-muted);
-}
-
 /* ---------- Hint: something missing, and the way to fix it ---------- */
 .hint {
   display: grid;
@@ -1771,19 +1724,6 @@ a.btn {
   }
 }
 
-.backup-banner {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--brass);
-  border-radius: var(--radius-md);
-  background: var(--brass-soft);
-  color: var(--ink);
-}
-
 /* ---------- New version banner ---------- */
 /* Floats above the nav and "+ Gasto", and under any open sheet (z-index 20). */
 .version-banner {
@@ -1810,6 +1750,63 @@ a.btn {
   .version-banner {
     bottom: var(--space-4);
   }
+}
+
+/* ---------- Bell and "Pendências" ---------- */
+.bell {
+  position: relative;
+}
+
+.bell__badge {
+  position: absolute;
+  top: var(--space-1);
+  right: 0;
+  min-width: 18px;
+  padding: 0 var(--space-1);
+  border-radius: 9px;
+  background: var(--brass);
+  color: var(--surface-raised);
+  font: var(--text-caption);
+  line-height: 18px;
+  text-align: center;
+}
+
+/* Desktop only; the top bar (z-index 10) carries it over the page. */
+.bell__popover {
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  right: 0;
+  z-index: 1;
+  display: grid;
+  gap: var(--space-2);
+  width: 360px;
+  max-height: calc(100dvh - 96px);
+  overflow-y: auto;
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  color: var(--ink);
+}
+
+.notices {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.notice {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--line);
+}
+
+.notice__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
 }
 
 /* ---------- Top bar (desktop shell) ---------- */

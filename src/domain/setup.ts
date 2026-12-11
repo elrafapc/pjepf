@@ -1,4 +1,4 @@
-// "Primeiros passos" and the contextual hints (T16g, ADR-051). Pure: which steps are done, which
+// The first steps and the contextual hints (T16g, ADR-051, ADR-053). Pure: which steps are done, which
 // hint a block shows, and where each one leads. "?abrir=…" names the sheet the target screen opens.
 
 import { NO_ANSWERS, suggestPlan, type PlanAmounts } from './onboarding.ts'

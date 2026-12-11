@@ -1,4 +1,4 @@
-// What each user dismissed (hints, "Primeiros passos") or did once (watched the video). Kept in
+// What each user dismissed or snoozed (hints, "Pendências") or did once (watched the video). Kept in
 // the user's own Auth metadata: it follows the user across devices and the other member of the
 // household keeps their own (ADR-051).
 

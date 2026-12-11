@@ -1,7 +1,7 @@
 import { useLocation, useSearchParams } from 'react-router-dom'
 
 /**
- * "?abrir=<sheet>": hints and first steps link straight to a sheet. The screen shows it while the
+ * "?abrir=<sheet>": hints and "Pendências" link straight to a sheet. The screen shows it while the
  * parameter is there and calls `done` when the sheet closes.
  */
 export function useOpenRequest(): { request: string | null; done: () => void } {

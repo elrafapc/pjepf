@@ -12,6 +12,7 @@ export const BACKUP_TIMEOUT_MS = 30_000
 
 export type BackupState = {
   householdId: string
+  householdCreatedAt: string
   lastBackupAt: string | null
   driveFolderId: string | null
   /** A Google token is held in memory right now. */
@@ -20,12 +21,12 @@ export type BackupState = {
 
 export type BackupResult = { fileName: string; at: Date }
 
-type StateRow = { id: string; last_backup_at: string | null; drive_folder_id: string | null }
+type StateRow = { id: string; created_at: string; last_backup_at: string | null; drive_folder_id: string | null }
 
 export async function getBackupState(): Promise<BackupState | null> {
   const { data, error } = await getClient()
     .from('households')
-    .select('id, last_backup_at, drive_folder_id')
+    .select('id, created_at, last_backup_at, drive_folder_id')
     .order('created_at')
     .limit(1)
     .maybeSingle<StateRow>()
@@ -33,6 +34,7 @@ export async function getBackupState(): Promise<BackupState | null> {
   if (!data) return null
   return {
     householdId: data.id,
+    householdCreatedAt: data.created_at,
     lastBackupAt: data.last_backup_at,
     driveFolderId: data.drive_folder_id,
     driveConnected: hasAccessToken(),
