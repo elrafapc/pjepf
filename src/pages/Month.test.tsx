@@ -37,8 +37,9 @@ vi.mock('../components/IncomeSection.tsx', () => ({
 }))
 
 vi.mock('../components/ExpenseSection.tsx', () => ({
-  default: ({ items, month }: { items: MonthItem[]; month: string }) => (
+  default: ({ items, month, addFixed }: { items: MonthItem[]; month: string; addFixed?: boolean }) => (
     <div>
+      {addFixed && <p>adding a fixed expense</p>}
       <p>
         expenses {month}: {items.map((item) => item.name).join(',')}
       </p>
@@ -286,5 +287,28 @@ describe('before the household\'s first month', () => {
     getHouseholdStartMonth.mockResolvedValue('2026-12-01')
     renderAt('/mes/2026-12?aba=plano')
     expect(await screen.findByText(/^plan 2026-12-01/)).toBeInTheDocument()
+  })
+})
+
+describe('"?abrir=" from hints and first steps (ADR-051)', () => {
+  it('asks Saídas for a new fixed expense', async () => {
+    renderAt('/mes/2026-12?aba=saidas&abrir=fixa')
+    expect(await screen.findByText('adding a fixed expense')).toBeInTheDocument()
+  })
+
+  it('a closed month says so instead, and lets the notice be closed', async () => {
+    isMonthClosed.mockResolvedValue(true)
+    renderAt('/mes/2026-12?aba=saidas&abrir=fixa')
+    expect(await screen.findByRole('dialog', { name: 'Mês fechado' })).toBeInTheDocument()
+    expect(screen.queryByText('adding a fixed expense')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('keeps the tab when the month changes', async () => {
+    renderAt('/mes/2026-03?aba=saidas')
+    await screen.findByText(/^expenses 2026-03-01/)
+    fireEvent.click(screen.getByRole('button', { name: /Próximo mês/ }))
+    expect(await screen.findByText(/^expenses 2026-04-01/)).toBeInTheDocument()
   })
 })

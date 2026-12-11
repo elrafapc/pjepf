@@ -16,6 +16,7 @@ import {
 import type { Month } from '../domain/month.ts'
 import { buildMonthPlan } from '../domain/overview.ts'
 import type { MonthItem } from '../domain/recurrence.ts'
+import { isOnboardingSuggestion } from '../domain/setup.ts'
 import { BottomSheet } from '../ui/BottomSheet.tsx'
 import { Button } from '../ui/Button.tsx'
 import { Card } from '../ui/Card.tsx'
@@ -25,6 +26,7 @@ import { InfoTip } from '../ui/InfoTip.tsx'
 import { formatValue } from './budgetFormat.ts'
 import { BudgetValuesForm } from './BudgetValuesForm.tsx'
 import { ProjectionCard } from './ProjectionCard.tsx'
+import { SetupHint } from './SetupHint.tsx'
 
 const text = {
   section: 'Plano',
@@ -51,6 +53,7 @@ const text = {
   overBase: (amount: string) => `▲ Destinado passa da renda pessoal em ${amount}`,
   sendToSavings: 'Mandar para a Poupança',
   adjust: 'Ajustar este mês',
+  adjustCrumb: 'Ajustar',
   adjustForm: 'Valores deste mês',
   useDefault: 'Usar o planejamento padrão',
   saveError: 'Não foi possível salvar. Tente novamente.',
@@ -64,6 +67,9 @@ export type BudgetSectionProps = {
   items: readonly MonthItem[]
   /** Distributed from the Conta PJ to checking in the month (ADR-031). */
   profitDistributedCents: number
+  /** Opens "Ajustar este mês" (a hint asked for it). */
+  adjust?: boolean
+  onAdjustClosed?: () => void
 }
 
 export default function BudgetSection({
@@ -71,6 +77,8 @@ export default function BudgetSection({
   householdId,
   items,
   profitDistributedCents,
+  adjust = false,
+  onAdjustClosed,
 }: BudgetSectionProps) {
   const money = useMoneyText()
   // undefined = loading; null = failed
@@ -80,6 +88,10 @@ export default function BudgetSection({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const running = useRef(false)
+  const closeAdjust = () => {
+    setAdjusting(false)
+    if (adjust) onAdjustClosed?.()
+  }
 
   useEffect(() => {
     let active = true
@@ -102,7 +114,7 @@ export default function BudgetSection({
     setError(null)
     try {
       await action()
-      setAdjusting(false)
+      closeAdjust()
       reload()
     } catch {
       setError(text.saveError)
@@ -158,6 +170,11 @@ export default function BudgetSection({
         aside={<span className="num">{text.base(money(budget.baseCents))}</span>}
       >
         <p className="t-caption tone-neutral">{budget.hasOwnValues ? text.ownValues : text.defaultValues}</p>
+        <SetupHint
+          block="plan"
+          facts={{ planIsSuggestion: isOnboardingSuggestion(data.groups) && !budget.hasOwnValues }}
+          month={month}
+        />
         <div className="budget-legend">
           <Legend label={text.allocated} help={text.allocatedHelp} />
           <Legend label={text.planned} help={text.plannedHelp} />
@@ -214,7 +231,7 @@ export default function BudgetSection({
         {null}
       </Card>
 
-      <BottomSheet open={adjusting} title={text.adjust} onClose={() => setAdjusting(false)}>
+      <BottomSheet open={adjusting || adjust} title={text.adjust} crumb={text.adjustCrumb} onClose={closeAdjust}>
         <BudgetValuesForm
           label={text.adjustForm}
           input={input}

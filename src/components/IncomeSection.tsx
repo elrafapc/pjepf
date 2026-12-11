@@ -90,6 +90,7 @@ const text = {
   noCheckingBalance: 'Sem conta corrente',
   personalIncome: 'Renda pessoal',
   personalIncomeHelp: 'Salário + pró-labore + saldo final. Base do planejamento e dos itens em % da renda.',
+  salaryIncomeHelp: 'A soma dos seus salários. Base do planejamento e dos itens em % da renda.',
   empty: 'Nenhum item neste mês.',
   add: 'Adicionar',
   addIn: (title: string) => `Adicionar em ${title}`,
@@ -248,12 +249,14 @@ export default function IncomeSection({ month, householdId, items, business = NO
     <section aria-label={text.title} className="month-screen">
       <div className="income-summary" role="group" aria-label={text.summary}>
         <div className="income-summary__balances">
-          <SummaryValue
-            label={text.businessBalance}
-            help={text.businessBalanceHelp}
-            cents={business.balanceCents}
-            empty={text.noBusinessBalance}
-          />
+          {!business.hidden && (
+            <SummaryValue
+              label={text.businessBalance}
+              help={text.businessBalanceHelp}
+              cents={business.balanceCents}
+              empty={text.noBusinessBalance}
+            />
+          )}
           <SummaryValue
             label={text.checkingBalance}
             help={text.checkingBalanceHelp}
@@ -262,9 +265,13 @@ export default function IncomeSection({ month, householdId, items, business = NO
           />
         </div>
         <div className="income-summary__month">
-          <SummaryValue label={text.netProfit} help={text.netProfitHelp} cents={profitCents} />
-          <SummaryValue label={text.personalIncome} help={text.personalIncomeHelp} cents={personalIncome(income)} />
-          <SummaryValue label={text.distributed} help={text.distributedHelp} cents={business.toOwnerCents} />
+          {!business.hidden && <SummaryValue label={text.netProfit} help={text.netProfitHelp} cents={profitCents} />}
+          <SummaryValue
+            label={text.personalIncome}
+            help={business.hidden ? text.salaryIncomeHelp : text.personalIncomeHelp}
+            cents={personalIncome(income)}
+          />
+          {!business.hidden && <SummaryValue label={text.distributed} help={text.distributedHelp} cents={business.toOwnerCents} />}
         </div>
       </div>
 
@@ -274,7 +281,7 @@ export default function IncomeSection({ month, householdId, items, business = NO
         </p>
       )}
 
-      {BLOCKS.map((block) => (
+      {BLOCKS.filter((block) => !(business.hidden && block.kinds.includes('business_revenue'))).map((block) => (
         <section key={block.title} className="block" aria-label={block.title}>
           <h2 className="block__title">{block.title}</h2>
           {block.kinds.map((kind) => {

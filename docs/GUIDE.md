@@ -20,6 +20,8 @@ Em várias telas há um seletor de mês, como "dez/2026". Toque nas setas para a
 
 O **ⓘ** ao lado de um nome abre uma explicação curta.
 
+No alto de cada tela e de cada janela, o app mostra **onde você está**, por exemplo **Início › Mês › Plano › Ajustar**. Toque em qualquer parte para voltar até ela. Quando você chega a uma tela por uma dica ou pelos primeiros passos, aparece também **← Voltar para…**, que leva de volta aonde você estava.
+
 Se você divide as contas de casa com outra pessoa, cada uma entra com o próprio e-mail e as duas veem os mesmos dados.
 
 ### 1.2 Criar sua conta
@@ -106,23 +108,46 @@ Exemplo:
 | Dia a dia (30%) | R$ 5.100,00 |
 | Poupança (20%) | R$ 3.400,00 |
 
-**Quer fazer depois?** Na primeira tela, toque em **Fazer depois**. O plano fica zerado e o Início mostra **Primeiros passos → Montar meu plano**, para você voltar quando quiser. Se pular a pergunta da renda, acontece o mesmo: sem renda, não dá para montar o plano.
+**Quer fazer depois?** Na primeira tela, toque em **Fazer depois**. O plano fica zerado e o Início mostra **Primeiros passos**, com o passo **Montar meu plano**, para você voltar quando quiser. Se pular a pergunta da renda, acontece o mesmo: sem renda, não dá para montar o plano.
 
 Quem entra numa casa que já existe não vê essas perguntas: o plano da casa já está montado.
 
 ### 1.4 Primeiros passos
 
-Depois das boas-vindas, faça isso uma vez só:
+No alto do **Início**, o quadro **Primeiros passos** mostra o que falta para o app ficar com a sua cara, e quantos passos você já fez (por exemplo, **2 de 5**). Toque em um passo para ir direto ao lugar certo.
 
-1. Em **Contas**, abra a **Conta corrente** e use **Conferir saldo** para informar o saldo que o banco mostra hoje. Se ela ainda não existe, toque em **Cadastrar conta corrente**.
-2. Se você tem empresa, faça o mesmo com a **Conta PJ**.
+| Passo | Fica pronto quando |
+| --- | --- |
+| **Montar meu plano** (só aparece se você deixou as boas-vindas para depois) | você responde às perguntas e toca em **Começar** |
+| **Informar o saldo atual da conta corrente** | você informa o saldo, ao criar a conta ou em **Conferir saldo** |
+| **Cadastrar seus cartões** | há pelo menos um cartão, com o dia de fechamento e o de vencimento |
+| **Lançar as despesas fixas, uma a uma** | há pelo menos uma despesa fixa em **Mês → Saídas** |
+| **Criar uma caixinha** | há pelo menos uma caixinha |
+| **Lançar o primeiro gasto do dia a dia** | você anota um gasto **À vista** pelo **+ Gasto** |
+| **Assistir ao vídeo de 2 minutos** (só aparece quando o vídeo está disponível) | você toca para abrir o vídeo |
+
+Os passos se marcam sozinhos. Quando todos estão prontos, o quadro some. Se não quiser vê-lo, toque em **Dispensar**: ele some só para você.
+
+As despesas fixas que você lançar uma a uma passam a mostrar, no plano, quanto você realmente tem a pagar, no lugar da média que informou nas boas-vindas.
 
 As contas criadas nas boas-vindas começam com R$ 0,00. Por isso, o saldo que você informa no **Conferir saldo** aparece neste mês como **Não identificado**. Isso acontece só uma vez.
-3. Em **Contas**, cadastre seus cartões de crédito. Você precisa do dia de fechamento e do dia de vencimento de cada um.
-4. Se um cartão já tem parcelas antigas, abra o cartão e registre em **Faturas já existentes**.
-5. Em **Contas**, crie suas caixinhas (reservas de dinheiro).
-6. Em **Mês → Entradas**, confira o que as boas-vindas criaram e adicione o que faltar.
-7. Em **Mês → Saídas**, adicione suas contas do mês.
+
+Se você tem empresa, informe também o saldo da **Conta PJ**, em **Contas**. E se um cartão já tem parcelas antigas, abra o cartão e registre em **Faturas já existentes**.
+
+#### Dicas
+
+Quando falta alguma informação, o app mostra uma **dica** perto do lugar onde ela faria diferença, no Início, no Mês e em Contas. Cada dica tem um botão que leva direto ao que fazer:
+
+| Dica | Botão |
+| --- | --- |
+| O app não sabe quanto você tem na conta | **Informe o saldo** |
+| Não há cartões | **Cadastre o seu** |
+| Há cartão, mas nada lançado nele | **Lance sua fatura** |
+| Não há caixinha | **Crie uma caixinha** |
+| Não há despesas fixas | **Adicionar despesa fixa** |
+| O plano ainda é o sugerido nas boas-vindas | **Ajustar este mês** |
+
+As dicas nunca atrapalham: dá para usar o app normalmente. Toque no **×** para não ver mais aquela dica. Isso vale só para você, não para a outra pessoa da casa.
 
 ### 1.5 O seu mês em 5 passos
 
@@ -376,7 +401,7 @@ Para ver como está o mês em uma olhada.
 
 #### O que aparece
 
-No topo ficam o mês e o **Saldo econômico**. Se você deixou o plano para depois, aparece também **Primeiros passos**, com o botão **Montar meu plano**. Abaixo vêm estes blocos:
+No topo ficam o mês e o **Saldo econômico**. Enquanto faltar algo, aparece também o quadro **Primeiros passos** (ver 1.4). Abaixo vêm estes blocos:
 
 - **Conta corrente**: o saldo, a projeção do fim do mês, quanto você já gastou do Dia a dia e o ritmo da semana.
 - **Para onde foi o dinheiro**: seus gastos por categoria. Escolha **Dia a dia**, **Cartões** ou **Tudo**. Contas fixas e pagamentos de fatura não entram aqui.
@@ -796,12 +821,34 @@ Para chegar aos ajustes do app.
 
 #### O que aparece
 
-**Dívidas**, **Categorias**, **Planejamento padrão**, **Backup** e **Sair**. No celular, também há a **Ajuda**, com este guia. Quem cuida dos convites do app vê também o **Admin** (veja **Admin: convites e pedidos de acesso**).
+**Dívidas**, **Categorias**, **Planejamento padrão**, **Perfil de renda**, **Backup** e **Sair**. No celular, também há a **Ajuda**, com este guia. Quem cuida dos convites do app vê também o **Admin** (veja **Admin: convites e pedidos de acesso**).
 
 #### Como fazer
 
 1. Toque em **Mais**.
 2. Escolha o que quer abrir.
+
+#### Perfil de renda
+
+É onde você diz como recebe: **Salário (CLT)**, **Empresa (CNPJ)** ou **Os dois**. Mude quando a sua vida mudar.
+
+**Passar a ter empresa:**
+
+1. Em **Mais**, toque em **Perfil de renda**.
+2. Escolha **Empresa (CNPJ)** ou **Os dois**.
+3. Toque em **Salvar**.
+
+Se você ainda não tinha uma **Conta PJ**, o app cria uma com R$ 0,00. Informe o saldo dela em **Contas**.
+
+**Ficar só com o salário:**
+
+1. Em **Perfil de renda**, escolha **Salário (CLT)**.
+2. Toque em **Salvar**.
+3. Leia o aviso e toque em **Esconder e salvar**.
+
+A Conta PJ, as receitas e os custos da empresa, o pró-labore e as retiradas de lucro somem das telas e deixam de entrar no plano. **Nada é apagado**: se você voltar para Empresa ou Os dois, tudo reaparece. Os meses em que já entrou ou saiu dinheiro da Conta PJ continuam mostrando a empresa, para o seu histórico não mudar.
+
+Se você deixou as boas-vindas para depois, esta tela também tem o link **Montar meu plano**.
 
 ### 3.12 Dívidas
 

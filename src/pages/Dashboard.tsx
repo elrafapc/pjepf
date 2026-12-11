@@ -9,9 +9,11 @@ import { accountColor } from '../domain/accountColor.ts'
 import { GoalBar } from '../components/AccountSheets.tsx'
 import { BalanceInsight } from '../components/BalanceInsight.tsx'
 import { formatValue } from '../components/budgetFormat.ts'
+import { FirstSteps } from '../components/FirstSteps.tsx'
 import { DistributionSheet } from '../components/IncomeSection.tsx'
+import { SetupHint } from '../components/SetupHint.tsx'
 import { useIsAdmin } from '../components/useIsAdmin.ts'
-import { useOnboarding } from '../components/useOnboarding.ts'
+import { useSetup } from '../components/useSetup.ts'
 import { useWeeklyBackup } from '../components/useWeeklyBackup.ts'
 import { WeekPace } from '../components/WeekPace.tsx'
 import { NoBusinessAccountError, NoCheckingAccountError, type Account } from '../data/accounts.ts'
@@ -35,6 +37,7 @@ import {
   type MonthPlan,
 } from '../domain/overview.ts'
 import { percentCaption } from '../domain/percent.ts'
+import { isOnboardingSuggestion, type SetupFacts } from '../domain/setup.ts'
 import { categorySpending, type SpendingMode } from '../domain/reports.ts'
 import { weeklyPace } from '../domain/weekly.ts'
 import { Badge } from '../ui/Badge.tsx'
@@ -62,9 +65,6 @@ const text = {
   toAdmin: 'Abrir o Admin',
   backupPending: '● Backup da semana pendente ·',
   backupNow: 'Fazer agora',
-  firstSteps: 'Primeiros passos',
-  buildPlan: 'Montar meu plano',
-  buildPlanHelp: 'Responda algumas perguntas e o app monta o plano do mês com você.',
   economic: 'Saldo econômico',
   noData: 'Sem dados neste mês',
   goToAccounts: 'Cadastrar em Contas',
@@ -103,6 +103,7 @@ const text = {
   toReceive: 'A receber',
   forYou: 'Para você',
   forYouHelp: 'Salário e pró-labore ainda não recebidos + saldo final ainda não distribuído. Receita do CNPJ não entra.',
+  forYouSalaryHelp: 'Salário ainda não recebido.',
   nothingToReceive: '✓ Nada a receber neste mês.',
   revenue: 'Receita do CNPJ → Conta PJ',
   salary: 'Pró-labore',
@@ -176,7 +177,6 @@ function planOf({ budgetMonth, items, business }: DashboardData): MonthPlan {
 
 export default function Dashboard() {
   const { bannerVisible, openPrompt } = useWeeklyBackup()
-  const onboarding = useOnboarding()
   const slots = useHeaderSlots()
   // The month lives in the URL, so it survives the remount after a "+ Gasto".
   const [searchParams, setSearchParams] = useSearchParams()
@@ -199,6 +199,7 @@ export default function Dashboard() {
   }, [month, attempt])
 
   const data = loaded?.month === month ? loaded.data : undefined
+  const setup = useSetup(loaded)
   const noHousehold = loaded?.month === month && loaded.noHousehold === true
   if (noHousehold) return <NoHousehold />
   const plan = data ? planOf(data) : null
@@ -229,17 +230,7 @@ export default function Dashboard() {
           </Button>
         </div>
       )}
-      {onboarding?.skipped && (
-        <section className="first-steps" aria-labelledby="first-steps-title">
-          <h2 id="first-steps-title" className="t-heading">
-            {text.firstSteps}
-          </h2>
-          <p className="t-caption tone-neutral">{text.buildPlanHelp}</p>
-          <Link to="/boas-vindas" className="btn btn--secondary first-steps__link">
-            {text.buildPlan}
-          </Link>
-        </section>
-      )}
+      <FirstSteps facts={setup} />
       {/* On a computer the month and the balance live in the top bar. */}
       {slots ? (
         <>
@@ -269,7 +260,7 @@ export default function Dashboard() {
       )}
       {data && plan && (
         // A reload after a change keeps the screen: only the month change shows "Carregando".
-        <Overview month={month} data={data} plan={plan} withData={withData} onChanged={() => setAttempt((value) => value + 1)} />
+        <Overview month={month} data={data} plan={plan} setup={setup} withData={withData} onChanged={() => setAttempt((value) => value + 1)} />
       )}
     </div>
   )
@@ -290,9 +281,17 @@ function EconomicPill({ month, budget }: { month: Month; budget: Budget }) {
   )
 }
 
-type OverviewProps = { month: Month; data: DashboardData; plan: MonthPlan; withData: boolean; onChanged: () => void }
+type OverviewProps = {
+  month: Month
+  data: DashboardData
+  plan: MonthPlan
+  /** For the hints; null while unknown. */
+  setup: SetupFacts | null
+  withData: boolean
+  onChanged: () => void
+}
 
-function Overview({ month, data, plan, withData, onChanged }: OverviewProps) {
+function Overview({ month, data, plan, setup, withData, onChanged }: OverviewProps) {
   const { accounts, balances } = data
   const checking = accounts.find((account) => account.type === 'checking') ?? null
   const cards = accounts.filter(isCard)
@@ -309,14 +308,19 @@ function Overview({ month, data, plan, withData, onChanged }: OverviewProps) {
 
   return (
     <div className="dash">
-      <CheckingBlock month={month} data={data} plan={plan} checking={checking} today={today} />
+      <CheckingBlock month={month} data={data} plan={plan} setup={setup} checking={checking} today={today} />
       <FlowBlock month={month} data={data} checking={checking} />
-      <PayBlock month={month} bills={unpaidBills(data.items, cards, data.statementTransactions, month)} today={today} />
+      <PayBlock month={month} bills={unpaidBills(data.items, cards, data.statementTransactions, month)} setup={setup} today={today} />
       <ReceiveBlock month={month} data={data} onChanged={onChanged} />
-      <CardsBlock month={month} cards={cards} data={data} today={today} />
-      <PlanBlock month={month} budget={plan.budget} withData={withData} />
+      <CardsBlock month={month} cards={cards} data={data} setup={setup} today={today} />
+      <PlanBlock
+        month={month}
+        budget={plan.budget}
+        withData={withData}
+        suggestion={isOnboardingSuggestion(data.budgetMonth.groups) && !plan.budget.hasOwnValues}
+      />
       <div className="dash-stack span-5">
-        <SavingsBlock boxes={boxes} balances={balances} />
+        <SavingsBlock boxes={boxes} balances={balances} setup={setup} />
         {unknown.totalCents !== 0 && (
           <DashCard
             title={text.unidentified}
@@ -348,14 +352,23 @@ function Empty({ message }: { message: string }) {
   )
 }
 
-type CheckingBlockProps = { month: Month; data: DashboardData; plan: MonthPlan; checking: Account | null; today: string }
+type CheckingBlockProps = {
+  month: Month
+  data: DashboardData
+  plan: MonthPlan
+  setup: SetupFacts | null
+  checking: Account | null
+  today: string
+}
 
-function CheckingBlock({ month, data, plan, checking, today }: CheckingBlockProps) {
+function CheckingBlock({ month, data, plan, setup, checking, today }: CheckingBlockProps) {
   const money = useMoneyText()
   if (checking === null) {
     return (
       <DashCard title={text.checking} tone="dark" className="span-5">
-        <Empty message={text.noChecking} />
+        <SetupHint block="checking" facts={setup}>
+          <Empty message={text.noChecking} />
+        </SetupHint>
       </DashCard>
     )
   }
@@ -382,6 +395,7 @@ function CheckingBlock({ month, data, plan, checking, today }: CheckingBlockProp
       <p className="dash-account__balance">
         <Money cents={balance} />
       </p>
+      <SetupHint block="checking" facts={setup} />
       {projected !== undefined && (
         <Link to={monthLink(month, 'plano')} className="dash-link">
           <span>
@@ -457,7 +471,7 @@ function FlowBlock({ month, data, checking }: { month: Month; data: DashboardDat
   )
 }
 
-function PayBlock({ month, bills, today }: { month: Month; bills: Bill[]; today: string }) {
+function PayBlock({ month, bills, setup, today }: { month: Month; bills: Bill[]; setup: SetupFacts | null; today: string }) {
   const money = useMoneyText()
   const total = bills.reduce((sum, bill) => sum + bill.amountCents, 0)
   const anyLate = bills.some((bill) => dueStatus(bill.dueDate, today).kind === 'late')
@@ -482,6 +496,7 @@ function PayBlock({ month, bills, today }: { month: Month; bills: Bill[]; today:
           ))}
         </ul>
       )}
+      <SetupHint block="expenses" facts={setup} />
       <Link to={monthLink(month, 'saidas')} className="dash-link">
         {text.seeMonth}
       </Link>
@@ -563,7 +578,7 @@ function ReceiveBlock({ month, data, onChanged }: { month: Month; data: Dashboar
   return (
     <DashCard
       title={text.toReceive}
-      help={<InfoTip title={text.forYou} text={text.forYouHelp} />}
+      help={<InfoTip title={text.forYou} text={business.hidden ? text.forYouSalaryHelp : text.forYouHelp} />}
       className="span-5"
       aside={
         <span>
@@ -591,7 +606,7 @@ function ReceiveBlock({ month, data, onChanged }: { month: Month; data: Dashboar
           ))}
         </ul>
       )}
-      {business.account === null ? (
+      {business.hidden ? null : business.account === null ? (
         <Empty message={text.noBusiness} />
       ) : (
         <div className="distribute-box">
@@ -634,7 +649,9 @@ function ReceiveBlock({ month, data, onChanged }: { month: Month; data: Dashboar
   )
 }
 
-function CardsBlock({ month, cards, data, today }: { month: Month; cards: Card[]; data: DashboardData; today: string }) {
+type CardsBlockProps = { month: Month; cards: Card[]; data: DashboardData; setup: SetupFacts | null; today: string }
+
+function CardsBlock({ month, cards, data, setup, today }: CardsBlockProps) {
   const outlooks = cards.map((card) => ({
     card,
     outlook: cardOutlook(
@@ -658,10 +675,13 @@ function CardsBlock({ month, cards, data, today }: { month: Month; cards: Card[]
           {text.allStatements}
         </Link>
       </div>
+      {cards.length > 0 && <SetupHint block="cards" facts={setup} />}
       {cards.length === 0 ? (
-        <div className="dash-card">
-          <Empty message={text.noCards} />
-        </div>
+        <SetupHint block="cards" facts={setup}>
+          <div className="dash-card">
+            <Empty message={text.noCards} />
+          </div>
+        </SetupHint>
       ) : (
         <div className="card-tiles">
           {outlooks.map(({ card, outlook }) => (
@@ -715,7 +735,9 @@ function CardTile({ card, outlook, max, color }: { card: Card; outlook: CardOutl
   )
 }
 
-function PlanBlock({ month, budget, withData }: { month: Month; budget: Budget; withData: boolean }) {
+type PlanBlockProps = { month: Month; budget: Budget; withData: boolean; suggestion: boolean }
+
+function PlanBlock({ month, budget, withData, suggestion }: PlanBlockProps) {
   if (!withData) {
     return (
       <DashCard title={text.plan} className="span-7">
@@ -733,6 +755,7 @@ function PlanBlock({ month, budget, withData }: { month: Month; budget: Budget; 
           <PlanRow key={row.group.id} row={row} color={color(row.group)} />
         ))}
       </ul>
+      <SetupHint block="plan" facts={{ planIsSuggestion: suggestion }} month={month} />
       <Link to={monthLink(month, 'plano')} className="dash-link">
         {text.openPlan}
       </Link>
@@ -778,11 +801,15 @@ function PlanRow({ row, color }: { row: BudgetRow; color: string }) {
   )
 }
 
-function SavingsBlock({ boxes, balances }: { boxes: Account[]; balances: Map<string, number> }) {
+type SavingsBlockProps = { boxes: Account[]; balances: Map<string, number>; setup: SetupFacts | null }
+
+function SavingsBlock({ boxes, balances, setup }: SavingsBlockProps) {
   return (
     <DashCard title={text.savings}>
       {boxes.length === 0 ? (
-        <Empty message={text.noSavings} />
+        <SetupHint block="savings" facts={setup}>
+          <Empty message={text.noSavings} />
+        </SetupHint>
       ) : (
         <ul className="dashboard-list">
           {boxes.map((box) => {

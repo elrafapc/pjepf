@@ -82,6 +82,8 @@ describe('getMonth', () => {
     await getMonth('2026-03-01')
     const filters = Object.fromEntries(db.fake.calls.map((call) => [call.table, call.filters]))
     expect(filters).toEqual({
+      // The income profile, which may leave the CNPJ out (ADR-051).
+      households: [],
       recurring_items: ['start_month<=2026-03-01', 'or(end_month.is.null,end_month.gte.2026-03-01)'],
       recurring_amounts: ['from_month<=2026-03-01'],
       month_entries: ['month=2026-03-01'],

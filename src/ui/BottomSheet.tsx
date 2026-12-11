@@ -1,5 +1,7 @@
 import { useEffect, useId, useRef, useSyncExternalStore, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { Breadcrumb } from './Breadcrumb.tsx'
+import { useBreadcrumbs } from './breadcrumbContext.ts'
 
 type BottomSheetProps = {
   open: boolean
@@ -10,6 +12,8 @@ type BottomSheetProps = {
   action?: ReactNode
   /** Extra class on the dialog, for a sheet with its own layout. */
   className?: string
+  /** Short name in the breadcrumb ("Ajustar"); the title by default. */
+  crumb?: string
 }
 
 const FOCUSABLE =
@@ -33,7 +37,8 @@ function isWide(): boolean {
  * Modal sheet: from the bottom on a phone, a centered dialog from 600px wide. Focus trapped
  * inside, Esc or backdrop closes, focus returns to the opener.
  */
-export function BottomSheet({ open, title, onClose, children, action, className }: BottomSheetProps) {
+export function BottomSheet({ open, title, onClose, children, action, className, crumb }: BottomSheetProps) {
+  const breadcrumbs = useBreadcrumbs()
   const titleId = useId()
   const centered = useSyncExternalStore(subscribe, isWide, () => false)
   const sheetRef = useRef<HTMLDivElement>(null)
@@ -48,7 +53,8 @@ export function BottomSheet({ open, title, onClose, children, action, className 
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
     const sheet = sheetRef.current
     const focusables = () => Array.from(sheet?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])
-    ;(focusables()[0] ?? sheet)?.focus()
+    // The breadcrumb comes first in the sheet, but opening it should not land there.
+    ;(focusables().find((item) => !item.closest('.breadcrumb')) ?? sheet)?.focus()
 
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
@@ -99,6 +105,9 @@ export function BottomSheet({ open, title, onClose, children, action, className 
         tabIndex={-1}
       >
         {!centered && <div className="sheet__handle" aria-hidden="true" />}
+        {breadcrumbs && (
+          <Breadcrumb crumbs={breadcrumbs.crumbs} origin={breadcrumbs.origin} sheet={crumb ?? title} onFollow={onClose} />
+        )}
         <div className="sheet__header">
           <h2 id={titleId} className="sheet__title">
             {title}

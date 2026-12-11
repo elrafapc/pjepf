@@ -11,8 +11,10 @@
 import { planMovement, type PlanMovement } from '../domain/balances.ts'
 import { buildMonth, type MonthItem } from '../domain/recurrence.ts'
 import type { Month } from '../domain/month.ts'
+import { isBusinessKind } from '../domain/profile.ts'
 import { requireBusinessAccount, requireCheckingAccount, type Account } from './accounts.ts'
 import { getClient } from './client.ts'
+import { isBusinessHidden } from './profile.ts'
 import {
   AMOUNT_COLUMNS,
   amountInput,
@@ -91,11 +93,15 @@ function toMonthEntry(row: MonthEntryRow): MonthEntry {
   }
 }
 
-/** The month's items (recurring + one-offs) for the signed-in user's household (RLS). */
+/**
+ * The month's items (recurring + one-offs) for the signed-in user's household (RLS). With a
+ * salary-only profile the CNPJ items are left out, of the list and of every base (ADR-051).
+ */
 export async function getMonth(month: Month): Promise<MonthItem[]> {
   assertMonth(month)
   const client = getClient()
-  const [items, amounts, entries] = await Promise.all([
+  const [businessHidden, items, amounts, entries] = await Promise.all([
+    isBusinessHidden(month),
     client
       .from('recurring_items')
       .select(ITEM_COLUMNS)
@@ -108,11 +114,13 @@ export async function getMonth(month: Month): Promise<MonthItem[]> {
   const error = items.error ?? amounts.error ?? entries.error
   if (error) throw new Error(`Failed to load month: ${error.message}`)
   const amountRows = (amounts.data ?? []) as RecurringAmountRow[]
-  const entryRows = (entries.data ?? []) as MonthEntryRow[]
+  const shown = <Row extends { kind: ItemKind }>(rows: Row[]) =>
+    businessHidden ? rows.filter((row) => !isBusinessKind(row.kind)) : rows
+  const entryRows = shown((entries.data ?? []) as MonthEntryRow[])
   const paidAmounts = await getPaidAmounts(entryRows)
   return buildMonth(
     month,
-    ((items.data ?? []) as RecurringItemRow[]).map(itemInput),
+    shown((items.data ?? []) as RecurringItemRow[]).map(itemInput),
     amountRows.map(amountInput),
     entryRows.map((row) => ({
       ...row,

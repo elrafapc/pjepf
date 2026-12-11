@@ -7,6 +7,7 @@
 import type { Month } from '../domain/month.ts'
 import { getBusinessAccount, getCheckingAccount, requireBusinessAccount, requireCheckingAccount, type Account } from './accounts.ts'
 import { getClient } from './client.ts'
+import { isBusinessHidden } from './profile.ts'
 import { assertMonth } from './recurring.ts'
 import {
   assertDate,
@@ -64,6 +65,8 @@ export type BusinessMonth = {
   toOwnerCents: number
   /** The checking account's balance now; null without one. */
   checkingBalanceCents: number | null
+  /** The month leaves the CNPJ out (salary-only profile, ADR-051). */
+  hidden?: boolean
 }
 
 /** The month's transfers out of the business account, oldest first. */
@@ -85,10 +88,18 @@ const total = (values: readonly number[]) => values.reduce((sum, value) => sum +
 /** What Mês → Entradas shows about the accounts: both balances now and the month's transfers to the owner. */
 export async function getBusinessMonth(month: Month): Promise<BusinessMonth> {
   assertMonth(month)
-  const [account, checking] = await Promise.all([getBusinessAccount(), getCheckingAccount()])
+  const [account, checking, hidden] = await Promise.all([getBusinessAccount(), getCheckingAccount(), isBusinessHidden(month)])
   const checkingBalanceCents = checking ? await getBalance(checking) : null
   if (!account) {
-    return { account: null, balanceCents: null, distributions: [], distributedCents: 0, toOwnerCents: 0, checkingBalanceCents }
+    return {
+      account: null,
+      balanceCents: null,
+      distributions: [],
+      distributedCents: 0,
+      toOwnerCents: 0,
+      checkingBalanceCents,
+      ...(hidden && { hidden }),
+    }
   }
   const [balanceCents, transfers] = await Promise.all([getBalance(account), listTransfersOut(account, month)])
   // A distribution has no month entry; the owner's salary carries its own.
@@ -102,6 +113,7 @@ export async function getBusinessMonth(month: Month): Promise<BusinessMonth> {
     distributedCents: total(distributions.map((distribution) => distribution.amountCents)),
     toOwnerCents: total(transfers.map((leg) => -leg.amountCents)),
     checkingBalanceCents,
+    ...(hidden && { hidden }),
   }
 }
 

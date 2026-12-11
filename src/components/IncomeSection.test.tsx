@@ -510,3 +510,24 @@ describe('IncomeSection', () => {
     expect(screen.getByText('6% da receita do CNPJ')).toBeInTheDocument()
   })
 })
+
+describe('salary-only month (ADR-051)', () => {
+  it('shows no CNPJ block, Conta PJ or distributions', () => {
+    renderSection([refund], {
+      account: null,
+      balanceCents: null,
+      distributions: [],
+      distributedCents: 0,
+      toOwnerCents: 0,
+      checkingBalanceCents: 10_000,
+      hidden: true,
+    })
+    expect(screen.queryByRole('region', { name: 'CNPJ' })).not.toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Pessoa física' })).toBeInTheDocument()
+    const group = within(screen.getByRole('group', { name: 'Resumo do mês' }))
+    expect(group.queryByLabelText(/^Conta PJ:/)).not.toBeInTheDocument()
+    expect(group.queryByLabelText(/^Saldo final previsto:/)).not.toBeInTheDocument()
+    expect(group.getByLabelText(/^Renda pessoal:/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Registrar distribuição' })).not.toBeInTheDocument()
+  })
+})

@@ -1,10 +1,13 @@
 import { useEffect, useState, type SyntheticEvent } from 'react'
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import BudgetSection from '../components/BudgetSection.tsx'
 import CardSection from '../components/CardSection.tsx'
 import ExpenseSection from '../components/ExpenseSection.tsx'
 import IncomeSection from '../components/IncomeSection.tsx'
 import MonthClose from '../components/MonthClose.tsx'
+import { SetupHint } from '../components/SetupHint.tsx'
+import { useOpenRequest } from '../components/useOpenRequest.ts'
+import { useSetup } from '../components/useSetup.ts'
 import { tabContext, type PlanAccounts } from '../components/moneyContext.ts'
 import { listAccounts } from '../data/accounts.ts'
 import { getHouseholdStartMonth } from '../data/dashboard.ts'
@@ -16,6 +19,7 @@ import { localDate } from '../data/transactions.ts'
 import { hasMonthData } from '../domain/dashboard.ts'
 import { currentMonth, isMonth, monthLabel, type Month as MonthValue } from '../domain/month.ts'
 import type { MonthItem } from '../domain/recurrence.ts'
+import type { HintBlock } from '../domain/setup.ts'
 import { AccentCaption } from '../ui/AccentCaption.tsx'
 import { BottomSheet } from '../ui/BottomSheet.tsx'
 import { Button } from '../ui/Button.tsx'
@@ -50,6 +54,12 @@ const text = {
 /** Anything the user taps to change something; plain text and links pass through. */
 const EDIT_CONTROLS = 'button, input, select, textarea, [role="checkbox"], [role="button"], [role="switch"]'
 
+/** The block each tab's hint is about; Plano's is inside BudgetSection. */
+const TAB_HINTS: Partial<Record<Tab, HintBlock>> = { entradas: 'checking', saidas: 'expenses', cartoes: 'cards' }
+
+/** The sheets "?abrir=…" can open here, all of which change the month. */
+const REQUESTS = ['fixa', 'ajustar']
+
 /** URL segment "2026-12" ↔ month "2026-12-01". */
 function monthPath(month: MonthValue): string {
   return `/mes/${month.slice(0, 7)}`
@@ -77,8 +87,12 @@ type Loaded = {
 export default function Month() {
   const month = monthFromParam(useParams().month)
   const navigate = useNavigate()
-  const [searchParams] = useSearchParams()
-  const [tab, setTab] = useState<Tab>(() => tabFromParam(searchParams.get('aba')))
+  const [searchParams, setSearchParams] = useSearchParams()
+  const { state } = useLocation()
+  // The tab lives in the URL, so the breadcrumb and links can point at it.
+  const tab = tabFromParam(searchParams.get('aba'))
+  const setTab = (next: Tab) => setSearchParams({ aba: next }, { replace: true, state })
+  const { request, done } = useOpenRequest()
   // undefined = loading; null = the user belongs to no household
   const [household, setHousehold] = useState<Household | null | undefined>(undefined)
   const [householdFailed, setHouseholdFailed] = useState(false)
@@ -124,6 +138,7 @@ export default function Month() {
     }
   }, [month, version])
 
+  const setup = useSetup(loaded)
   const reload = () => setVersion((value) => value + 1)
   const retry = () => {
     if (householdFailed) {
@@ -134,9 +149,13 @@ export default function Month() {
   }
   const ready = loaded?.month === month ? loaded : null
   const closed = ready?.closed ?? false
-  const accounts = ready?.accounts ?? {}
-  const tabs = TABS.map((option) => ({ ...option, accent: tabContext(option.value, accounts).accent }))
-  const context = tabContext(tab, accounts)
+  // A salary-only month has no Conta PJ to talk about (ADR-051).
+  const hideBusiness = ready?.business?.hidden === true
+  const accounts = (hideBusiness ? { ...ready.accounts, business: null } : ready?.accounts) ?? {}
+  // Without the CNPJ, what comes in lands in the conta corrente, as what goes out leaves it.
+  const contextOf = (value: Tab) => tabContext(hideBusiness && value === 'entradas' ? 'saidas' : value, accounts)
+  const tabs = TABS.map((option) => ({ ...option, accent: contextOf(option.value).accent }))
+  const context = contextOf(tab)
 
   /** A closed month blocks every change (ADR-040): the tap only shows the notice. */
   function guardEdits(event: SyntheticEvent) {
@@ -193,7 +212,15 @@ export default function Month() {
     )
   } else if (tab === 'saidas') {
     content = (
-      <ExpenseSection month={month} householdId={household.id} items={ready.items} accounts={accounts} onChanged={reload} />
+      <ExpenseSection
+        month={month}
+        householdId={household.id}
+        items={ready.items}
+        accounts={accounts}
+        onChanged={reload}
+        addFixed={request === 'fixa' && !closed}
+        onAddClosed={done}
+      />
     )
   } else if (tab === 'cartoes') {
     content = <CardSection month={month} onChanged={reload} />
@@ -211,15 +238,23 @@ export default function Month() {
         householdId={household.id}
         items={ready.items}
         profitDistributedCents={ready.business?.distributedCents ?? 0}
+        adjust={request === 'ajustar' && !closed}
+        onAdjustClosed={done}
       />
     )
+  }
+  const hintBlock = TAB_HINTS[tab]
+  const asked = closed && request !== null && REQUESTS.includes(request)
+  const dismissBlocked = () => {
+    setBlocked(false)
+    if (asked) done()
   }
 
   return (
     <div className="month-screen">
       <h1 className="visually-hidden">{text.title(monthLabel(month))}</h1>
       <div className="month-heading">
-        <MonthPicker month={month} onChange={(value) => navigate(monthPath(value))} />
+        <MonthPicker month={month} onChange={(value) => navigate(`${monthPath(value)}?aba=${tab}`, { state })} />
         {household && ready?.items && (
           <MonthClose
             key={month}
@@ -235,16 +270,17 @@ export default function Month() {
       </div>
       <Tabs label={text.tabs} tabs={tabs} value={tab} onChange={setTab}>
         {household && ready?.items && <AccentCaption {...context} sticky />}
-        <div onClickCapture={guardEdits} onChangeCapture={guardEdits}>
+        <div className="month-screen" onClickCapture={guardEdits} onChangeCapture={guardEdits}>
+          {hintBlock && household && ready?.items && !closed && <SetupHint block={hintBlock} facts={setup} month={month} />}
           {content}
         </div>
       </Tabs>
       <BottomSheet
-        open={blocked}
+        open={blocked || asked}
         title={text.lockedTitle}
-        onClose={() => setBlocked(false)}
+        onClose={dismissBlocked}
         action={
-          <Button variant="ghost" onClick={() => setBlocked(false)}>
+          <Button variant="ghost" onClick={dismissBlocked}>
             {text.cancel}
           </Button>
         }

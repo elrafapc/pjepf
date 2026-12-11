@@ -7,6 +7,23 @@ Below 1024px: eye toggle on top, bottom nav, floating "+ Gasto". From 1024px: on
 
 `AppShell` header, eye toggle: eye toggle (icon button, 44px, `aria-label` "Ocultar valores" / "Mostrar valores", `aria-pressed`). On: every amount shows "R$ •••••" (through `Money`); inputs being edited stay visible. Saved per device. Session ends after 15 min idle or 15 min with the tab hidden → Login (ADR-028).
 
+## Breadcrumb (every screen and sheet)
+Top of every screen inside the `AppShell`, of `/ajuda`, and of `/boas-vindas` for a household that skipped it (not on the forced first run; Login and Criar conta have none): the route's hierarchy, "Início › Mês › Plano", every part a link (44px). Card and debt screens end with their name. Every sheet starts with the screen's trail plus its own name ("Início › Mês › Plano › Ajustar"); following a part closes the sheet. In "+ Gasto" it stays on one line and scrolls sideways. When a hint or a first step took the user to another screen, "← Voltar para <Início|Mês|Contas>" comes first.
+
+## Hints (ADR-051)
+`Hint`: a short sentence, one secondary button that deep-links to the fix, and × ("Dispensar dica: …"). Dismissed per user. Never blocks; at most one per block; not shown in a closed month's tabs.
+
+| Hint (button) | Shows when | Opens | Where |
+|---|---|---|---|
+| "Informe o saldo" | no conta corrente, or its balance never informed | Contas → "Conferir saldo" (or new account) | Início Conta corrente card; Mês → Entradas; Contas |
+| "Cadastre o seu" ("Ainda não há cartões…") | no card | Contas → "Novo cartão" | Início Cartões; Mês → Cartões; Contas |
+| "Lance sua fatura" | cards, none with any entry | card detail → pre-loaded statement sheet | same three |
+| "Crie uma caixinha" | no savings box | Contas → "Nova caixinha" | Início Caixinhas; Contas |
+| "Adicionar despesa fixa" | no fixed expense | Mês → Saídas → "Nova despesa fixa" | Início A pagar; Mês → Saídas |
+| "Ajustar este mês" ("Esse plano padrão não está bom para você? Crie o seu.") | defaults still equal the onboarding's 50-30-20 suggestion and the month has no values of its own | Mês → Plano → "Ajustar este mês" | Início Planejamento; Mês → Plano |
+
+Where a block has an empty state (no account, card or box), the hint replaces it; once dismissed, the empty state is back. Links open sheets through `?abrir=saldo|cartao|caixinha|fixa|ajustar|fatura|gasto`.
+
 ## 0. Login
 Email, password, "Entrar". Below the form, small links "Criar conta" (→ `/cadastro`) · "Como funciona" (help page, §8). An unconfirmed email: "Confirme seu e-mail antes de entrar. …".
 
@@ -37,7 +54,7 @@ Approved mockup: canvas "Finanças — Telas", artboard "Início — computador 
 
 **Month and economic balance**: from 1024px both live in the top bar. Below it, the `MonthPicker` is first, the pill sits under it. Pill: "Saldo econômico" + `pine` "▲ R$ X" when ≥ 0, `clay` "▼ R$ X" when negative. Its ⓘ opens "Por que seu saldo está assim" (below). Before the household's first month with data, the pill and Planejamento say "Sem dados neste mês" (ADR-045).
 
-**Primeiros passos**: while the household skipped the onboarding ("Fazer depois", or no income), a bordered block "Primeiros passos" above the month: "Responda algumas perguntas e o app monta o plano do mês com você." and a secondary link-button "Montar meu plano" → `/boas-vindas`. It goes away once the plan is built.
+**Primeiros passos** (ADR-051): a bordered block above the month: title, "N de M", ghost "Dispensar" (per user), a `ProgressBar` and one 44px row per step; a done step shows ✓ and is not a link. Steps, each completing itself from the data: "Montar meu plano" (only while the onboarding was skipped) → `/boas-vindas`; saldo atual da conta corrente → "Conferir saldo"; cartões com fechamento e vencimento → "Novo cartão"; despesas fixas uma a uma → "Nova despesa fixa"; criar uma caixinha → "Nova caixinha"; primeiro gasto do dia a dia → "+ Gasto"; vídeo de 2 minutos (only when `VITE_INTRO_VIDEO_URL` is set; new tab, done once opened). The block is gone when all are done.
 
 **Layout**: from 1024px a 12-column grid, max-width 1360px, gap 20px (span in brackets). Below, the same blocks stacked in the same order.
 
@@ -122,9 +139,14 @@ Tabs: Ano (months × groups table, expandable rows, total, average; table scroll
 - Onde economizar: `StatCard` "Supérfluos no mês" with hint vs previous month and average ("▲ R$ X acima da média" in `clay` / "R$ X abaixo da média"); top superfluous categories (bars, amount right); per category a simulation line "Cortando 30% de <categoria>: R$ X/mês, R$ Y/ano" (from the category's monthly average). Empty: "Nenhum gasto supérfluo neste mês".
 
 ## 6. Mais (`/mais`)
-Dívidas (`/mais/dividas`, ADR-033; see below) · Admin (admins only, §6a) · Categorias (each row: name + switch "Essencial" / "Supérfluo", label always written, not color alone) · Planejamento padrão · Ajuda (below 1024px only; from 1024px it is in the top bar) · Sair.
+Dívidas (`/mais/dividas`, ADR-033; see below) · Admin (admins only, §6a) · Categorias (each row: name + switch "Essencial" / "Supérfluo", label always written, not color alone) · Planejamento padrão · Perfil de renda · Ajuda (below 1024px only; from 1024px it is in the top bar) · Sair.
 - Dívidas (`/mais/dividas`, ADR-033): title with `InfoTip` "Dívidas pagas fora do cartão. Atualize o saldo devedor todo mês pelo extrato do banco."; card "Em aberto": one row per debt (name, what is owed, `ProgressBar` "Pago", caption "Credor: X · 37,5% pago · Atualizado em mar/2026" or "Sem saldo informado") + "Nova dívida" (sheet: Nome, Credor, Valor original, Mês de início, Valor da parcela and Número de parcelas, both optional); card "Quitadas" for archived debts. Detail (`/mais/dividas/:id`): "Saldo devedor" card (amount, % paid, original amount, last update, "Atualizar saldo do mês", "Editar dívida", "Arquivar dívida quitada" only at zero / "Reativar dívida"); "Ritmo" card: "No ritmo atual, quitada em ~N meses (mmm/aaaa)" and the average monthly reduction of the last 6 balances; "Evolução do saldo" (inline SVG line, amounts in the text alternative); "Saldos informados" (one per month, tap to edit or delete); "Pagamentos" (paid Saídas items linked through "Dívida vinculada", with their total).
 - Planejamento padrão (`/mais/planejamento`, ADR-030): `MonthPicker` for the month whose base is used for the conversion ("Base de dez/2026: R$ X"); one row per group: name, segmented "%" | "R$", the value input, and next to it the other unit computed with that base ("= R$ 8.511,11" / "= 21,6%"); "Total 99,9% de R$ X" (informative: an R$ default makes the total depend on the base); one primary "Salvar". Each row's "Editar" opens a sheet to rename and, for groups of items only, "Arquivar" (Cartões, Dia a dia and Poupança can't be archived); "+ Adicionar grupo" (name + default). The envelope lives here as Dia a dia's default; there is no Configurações do lar.
+
+## 6b. Perfil de renda (`/mais/perfil`, ADR-051)
+Three large radio options as in Boas-vindas step 2, the current one chosen; primary "Salvar", disabled until it changes. Choosing CNPJ or Os dois creates the Conta PJ at R$ 0,00 when missing ("✓ Perfil salvo. A Conta PJ foi criada…"). Going to Salário (CLT) opens the sheet "Esconder a parte da empresa?" (what disappears, nothing is deleted, months with Conta PJ movement keep it) with "Esconder e salvar". While the onboarding was skipped, a link "Montar meu plano".
+
+With Salário (CLT), a month with no money moved through the Conta PJ shows no CNPJ block, Conta PJ balance, "Saldo final previsto" or "Já distribuído" in Entradas (whose caption names the conta corrente), no distribution box in Início, and does not count CNPJ items; Contas has no Conta PJ card.
 
 ## 6a. Admin (`/admin`)
 Only for admins (ADR-049): the route sends anyone else to Início, and Mais shows "Admin" only to admins. Inside the `AppShell`. Title "Admin", then four `Card`s, each with an `InfoTip`:

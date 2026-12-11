@@ -21,6 +21,9 @@ function renderAt(path: string) {
   )
 }
 
+/** The nav bar's own links: the breadcrumb repeats the screen names. */
+const nav = () => within(screen.getByRole('navigation', { name: 'Principal' }))
+
 describe('AppShell', () => {
   it('wraps content in main with the bottom nav and the "+ Gasto" button', () => {
     renderAt('/')
@@ -31,12 +34,19 @@ describe('AppShell', () => {
 
   it('marks the tab of the current route as active', () => {
     renderAt('/mes/2026-03')
-    expect(screen.getByRole('link', { name: 'Mês' })).toHaveAttribute('aria-current', 'page')
+    expect(nav().getByRole('link', { name: 'Mês' })).toHaveAttribute('aria-current', 'page')
   })
 
   it('"+ Gasto" opens the new expense sheet', () => {
     renderAt('/contas')
     fireEvent.click(screen.getByRole('button', { name: 'Gasto' }))
+    expect(screen.getByRole('dialog', { name: 'Novo gasto' })).toBeInTheDocument()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('"?abrir=gasto" (first steps) opens it, and closing it does not bring it back', () => {
+    renderAt('/?abrir=gasto')
     expect(screen.getByRole('dialog', { name: 'Novo gasto' })).toBeInTheDocument()
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
@@ -95,8 +105,8 @@ describe('AppShell layout', () => {
     const scrollTo = vi.fn()
     vi.stubGlobal('scrollTo', scrollTo)
     renderAt('/')
-    fireEvent.click(screen.getByRole('link', { name: 'Início' }))
-    fireEvent.click(screen.getByRole('link', { name: 'Contas' }))
+    fireEvent.click(nav().getByRole('link', { name: 'Início' }))
+    fireEvent.click(nav().getByRole('link', { name: 'Contas' }))
     expect(scrollTo).toHaveBeenCalledTimes(2)
     expect(scrollTo).toHaveBeenLastCalledWith({ top: 0 })
   })

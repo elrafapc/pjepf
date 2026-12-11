@@ -177,6 +177,7 @@ Import `elrafapc/pjepf` in Vercel. Framework preset **Vite** (build `npm run bui
 | `VITE_SUPABASE_URL` | Supabase Project URL |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | Supabase Publishable key |
 | `VITE_GOOGLE_CLIENT_ID` | Google OAuth client ID (without it only the Drive backup is unavailable) |
+| `VITE_INTRO_VIDEO_URL` | Optional link to the 2-minute intro video (without it that first step is hidden) |
 
 These three are all the build reads, and they end up in the public JavaScript. **Never add `SUPABASE_SECRET_KEY` to Vercel**: it bypasses row-level security and is only for local scripts. Values are baked in at build time, so redeploy after changing one.
 

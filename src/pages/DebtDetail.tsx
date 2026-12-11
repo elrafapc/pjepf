@@ -24,6 +24,7 @@ import type { Transaction } from '../data/transactions.ts'
 import { formatShare } from '../domain/budget.ts'
 import { debtPace, isPaidOff, latestBalance, outstandingCents, percentPaid, PACE_WINDOW } from '../domain/debts.ts'
 import { addMonths, compareMonths, currentMonth, monthLabel, type Month } from '../domain/month.ts'
+import { useCrumbName } from '../ui/breadcrumbContext.ts'
 import { Button } from '../ui/Button.tsx'
 import { Card } from '../ui/Card.tsx'
 import { Money } from '../ui/Money.tsx'
@@ -87,6 +88,7 @@ export default function DebtDetail() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const running = useRef(false)
+  useCrumbName(data?.debt.name)
 
   useEffect(() => {
     let active = true

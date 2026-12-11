@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AuthUser } from './data/auth.ts'
@@ -53,7 +53,12 @@ vi.mock('./components/QuickExpense.tsx', () => ({
     ) : null,
 }))
 
+vi.mock('./data/preferences.ts', () => ({ getDismissed: async () => [], saveDismissed: async () => {} }))
+
 const { default: App } = await import('./App.tsx')
+
+/** The nav bar's own links: the breadcrumb repeats the screen names. */
+const nav = () => within(screen.getByRole('navigation', { name: 'Principal' }))
 
 const user: AuthUser = { id: 'u1', email: 'a@example.com' }
 
@@ -193,13 +198,13 @@ describe('App', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Início' })).toBeInTheDocument()
     expect(screen.getByRole('navigation', { name: 'Principal' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Gasto' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Início' })).toHaveAttribute('aria-current', 'page')
+    expect(nav().getByRole('link', { name: 'Início' })).toHaveAttribute('aria-current', 'page')
   })
 
   it('links the bottom nav to the Month page', () => {
     renderAt('/')
     act(() => emit(user))
-    expect(screen.getByRole('link', { name: 'Mês' })).toHaveAttribute('href', '/mes')
+    expect(nav().getByRole('link', { name: 'Mês' })).toHaveAttribute('href', '/mes')
   })
 
   it.each([
@@ -210,7 +215,7 @@ describe('App', () => {
     renderAt(path)
     act(() => emit(user))
     expect(screen.getByRole('heading', { level: 1, name: title })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: title })).toHaveAttribute('aria-current', 'page')
+    expect(nav().getByRole('link', { name: title })).toHaveAttribute('aria-current', 'page')
   })
 
   it.each(['/contas', '/relatorios', '/mais'])('protects %s', (path) => {
@@ -256,7 +261,7 @@ describe('App', () => {
     renderAt('/mais/categorias')
     act(() => emit(user))
     expect(screen.getByRole('heading', { level: 1, name: 'Categorias' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Mais' })).toHaveAttribute('aria-current', 'page')
+    expect(nav().getByRole('link', { name: 'Mais' })).toHaveAttribute('aria-current', 'page')
   })
 
   it('protects Categorias', () => {

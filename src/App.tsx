@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
+import { DismissalsProvider } from './components/DismissalsProvider.tsx'
 import { QuickExpense, type SavedExpense } from './components/QuickExpense.tsx'
 import { useIsAdmin } from './components/useIsAdmin.ts'
 import { OnboardingContext, useOnboardingStatus } from './components/useOnboarding.ts'
@@ -15,6 +16,7 @@ import Dashboard from './pages/Dashboard.tsx'
 import DebtDetail from './pages/DebtDetail.tsx'
 import Debts from './pages/Debts.tsx'
 import Help from './pages/Help.tsx'
+import IncomeProfile from './pages/IncomeProfile.tsx'
 import Login from './pages/Login.tsx'
 import Month from './pages/Month.tsx'
 import More from './pages/More.tsx'
@@ -77,23 +79,25 @@ function ProtectedLayout({ user }: { user: AuthUser }) {
   if (needsOnboarding(onboarding ?? null)) return <Navigate to="/boas-vindas" replace />
   return (
     <OnboardingContext.Provider value={onboarding ?? null}>
-      <WeeklyBackupProvider>
-        <AppShell
-          expenseSheet={({ open, onClose }) => (
-            <QuickExpense
-              open={open}
-              onClose={onClose}
-              onSaved={(expense: SavedExpense) => {
-                setSaved({ cents: expense.amountCents, category: expense.categoryName })
-                setVersion((value) => value + 1)
-              }}
-            />
-          )}
-        >
-          <SavedStatus saved={saved} />
-          <Outlet key={version} />
-        </AppShell>
-      </WeeklyBackupProvider>
+      <DismissalsProvider userId={user.id}>
+        <WeeklyBackupProvider>
+          <AppShell
+            expenseSheet={({ open, onClose }) => (
+              <QuickExpense
+                open={open}
+                onClose={onClose}
+                onSaved={(expense: SavedExpense) => {
+                  setSaved({ cents: expense.amountCents, category: expense.categoryName })
+                  setVersion((value) => value + 1)
+                }}
+              />
+            )}
+          >
+            <SavedStatus saved={saved} />
+            <Outlet key={version} />
+          </AppShell>
+        </WeeklyBackupProvider>
+      </DismissalsProvider>
     </OnboardingContext.Provider>
   )
 }
@@ -153,6 +157,7 @@ export default function App() {
         <Route path="/mais/dividas/:id" element={<DebtDetail />} />
         <Route path="/mais/categorias" element={<Categories />} />
         <Route path="/mais/planejamento" element={<BudgetDefaults />} />
+        <Route path="/mais/perfil" element={<IncomeProfile />} />
         <Route
           path="/admin"
           element={

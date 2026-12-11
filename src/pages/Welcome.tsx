@@ -3,9 +3,10 @@
 // skipping the income ends without a plan. "Começar" saves everything in one call.
 
 import { useEffect, useId, useState, type ReactNode } from 'react'
-import { Navigate, useNavigate } from 'react-router-dom'
+import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import type { AuthUser } from '../data/auth.ts'
 import { finishOnboarding, getOnboardingStatus, skipOnboarding } from '../data/onboarding.ts'
+import { originFrom, trailFor } from '../domain/breadcrumbs.ts'
 import { hundredthNumber, shareHundredths } from '../domain/budget.ts'
 import { currentMonth } from '../domain/month.ts'
 import {
@@ -29,6 +30,7 @@ import {
 } from '../domain/onboarding.ts'
 import { parsePercent, percentOf } from '../domain/percent.ts'
 import { AmountInput } from '../ui/AmountInput.tsx'
+import { Breadcrumb } from '../ui/Breadcrumb.tsx'
 import { Button } from '../ui/Button.tsx'
 import { Field } from '../ui/Field.tsx'
 import { Money } from '../ui/Money.tsx'
@@ -134,6 +136,7 @@ export default function Welcome({ user }: { user: AuthUser }) {
   const [status, setStatus] = useState<OnboardingStatus | null | undefined>(undefined)
   const [attempt, setAttempt] = useState(0)
   const [noHousehold, setNoHousehold] = useState(false)
+  const location = useLocation()
 
   useEffect(() => {
     let active = true
@@ -163,7 +166,17 @@ export default function Welcome({ user }: { user: AuthUser }) {
     )
   }
   if (!canBuildPlan(status)) return <Navigate to="/" replace />
-  return <Flow status={status} />
+  return (
+    <>
+      {/* Not on the first run: there is nowhere else to go until it is answered or put off. */}
+      {status.skipped && (
+        <div className="welcome-path">
+          <Breadcrumb crumbs={trailFor('/boas-vindas')} origin={originFrom(location.state, '/boas-vindas')} />
+        </div>
+      )}
+      <Flow status={status} />
+    </>
+  )
 }
 
 function Flow({ status }: { status: OnboardingStatus }) {

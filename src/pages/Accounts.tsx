@@ -18,12 +18,16 @@ import {
   type MovementValues,
 } from '../components/AccountSheets.tsx'
 import { CardEditButton, CardFormSheet } from '../components/CardSheets.tsx'
+import { SetupHint } from '../components/SetupHint.tsx'
 import { StatementToggle } from '../components/StatementToggle.tsx'
 import { TransactionList } from '../components/TransactionList.tsx'
 import { TransactionSheet } from '../components/TransactionSheet.tsx'
+import { useOpenRequest } from '../components/useOpenRequest.ts'
+import { useSetup } from '../components/useSetup.ts'
 import { createAccount, listAccounts, updateAccount, type Account } from '../data/accounts.ts'
 import { createCard, isCard, removeCard, updateCard, type Card as CreditCard } from '../data/cards.ts'
 import { getCurrentHousehold, type Household } from '../data/household.ts'
+import { getIncomeProfile } from '../data/profile.ts'
 import {
   deleteManualTransaction,
   deposit,
@@ -39,6 +43,8 @@ import { accountColor } from '../domain/accountColor.ts'
 import { balancesByAccount } from '../domain/balances.ts'
 import { statementDates, statementSummary } from '../domain/installments.ts'
 import { addMonths, currentMonth, monthLabel, type Month } from '../domain/month.ts'
+import { hasBusiness } from '../domain/profile.ts'
+import type { SetupFacts } from '../domain/setup.ts'
 import { Badge } from '../ui/Badge.tsx'
 import { Button } from '../ui/Button.tsx'
 import { Card } from '../ui/Card.tsx'
@@ -96,6 +102,8 @@ type Data = {
   statements: Map<string, Transaction[]>
   /** Every transaction of each card, by card id. */
   cardTransactions: Map<string, Transaction[]>
+  /** The Conta PJ is shown (not a salary-only profile, ADR-051). */
+  showBusiness: boolean
 }
 
 type Sheet =
@@ -108,8 +116,22 @@ type Sheet =
   | { kind: 'move'; accountId: string; action: MovementAction }
   | { kind: 'transaction'; transaction: Transaction }
 
+/** The sheet "?abrir=…" asks for (links from hints and first steps). */
+function requestedSheet(request: string | null, accounts: Account[]): Sheet | null {
+  if (request === 'cartao') return { kind: 'new-card' }
+  if (request === 'caixinha') return { kind: 'new', type: 'savings' }
+  if (request !== 'saldo') return null
+  const checking = accounts.find((account) => account.type === 'checking')
+  return checking ? { kind: 'reconcile', accountId: checking.id } : { kind: 'new', type: 'checking' }
+}
+
 async function loadData(month: Month): Promise<Data> {
-  const [accounts, movements] = await Promise.all([listAccounts(), listMovements()])
+  const [accounts, movements, profile] = await Promise.all([
+    listAccounts(),
+    listMovements(),
+    // Unknown shows everything.
+    getIncomeProfile().catch(() => null),
+  ])
   const cards = accounts.filter(isCard)
   const others = accounts.filter((account) => account.type !== 'card')
   const [perAccount, perCard] = await Promise.all([
@@ -120,6 +142,7 @@ async function loadData(month: Month): Promise<Data> {
     accounts,
     balances: balancesByAccount(accounts, movements),
     month,
+    showBusiness: hasBusiness(profile),
     statements: new Map(others.map((account, index) => [account.id, perAccount[index] ?? []])),
     cardTransactions: new Map(cards.map((card, index) => [card.id, perCard[index] ?? []])),
   }
@@ -135,6 +158,8 @@ export default function Accounts() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const running = useRef(false)
+  const { request, done } = useOpenRequest()
+  const setup = useSetup(data)
 
   useEffect(() => {
     let active = true
@@ -162,6 +187,11 @@ export default function Accounts() {
     setSheet(next)
   }
 
+  function close() {
+    setSheet(null)
+    done()
+  }
+
   /** Runs one save at a time; closes the sheet and reloads when it worked. */
   async function run(action: () => Promise<unknown>) {
     if (running.current) return
@@ -170,7 +200,7 @@ export default function Accounts() {
     setError(null)
     try {
       await action()
-      setSheet(null)
+      close()
       reload()
     } catch {
       setError(text.saveError)
@@ -195,7 +225,19 @@ export default function Accounts() {
   } else if (household === null) {
     body = <p className="t-body">{text.noHousehold}</p>
   } else {
-    body = <AccountsBody household={household} data={data} sheet={sheet} busy={busy} error={error} open={open} close={() => setSheet(null)} run={run} />
+    body = (
+      <AccountsBody
+        household={household}
+        data={data}
+        setup={setup}
+        sheet={sheet ?? requestedSheet(request, data.accounts)}
+        busy={busy}
+        error={error}
+        open={open}
+        close={close}
+        run={run}
+      />
+    )
   }
 
   return (
@@ -210,6 +252,7 @@ export default function Accounts() {
 type BodyProps = {
   household: Household
   data: Data
+  setup: SetupFacts | null
   sheet: Sheet | null
   busy: boolean
   error: string | null
@@ -218,7 +261,7 @@ type BodyProps = {
   run: (action: () => Promise<unknown>) => Promise<void>
 }
 
-function AccountsBody({ household, data, sheet, busy, error, open, close, run }: BodyProps) {
+function AccountsBody({ household, data, setup, sheet, busy, error, open, close, run }: BodyProps) {
   const money = useMoneyText()
   const checking = data.accounts.find((account) => account.type === 'checking') ?? null
   const business = data.accounts.find((account) => account.type === 'business') ?? null
@@ -304,6 +347,7 @@ function AccountsBody({ household, data, sheet, busy, error, open, close, run }:
           >
             <Money cents={balanceOf(checking)} />
           </p>
+          <SetupHint block="checking" facts={setup} />
           <div className="account-card__actions">
             <Button variant="secondary" onClick={() => open({ kind: 'reconcile', accountId: checking.id })}>
               {text.reconcile}
@@ -313,26 +357,31 @@ function AccountsBody({ household, data, sheet, busy, error, open, close, run }:
         </Card>
       ) : (
         <Card title={text.checking}>
-          <p className="card__empty">{text.noChecking}</p>
-          <Button variant="secondary" onClick={() => open({ kind: 'new', type: 'checking' })}>
-            <PlusIcon size={20} />
-            {text.createChecking}
-          </Button>
+          <SetupHint block="checking" facts={setup}>
+            <p className="card__empty">{text.noChecking}</p>
+            <Button variant="secondary" onClick={() => open({ kind: 'new', type: 'checking' })}>
+              <PlusIcon size={20} />
+              {text.createChecking}
+            </Button>
+          </SetupHint>
         </Card>
       )}
 
       <section className="block" aria-label={text.cards}>
         <h2 className="block__title">{text.cards}</h2>
         {cards.length === 0 ? (
-          <Card>
-            <p className="card__empty">{text.noCards}</p>
-            <Button variant="secondary" onClick={() => open({ kind: 'new-card' })}>
-              <PlusIcon size={20} />
-              {text.createCard}
-            </Button>
-          </Card>
+          <SetupHint block="cards" facts={setup}>
+            <Card>
+              <p className="card__empty">{text.noCards}</p>
+              <Button variant="secondary" onClick={() => open({ kind: 'new-card' })}>
+                <PlusIcon size={20} />
+                {text.createCard}
+              </Button>
+            </Card>
+          </SetupHint>
         ) : (
           <>
+            <SetupHint block="cards" facts={setup} />
             {cards.map((card) => {
               const { summary, dates, entries } = shownStatement(card)
               const invoice = monthLabel(summary.invoiceMonth)
@@ -380,13 +429,15 @@ function AccountsBody({ household, data, sheet, busy, error, open, close, run }:
       <section className="block" aria-label={text.savings}>
         <h2 className="block__title">{text.savings}</h2>
         {boxes.length === 0 ? (
-          <Card>
-            <p className="card__empty">{text.noSavings}</p>
-            <Button variant="secondary" onClick={() => open({ kind: 'new', type: 'savings' })}>
-              <PlusIcon size={20} />
-              {text.createSavings}
-            </Button>
-          </Card>
+          <SetupHint block="savings" facts={setup}>
+            <Card>
+              <p className="card__empty">{text.noSavings}</p>
+              <Button variant="secondary" onClick={() => open({ kind: 'new', type: 'savings' })}>
+                <PlusIcon size={20} />
+                {text.createSavings}
+              </Button>
+            </Card>
+          </SetupHint>
         ) : (
           <>
             {boxes.map((box) => (
@@ -422,7 +473,7 @@ function AccountsBody({ household, data, sheet, busy, error, open, close, run }:
         )}
       </section>
 
-      {business ? (
+      {!data.showBusiness ? null : business ? (
         <Card title={text.business} accent={accountColor(business, 'business')} aside={aside(business)}>
           <p className="stat__label">{text.balance}</p>
           <p

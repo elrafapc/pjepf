@@ -6,6 +6,8 @@ import Markdown, { type Components } from 'react-markdown'
 import { Link, useLocation } from 'react-router-dom'
 import remarkGfm from 'remark-gfm'
 import guide from '../../docs/GUIDE.md?raw'
+import { trailFor } from '../domain/breadcrumbs.ts'
+import { Breadcrumb } from '../ui/Breadcrumb.tsx'
 import { ChevronLeftIcon } from '../ui/icons.tsx'
 import { guideHeadings } from './helpHeadings.ts'
 
@@ -42,6 +44,7 @@ export default function Help() {
 
   return (
     <main className="help">
+      <Breadcrumb crumbs={trailFor('/ajuda')} />
       <Link to="/" className="back-link">
         <ChevronLeftIcon size={20} />
         {text.back}

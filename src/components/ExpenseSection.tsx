@@ -68,6 +68,9 @@ export type ExpenseSectionProps = {
   accounts?: PlanAccounts
   /** Called after any change, so the month is loaded again. */
   onChanged: () => void
+  /** Opens "Nova despesa fixa" (a hint or first step asked for it). */
+  addFixed?: boolean
+  onAddClosed?: () => void
 }
 
 /**
@@ -75,10 +78,23 @@ export type ExpenseSectionProps = {
  * belongs to a budget group (ADR-030); one outside its card's default group says which. Marking an
  * item paid takes it out of the checking account; undo puts it back (ADR-018).
  */
-export default function ExpenseSection({ month, householdId, items, accounts = {}, onChanged }: ExpenseSectionProps) {
+export default function ExpenseSection({
+  month,
+  householdId,
+  items,
+  accounts = {},
+  onChanged,
+  addFixed = false,
+  onAddClosed,
+}: ExpenseSectionProps) {
   const money = useMoneyText()
   const [editing, setEditing] = useState<MonthItem | null>(null)
-  const [adding, setAdding] = useState<OutflowKind | null>(null)
+  const [picked, setAdding] = useState<OutflowKind | null>(null)
+  const adding: OutflowKind | null = picked ?? (addFixed ? 'fixed' : null)
+  const closeAdding = () => {
+    setAdding(null)
+    if (addFixed) onAddClosed?.()
+  }
   // Budget groups for "Grupo do plano"; empty until loaded (or if loading fails: items then
   // take their kind's default group).
   const [groups, setGroups] = useState<BudgetGroup[]>([])
@@ -138,7 +154,7 @@ export default function ExpenseSection({ month, householdId, items, accounts = {
 
   async function addItem(group: Group, values: ItemFormValues) {
     const ok = await run(() => createPlanItem(householdId, group.kind, values))
-    if (ok) setAdding(null)
+    if (ok) closeAdding()
   }
 
   const total = outflowTotals(outflows)
@@ -242,7 +258,7 @@ export default function ExpenseSection({ month, householdId, items, accounts = {
         busy={busy}
         error={adding ? error : null}
         onSave={(values) => addingGroup && void addItem(addingGroup, values)}
-        onClose={() => setAdding(null)}
+        onClose={closeAdding}
         groups={groups}
         debts={debts}
         defaultGroupId={addingGroup ? defaultItemGroupId(addingGroup.kind, groups) : null}

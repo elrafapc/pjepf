@@ -36,6 +36,8 @@ describe('"+ Gasto" layout', () => {
     const top = 44 + 44 // amount, context line as a button
     const bottom = 4 * key + 3 * 4 + 8 + 48 // keypad, gap, save buttons
     const gapsAndPadding = 2 * 8 + 12
-    expect(667 - header - top - bottom - gapsAndPadding).toBeGreaterThanOrEqual(200)
+    const path = px('.breadcrumb__link,\n.breadcrumb__back', 'min-height')
+    expect(rule('.sheet--fit > .breadcrumb')).toContain('flex-wrap: nowrap;')
+    expect(667 - header - path - top - bottom - gapsAndPadding).toBeGreaterThanOrEqual(150)
   })
 })

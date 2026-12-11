@@ -18,6 +18,7 @@ import {
 import { QuickExpense } from '../components/QuickExpense.tsx'
 import { TransactionList } from '../components/TransactionList.tsx'
 import { TransactionSheet } from '../components/TransactionSheet.tsx'
+import { useOpenRequest } from '../components/useOpenRequest.ts'
 import { NoCheckingAccountError, requireCheckingAccount } from '../data/accounts.ts'
 import {
   createPreloadedStatement,
@@ -44,6 +45,7 @@ import {
 } from '../data/transactions.ts'
 import { openInvoiceMonth, statementDates, statementSummary, timelineMonths } from '../domain/installments.ts'
 import { addMonths, compareMonths, isMonth, monthLabel, type Month } from '../domain/month.ts'
+import { useCrumbName } from '../ui/breadcrumbContext.ts'
 import { Button } from '../ui/Button.tsx'
 import { Card as CardBox } from '../ui/Card.tsx'
 import { Chip } from '../ui/Chip.tsx'
@@ -115,7 +117,11 @@ export default function Cards() {
   const [data, setData] = useState<Data | null | undefined>(undefined)
   const [version, setVersion] = useState(0)
   const [selected, setSelected] = useState<Month | null>(() => monthFromParam(searchParams.get('fatura')))
-  const [sheet, setSheet] = useState<Sheet | null>(null)
+  const [picked, setSheet] = useState<Sheet | null>(null)
+  const { request, done } = useOpenRequest()
+  // "?abrir=fatura": the "Lance sua fatura" hint.
+  const sheet: Sheet | null = picked ?? (request === 'fatura' && data && !data.card.archived ? { kind: 'preload' } : null)
+  useCrumbName(data?.card.name)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const running = useRef(false)
@@ -138,6 +144,11 @@ export default function Cards() {
     setSheet(next)
   }
 
+  function close() {
+    setSheet(null)
+    done()
+  }
+
   /** Runs one save at a time; closes the sheet and reloads when it worked. */
   async function run(action: () => Promise<unknown>) {
     if (running.current) return
@@ -146,7 +157,7 @@ export default function Cards() {
     setError(null)
     try {
       await action()
-      setSheet(null)
+      close()
       reload()
     } catch (failure) {
       if (failure instanceof NoCheckingAccountError) setError(text.noChecking)
@@ -321,7 +332,7 @@ export default function Cards() {
       </CardBox>
 
       {sheet?.kind === 'new-purchase' && (
-        <QuickExpense open initialCardId={card.id} onClose={() => setSheet(null)} onSaved={reload} />
+        <QuickExpense open initialCardId={card.id} onClose={close} onSaved={reload} />
       )}
       {sheet?.kind === 'reconcile' && (
         <StatementReconcileSheet
@@ -330,7 +341,7 @@ export default function Cards() {
           busy={busy}
           error={error}
           onSave={(real) => void run(() => reconcileStatement(card, month, real))}
-          onClose={() => setSheet(null)}
+          onClose={close}
         />
       )}
       {sheet?.kind === 'pay' && (
@@ -343,7 +354,7 @@ export default function Cards() {
           onSave={(amountCents) =>
             void run(async () => payStatement(await requireCheckingAccount(), card, month, { amountCents }))
           }
-          onClose={() => setSheet(null)}
+          onClose={close}
         />
       )}
       {sheet?.kind === 'preload' && (
@@ -368,7 +379,7 @@ export default function Cards() {
             const editing = sheet.transaction
             if (editing) void run(() => deletePreloadedStatement(card, editing.id))
           }}
-          onClose={() => setSheet(null)}
+          onClose={close}
         />
       )}
       {sheet?.kind === 'edit-card' && (
@@ -384,7 +395,7 @@ export default function Cards() {
               navigate('/contas')
             })
           }
-          onClose={() => setSheet(null)}
+          onClose={close}
         />
       )}
       {sheet?.kind === 'purchase' && (
@@ -395,7 +406,7 @@ export default function Cards() {
           error={error}
           onSave={(input) => void run(() => updateCardPurchase(card, sheet.purchase.purchaseGroup, input))}
           onDelete={() => void run(() => deleteCardPurchase(sheet.purchase.purchaseGroup))}
-          onClose={() => setSheet(null)}
+          onClose={close}
         />
       )}
       {sheet?.kind === 'transaction' && (
@@ -406,7 +417,7 @@ export default function Cards() {
           error={error}
           onSave={(edit) => void run(() => updateManualTransaction(sheet.transaction.id, edit))}
           onDelete={() => void run(() => deleteManualTransaction(sheet.transaction.id))}
-          onClose={() => setSheet(null)}
+          onClose={close}
         />
       )}
     </div>
