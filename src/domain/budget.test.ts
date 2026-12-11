@@ -12,6 +12,7 @@ import {
   shareHundredths,
   defaultItemGroupId,
   formatShare,
+  hasDefault,
   hasGaps,
   itemGroupId,
   parseTenthPercent,
@@ -43,7 +44,7 @@ function group(overrides: Partial<BudgetGroup> & Pick<BudgetGroup, 'id' | 'name'
   return { defaultValue: { type: 'percent', value: 0 }, sort: 0, archived: false, ...overrides }
 }
 
-// The seeded groups (migration 0006).
+// A household that set its own defaults (fake values; new households start at zero, 0014).
 const FIXOS = group({ id: 'g-fixos', name: 'Fixos', kind: 'items', defaultValue: { type: 'percent', value: 3060 }, sort: 1 })
 const CARTOES = group({ id: 'g-cartoes', name: 'Cartões', kind: 'cards', defaultValue: { type: 'percent', value: 1260 }, sort: 2 })
 const DIA = group({ id: 'g-dia', name: 'Dia a dia', kind: 'daily', defaultValue: { type: 'amount', value: 600_000 }, sort: 3 })
@@ -292,6 +293,68 @@ describe('buildBudget', () => {
     expect(budget.rows.find((r) => r.group.id === 'g-fixos')?.allocatedCents).toBe(0)
     expect(budget.envelopeCents).toBe(600_000)
     expect(budget.complete).toBe(false)
+  })
+})
+
+describe('a new household: every group at zero (migration 0014)', () => {
+  // What 0014 seeds: the same five groups, 0% and R$ 0,00, no envelope and no savings target.
+  const ZERO = [FIXOS, CARTOES, DIA, POUPANCA, OUTROS].map((g) => ({
+    ...g,
+    defaultValue: { type: g.defaultValue.type, value: 0 },
+  }))
+  const empty = (overrides: Partial<BudgetInput> = {}) => buildBudget(input({ groups: ZERO, items: [], ...overrides }))
+
+  it('no entries: the plan is all zero and the economic balance is 0', () => {
+    const budget = empty()
+    expect(budget.rows.map((row) => row.allocatedCents)).toEqual([0, 0, 0, 0, 0])
+    expect(budget.rows.map((row) => row.plannedCents)).toEqual([0, 0, 0, 0, 0])
+    expect(budget.totalPlannedCents).toBe(0)
+    expect(budget.economicBalanceCents).toBe(0)
+    expect(budget.envelopeCents).toBe(0)
+    expect(budget.complete).toBe(false)
+  })
+
+  it('no group has a default, so nothing is "(padrão …)" and Poupança has no target', () => {
+    expect(ZERO.some(hasDefault)).toBe(false)
+    const budget = empty({
+      items: income(1_000_000),
+      monthValues: [
+        { groupId: 'g-fixos', value: { type: 'percent', value: 3000 } },
+        { groupId: 'g-poupanca', value: { type: 'percent', value: 2000 } },
+      ],
+    })
+    expect(budget.rows.some((row) => row.differsFromDefault)).toBe(false)
+    expect(budget.rows.some((row) => row.belowTarget)).toBe(false)
+  })
+
+  it('economic balance = income − planned, with no envelope taken out', () => {
+    expect(empty({ items: income(800_000) }).economicBalanceCents).toBe(800_000)
+    const budget = empty({
+      items: [...income(800_000), item({ kind: 'fixed', amountCents: 150_000 })],
+      cards: { totalCents: 50_000, paidCents: 0 },
+    })
+    expect(budget.economicBalanceCents).toBe(600_000)
+  })
+})
+
+describe('a household with its own defaults keeps them', () => {
+  it('a month away from a set default still shows "(padrão …)" and the savings target', () => {
+    expect(GROUPS.filter(hasDefault).map((g) => g.name)).toEqual(['Fixos', 'Cartões', 'Dia a dia', 'Poupança'])
+    const budget = buildBudget(
+      input({
+        monthValues: [
+          { groupId: 'g-fixos', value: { type: 'percent', value: 3200 } },
+          { groupId: 'g-poupanca', value: { type: 'percent', value: 3000 } },
+          { groupId: 'g-outros', value: { type: 'percent', value: 100 } },
+        ],
+      }),
+    )
+    const row = (id: string) => budget.rows.find((r) => r.group.id === id)!
+    expect(row('g-fixos').differsFromDefault).toBe(true)
+    expect(row('g-poupanca')).toMatchObject({ differsFromDefault: true, belowTarget: true })
+    // Outros was left at 0%: no default to compare with.
+    expect(row('g-outros').differsFromDefault).toBe(false)
+    expect(budget.envelopeCents).toBe(600_000)
   })
 })
 

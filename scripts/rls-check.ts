@@ -446,13 +446,20 @@ async function checkFinanceTables(
   {
     const defaults = await admin.from('categories').select('name').eq('household_id', hid)
     check('categories: a new household gets the 10 default categories', defaults.data?.length === 10, defaults)
-    const groups = await admin.from('budget_groups').select('kind').eq('household_id', hid)
+    const groups = await admin.from('budget_groups').select('kind, default_value').eq('household_id', hid)
     const kinds = (groups.data ?? []).map((row) => row.kind as string).sort()
     check(
       'budget_groups: a new household gets the 5 default groups (0006 trigger)',
       JSON.stringify(kinds) === JSON.stringify(['cards', 'daily', 'items', 'items', 'savings']),
       groups,
     )
+    check(
+      'budget_groups: every seeded group starts at 0% / R$ 0,00 (0014: no envelope, no savings target)',
+      (groups.data ?? []).length === 5 && (groups.data ?? []).every((row) => Number(row.default_value) === 0),
+      groups,
+    )
+    const values = await admin.from('budget_month_values').select('id').eq('household_id', hid)
+    check('budget_month_values: a new household starts with no month values', values.data?.length === 0, values)
   }
 
   // Insider creates one row per table (positive control).

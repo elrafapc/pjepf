@@ -384,7 +384,10 @@ function CheckingBlock({ month, data, plan, checking, today }: CheckingBlockProp
       <p className={`t-caption ${left < 0 ? 'tone-alert' : 'tone-neutral'}`}>
         {daysLeft > 0 ? `${status} · ${text.days(daysLeft)}` : status}
       </p>
-      <WeekPace weeks={weeklyPace(envelope, data.monthTransactions, month, checking.id)} today={today} />
+      {/* No weekly pace until the household gives Dia a dia an envelope. */}
+      {envelope > 0 && (
+        <WeekPace weeks={weeklyPace(envelope, data.monthTransactions, month, checking.id)} today={today} />
+      )}
     </DashCard>
   )
 }

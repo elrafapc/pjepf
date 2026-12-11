@@ -127,7 +127,8 @@ export function BudgetValuesForm({ label, input, initial, busy, error, onSave, c
         ))}
       </ul>
 
-      {budget.complete ? (
+      {/* Without income there is nothing to close on: the 100% total shows once there is a base. */}
+      {base <= 0 ? null : budget.complete ? (
         <p className="t-heading num" aria-live="polite">
           {text.totalComplete(formatShare(budget.totalShare), money(0))}
         </p>
@@ -149,7 +150,7 @@ export function BudgetValuesForm({ label, input, initial, busy, error, onSave, c
           )}
         </div>
       )}
-      {!budget.complete && <p className="t-caption tone-neutral">{text.totalOff}</p>}
+      {base > 0 && !budget.complete && <p className="t-caption tone-neutral">{text.totalOff}</p>}
       {savings && hasGaps(budget) && (
         <Button variant="ghost" disabled={busy} onClick={() => replaceAll(coverGaps(budget))}>
           {text.coverGaps}

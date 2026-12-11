@@ -16,6 +16,9 @@
 //   sem destino    = base − Σ allocated (shown when positive)
 //   economic balance = personal income − Σ planned
 //
+// A zero default means the household has not set one (new households start all zero), so the
+// month shows no "(padrão …)" and Poupança has no target.
+//
 // A month is complete when Σ allocated equals the base to the cent ("100,0%"). The check is in
 // cents only: shares are derived for display (ADR-043).
 
@@ -51,6 +54,14 @@ export const TENTH = 10
 /** Kinds every household has exactly once; they can't be archived. */
 export function isBuiltInKind(kind: BudgetGroupKind): boolean {
   return kind !== 'items'
+}
+
+/**
+ * Whether the household set a default for the group. A zero default (what new households start
+ * with) means "not set": no "(padrão …)" note and no savings target.
+ */
+export function hasDefault(group: Pick<BudgetGroup, 'defaultValue'>): boolean {
+  return group.defaultValue.value > 0
 }
 
 /** Groups in display order, archived ones left out. */
@@ -267,7 +278,7 @@ export type BudgetRow = {
   leftoverCents: number
   /** planned > allocated. */
   over: boolean
-  /** The month allocates something other than the default would. */
+  /** The household set a default and the month allocates something other than it would. */
   differsFromDefault: boolean
   /** Savings only: allocated below the default ("Abaixo da meta"). */
   belowTarget: boolean
@@ -356,8 +367,8 @@ export function buildBudget(input: BudgetInput): Budget {
       paidCents: paid,
       leftoverCents: allocated - planned,
       over: planned > allocated,
-      differsFromDefault: !isDefault && allocated !== defaultAllocated,
-      belowTarget: group.kind === 'savings' && !isDefault && allocated < defaultAllocated,
+      differsFromDefault: hasDefault(group) && !isDefault && allocated !== defaultAllocated,
+      belowTarget: group.kind === 'savings' && hasDefault(group) && !isDefault && allocated < defaultAllocated,
     }
   })
 

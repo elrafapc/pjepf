@@ -219,6 +219,10 @@ Legend: [ ] todo · [~] in progress · [x] done · ∥ can run in parallel
 - [x] P-4 — A month's card statement is the one due in it; "Sem dados" before the first month
   - Files: `src/domain/installments.ts` + test, `src/domain/dashboard.ts` + test, `src/data/dashboard.ts` + test, `src/pages/Dashboard.tsx` + test, `src/pages/Accounts.tsx` + test, `src/pages/Month.tsx` + test, `src/components/CardSheets.tsx`, `src/components/CardSection.tsx` + test, `design/SCREENS.md`
   - Acceptance: Início, Contas and Mês → Cartões show the statement due in the selected month, "Fatura do mês · vence dd/mm" (closing 25/due 5: dez → 05/12, jan → 05/01); no record → R$ 0,00 + "Sem registro"; 6-month bars and committed total start there; months before the household's first month show "Sem dados neste mês" in Início's pill and Planejamento and in Mês → Plano (ADR-045); no migration
+- [x] P-5 — New households start with an empty plan
+  - Files: `supabase/migrations/0014_zero_budget_defaults.sql`, `scripts/migrations.test.mjs`, `scripts/rls-check.ts`, `src/domain/budget.ts` + test, `src/domain/backup.ts`, `src/pages/Dashboard.tsx` + test, `src/components/BudgetValuesForm.tsx`, `src/components/BudgetSection.test.tsx`, `design/SCREENS.md`, `docs/GUIDE.md`, `DECISIONS.md`
+  - Acceptance: new households seed every budget group at 0% / R$ 0,00 (no envelope, no savings target); existing households untouched; "(padrão …)" and "Abaixo da meta" only for a default the household set; economic balance = income − planned; weekly pace hidden while Dia a dia is 0; the 100% total in "Ajustar este mês" only with income; rls-check checks the zeroed seed
+  - Done: ADR-030 amended; apply with `npx supabase db push --remote`
 
 ## Docs
 - [x] DOC-1 — User guide and business rules (`docs/GUIDE.md`, pt-BR)

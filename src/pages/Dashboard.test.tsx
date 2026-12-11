@@ -292,6 +292,18 @@ describe('Início', () => {
     expect(weeks[2]).toBe('14–20/12R$ 0,00 de R$ 338,71✓ Dentro do ritmo')
   })
 
+  it('hides the weekly pace while Dia a dia has no envelope (a new household)', async () => {
+    const base = data()
+    const zero = base.budgetMonth.groups.map((g) => ({ ...g, defaultValue: { ...g.defaultValue, value: 0 } }))
+    api.getDashboard.mockResolvedValue(data({ budgetMonth: { ...base.budgetMonth, groups: zero, dailySpentCents: 0 } }))
+    renderDashboard()
+    await loaded()
+    const checking = card('Conta corrente')
+    expect(textOf(checking)).not.toContain('Esta semana')
+    expect(within(checking).queryByRole('button', { name: 'Ver semanas' })).not.toBeInTheDocument()
+    expect(within(checking).queryByRole('list', { name: 'Semanas do mês' })).not.toBeInTheDocument()
+  })
+
   it('shows only the week list in another month', async () => {
     vi.setSystemTime(new Date(2027, 0, 10, 12))
     renderDashboard()

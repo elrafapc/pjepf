@@ -48,7 +48,7 @@ Se o app disser **Código geral inválido ou pedidos fechados no momento**, conf
 6. Abra o seu e-mail e toque no link de confirmação. Se não achar a mensagem, olhe a pasta de spam.
 7. Volte ao app e entre com seu e-mail e sua senha.
 
-A sua conta começa vazia: sem contas, sem saldos e sem itens. Ela já vem com as categorias de gasto e o planejamento padrão, e você pode mudar os dois depois. Siga os **Primeiros passos** para começar.
+A sua conta começa vazia: sem contas, sem saldos e sem itens. Ela já vem com as categorias de gasto e com os grupos do plano, todos em 0% e R$ 0,00: você define quanto vai para cada um. Dá para mudar tudo depois. Siga os **Primeiros passos** para começar.
 
 Se algo der errado, o app avisa:
 
@@ -181,6 +181,8 @@ Na semana de 07 a 13/12:
 
 O que sobra ou falta em uma semana não muda o limite das outras.
 
+Enquanto o envelope do Dia a dia estiver em R$ 0,00, o ritmo semanal não aparece. Defina um valor para o Dia a dia no plano para começar a ver.
+
 ### 2.5 Despesas fixas
 
 **Despesa fixa** é uma conta que volta todo mês.
@@ -221,15 +223,17 @@ Depois que você marca uma conta como paga, o valor dela fica guardado como foi 
 
 O plano divide a sua renda pessoal em partes, chamadas **grupos**. Você começa com estes:
 
-| Grupo | O que entra | Valor inicial |
-| --- | --- | --- |
-| **Fixos** | Contas que voltam todo mês | 30,6% da renda |
-| **Cartões** | Faturas que vencem no mês | 12,6% da renda |
-| **Dia a dia** | O envelope dos gastos comuns | R$ 6.000,00 |
-| **Poupança** | O que você quer guardar | 35,2% da renda |
-| **Outros** | Gastos que não cabem nos demais | 0% |
+| Grupo | O que entra |
+| --- | --- |
+| **Fixos** | Contas que voltam todo mês |
+| **Cartões** | Faturas que vencem no mês |
+| **Dia a dia** | O envelope dos gastos comuns |
+| **Poupança** | O que você quer guardar |
+| **Outros** | Gastos que não cabem nos demais |
 
-Você pode mudar esses valores. Cada um pode ser em **%** ou em **R$**.
+Todos começam em 0% e R$ 0,00: o app não supõe quanto você gasta nem quanto quer guardar. Enquanto você não definir os valores, o saldo econômico é simplesmente a sua renda menos as contas e faturas do mês. Defina o seu plano em **Mais → Planejamento padrão**, ou só para um mês em **Ajustar este mês**. Cada grupo pode ser em **%** ou em **R$**.
+
+O app só mostra "(padrão …)" ao lado de um grupo, e só avisa que a Poupança está **abaixo da meta**, quando você definiu um valor padrão para ele.
 
 Para cada grupo, o app mostra:
 
@@ -238,9 +242,9 @@ Para cada grupo, o app mostra:
 - **Pago**: quanto já saiu.
 - **Sobra**: destinado menos previsto.
 
-**O plano precisa fechar em 100%.** Toda a renda precisa ter um destino, e você não pode distribuir mais do que ganha. O botão **Completar** faz essa conta por você: ele ajusta a Poupança com o que resta.
+**O plano precisa fechar em 100%.** Toda a renda precisa ter um destino, e você não pode distribuir mais do que ganha. Essa conta só aparece depois que o mês tem renda: sem receitas, o app pede para você informá-las primeiro. O botão **Completar** faz essa conta por você: ele ajusta a Poupança com o que resta.
 
-Exemplo: sua renda é de R$ 8.000,00.
+Exemplo: sua renda é de R$ 8.000,00, e você escolheu estes valores.
 
 | Grupo | Você escolheu | Dá | Depois de **Completar** |
 | --- | --- | --- | --- |

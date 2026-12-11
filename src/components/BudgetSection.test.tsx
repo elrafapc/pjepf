@@ -326,6 +326,21 @@ describe('BudgetSection — "Ajustar este mês"', () => {
     )
   })
 
+  it('a new household with no income: no 100% total until there is income, and no "(padrão …)"', async () => {
+    const zero = GROUPS.map((g) => ({ ...g, defaultValue: { ...g.defaultValue, value: 0 } }))
+    budgetApi.getBudgetMonth.mockResolvedValue(
+      budgetMonth({ groups: zero, dailySpentCents: 0, savingsTransferredCents: 0, cards: { totalCents: 0, paidCents: 0, remainingCents: 0 } }),
+    )
+    renderSection([])
+    expect(await screen.findByRole('listitem', { name: 'Fixos' })).not.toHaveTextContent('padrão')
+    expect(screen.queryByText('● Abaixo da meta')).not.toBeInTheDocument()
+    const dialog = await openSheet()
+    expect(within(dialog).getByText(/Sem renda pessoal planejada neste mês/)).toBeInTheDocument()
+    expect(within(dialog).queryByText(/Total|Sobram|Faltam/)).not.toBeInTheDocument()
+    expect(within(dialog).queryByText(/precisa fechar na renda pessoal/)).not.toBeInTheDocument()
+    expect(within(dialog).queryByRole('button', { name: /Completar/ })).not.toBeInTheDocument()
+  })
+
   it('"Cobrir faltas" raises the short groups to what they need and takes it from Poupança', async () => {
     renderSection()
     const dialog = await openSheet()
