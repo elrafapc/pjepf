@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AuthUser } from './data/auth.ts'
 
 let emit: (user: AuthUser | null) => void = () => {}
@@ -56,6 +56,7 @@ vi.mock('./components/QuickExpense.tsx', () => ({
 vi.mock('./data/preferences.ts', () => ({ getDismissed: async () => [], saveDismissed: async () => {} }))
 
 const { default: App } = await import('./App.tsx')
+const { RETRY_DELAYS_MS } = await import('./components/useRetry.ts')
 
 /** The nav bar's own links: the breadcrumb repeats the screen names. */
 const nav = () => within(screen.getByRole('navigation', { name: 'Principal' }))
@@ -77,6 +78,10 @@ beforeEach(() => {
   onboardingStatus.mockReset()
   onboardingStatus.mockResolvedValue(null)
   mounts.home = 0
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
 })
 
 const status = (over: Record<string, unknown> = {}) => ({
@@ -117,6 +122,44 @@ describe('onboarding redirect (ADR-050)', () => {
     act(() => emit(user))
     await act(async () => {})
     expect(screen.getByRole('heading', { level: 1, name: 'Mais' })).toBeInTheDocument()
+  })
+
+  // Regression: one failed check (a deploy racing `db push`, offline) used to skip the onboarding
+  // for the rest of the session, with nothing logged.
+  it('asks again after a failed check and then redirects the founder', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    onboardingStatus.mockRejectedValueOnce(new Error('column households.onboarding_done does not exist'))
+    onboardingStatus.mockResolvedValue(status())
+    renderAt('/mais')
+    act(() => emit(user))
+    await act(async () => {})
+    expect(screen.getByRole('heading', { level: 1, name: 'Mais' })).toBeInTheDocument()
+    expect(logged).toHaveBeenCalled()
+    act(() => {
+      window.dispatchEvent(new Event('focus'))
+    })
+    expect(await screen.findByRole('heading', { level: 1, name: 'Boas-vindas' })).toBeInTheDocument()
+    expect(onboardingStatus).toHaveBeenCalledTimes(2)
+  })
+
+  it('retries a failed check on its own, without focus', async () => {
+    vi.useFakeTimers()
+    try {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined)
+      onboardingStatus.mockRejectedValueOnce(new Error('offline'))
+      onboardingStatus.mockResolvedValue(status())
+      renderAt('/mais')
+      act(() => emit(user))
+      await act(async () => {})
+      expect(onboardingStatus).toHaveBeenCalledTimes(1)
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(RETRY_DELAYS_MS[0]!)
+      })
+      expect(onboardingStatus).toHaveBeenCalledTimes(2)
+      expect(screen.getByRole('heading', { level: 1, name: 'Boas-vindas' })).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('protects /boas-vindas', () => {

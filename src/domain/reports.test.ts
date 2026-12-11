@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { categorySpending } from './reports.ts'
+import { categorySpending, neverGroupedIds } from './reports.ts'
 
 // Fake values only.
 const MONTH = '2026-12-01'
@@ -87,10 +87,38 @@ describe('categorySpending', () => {
     )
     const slices = categorySpending('daily', { ...input, monthTransactions })
     expect(slices.map((s) => s.categoryId)).toEqual(['c1', 'c2', 'c3', 'c4', 'c5', 'c6', null])
-    expect(slices.at(-1)!.cents).toBe(300 + 200)
+    expect(slices.at(-1)).toEqual({
+      categoryId: null,
+      cents: 300 + 200,
+      grouped: [
+        { categoryId: 'c7', cents: 300 },
+        { categoryId: 'c8', cents: 200 },
+      ],
+    })
+  })
+
+  it('never groups a kept category: it takes one of the top places', () => {
+    const monthTransactions = Array.from({ length: 8 }, (_, i) =>
+      row({ categoryId: `c${i + 1}`, amountCents: -(900 - i * 100) }),
+    )
+    const slices = categorySpending('daily', { ...input, monthTransactions }, new Set(['c8']))
+    expect(slices.map((s) => s.categoryId)).toEqual(['c1', 'c2', 'c3', 'c4', 'c5', 'c8', null])
+    expect(slices.at(-1)!.cents).toBe(400 + 300)
   })
 
   it('has no daily spending without a checking account', () => {
     expect(categorySpending('daily', { ...input, checkingId: null })).toEqual([])
+  })
+})
+
+describe('neverGroupedIds', () => {
+  it('picks the categories named "Outros", and only those', () => {
+    const categories = [
+      { id: 'a', name: 'Outros' },
+      { id: 'b', name: ' outros ' },
+      { id: 'c', name: 'Outros gastos' },
+      { id: 'd', name: 'Lazer' },
+    ]
+    expect([...neverGroupedIds(categories)]).toEqual(['a', 'b'])
   })
 })

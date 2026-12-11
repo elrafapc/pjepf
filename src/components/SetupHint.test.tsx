@@ -1,6 +1,6 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const prefs = vi.hoisted(() => ({ getDismissed: vi.fn(), saveDismissed: vi.fn() }))
 vi.mock('../data/preferences.ts', () => prefs)
@@ -43,6 +43,10 @@ beforeEach(() => {
   prefs.saveDismissed.mockReset().mockResolvedValue(undefined)
 })
 
+afterEach(() => {
+  vi.restoreAllMocks()
+})
+
 describe('SetupHint', () => {
   it('links to the sheet, remembering where the user was', async () => {
     renderHint(NO_CARDS)
@@ -73,6 +77,18 @@ describe('SetupHint', () => {
     renderHint(NO_CARDS)
     expect(await screen.findByText('Nada por aqui')).toBeInTheDocument()
     expect(hint()).not.toBeInTheDocument()
+  })
+
+  it('asks again after a failed read, on focus, and then shows the hint', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    prefs.getDismissed.mockRejectedValueOnce(new Error('offline'))
+    renderHint(NO_CARDS)
+    await vi.waitFor(() => expect(prefs.getDismissed).toHaveBeenCalledTimes(1))
+    await act(async () => {})
+    expect(hint()).not.toBeInTheDocument()
+    fireEvent.focus(window)
+    expect(await screen.findByRole('link', { name: 'Cadastre o seu' })).toBeInTheDocument()
+    expect(prefs.getDismissed).toHaveBeenCalledTimes(2)
   })
 
   it.each([

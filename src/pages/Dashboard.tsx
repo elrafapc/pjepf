@@ -2,7 +2,7 @@
 // blocks stacked below it. Every figure comes from the same readers and domain rules as Mês and
 // Contas; the only thing changed from here is a profit distribution.
 
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useId, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useSearchParams } from 'react-router-dom'
 import { accountColor } from '../domain/accountColor.ts'
@@ -38,7 +38,7 @@ import {
 } from '../domain/overview.ts'
 import { percentCaption } from '../domain/percent.ts'
 import { isOnboardingSuggestion, type SetupFacts } from '../domain/setup.ts'
-import { categorySpending, type SpendingMode } from '../domain/reports.ts'
+import { categorySpending, neverGroupedIds, type SpendingMode } from '../domain/reports.ts'
 import { weeklyPace } from '../domain/weekly.ts'
 import { Badge } from '../ui/Badge.tsx'
 import { Button } from '../ui/Button.tsx'
@@ -84,7 +84,7 @@ const text = {
   spent: 'Gastos',
   flowModes: 'Quais gastos mostrar',
   modes: { daily: 'Dia a dia', cards: 'Cartões', all: 'Tudo' },
-  otherCategories: 'Outras',
+  otherCategories: (count: number) => `Demais categorias (${count})`,
   noCategory: 'Categoria removida',
   nothingSpent: 'Nenhum gasto lançado neste mês',
 
@@ -148,8 +148,9 @@ const text = {
 const ITEM_GROUP_COLORS = ['var(--chart-2)', 'var(--chart-3)', 'var(--chart-6)']
 const KIND_COLORS = { cards: 'var(--chart-1)', daily: 'var(--chart-4)', savings: 'var(--chart-5)' }
 const CATEGORY_COLORS = [1, 2, 3, 4, 5, 6].map((n) => `var(--chart-${n})`)
-// Six chart colors go to the top categories; the bucket of the others is neutral.
-const OTHER_CATEGORIES_COLOR = 'var(--ink-muted)'
+// Six chart colors go to the top categories; the bucket of the others is a warm neutral, apart
+// from the grays that a category such as "Outros" may get.
+const OTHER_CATEGORIES_COLOR = 'var(--chart-rest)'
 const SPENDING_MODES: SpendingMode[] = ['daily', 'cards', 'all']
 
 const itemGroupColor = (index: number) => ITEM_GROUP_COLORS[index % ITEM_GROUP_COLORS.length]!
@@ -425,20 +426,33 @@ function CheckingBlock({ month, data, plan, setup, checking, today }: CheckingBl
 
 function FlowBlock({ month, data, checking }: { month: Month; data: DashboardData; checking: Account | null }) {
   const [mode, setMode] = useState<SpendingMode>('daily')
-  const slices = categorySpending(mode, {
-    month,
-    checkingId: checking?.id ?? null,
-    monthTransactions: data.monthTransactions,
-    statementTransactions: data.statementTransactions,
-  }).map((slice, index) => ({
-    key: slice.categoryId ?? 'others',
-    cents: slice.cents,
-    name:
-      slice.categoryId === null
-        ? text.otherCategories
-        : (data.categories.find((category) => category.id === slice.categoryId)?.name ?? text.noCategory),
-    color: slice.categoryId === null ? OTHER_CATEGORIES_COLOR : CATEGORY_COLORS[index]!,
-  }))
+  const nameOf = (id: string) => data.categories.find((category) => category.id === id)?.name ?? text.noCategory
+  const slices = categorySpending(
+    mode,
+    {
+      month,
+      checkingId: checking?.id ?? null,
+      monthTransactions: data.monthTransactions,
+      statementTransactions: data.statementTransactions,
+    },
+    neverGroupedIds(data.categories),
+  ).map((slice, index) =>
+    slice.categoryId === null
+      ? {
+          key: 'rest',
+          cents: slice.cents,
+          name: text.otherCategories(slice.grouped.length),
+          color: OTHER_CATEGORIES_COLOR,
+          grouped: slice.grouped.map((c) => ({ key: c.categoryId, cents: c.cents, name: nameOf(c.categoryId) })),
+        }
+      : {
+          key: slice.categoryId,
+          cents: slice.cents,
+          name: nameOf(slice.categoryId),
+          color: CATEGORY_COLORS[index % CATEGORY_COLORS.length]!,
+          grouped: null,
+        },
+  )
   const total = slices.reduce((sum, slice) => sum + slice.cents, 0)
 
   return (
@@ -455,19 +469,69 @@ function FlowBlock({ month, data, checking }: { month: Month; data: DashboardDat
           <div className="flow">
             <Donut label={text.spent} slices={slices} />
             <ul className="legend" aria-label={text.flow}>
-              {slices.map((slice) => (
-                <li key={slice.key} className="legend__row">
-                  <span className="swatch" style={{ background: slice.color }} aria-hidden="true" />
-                  <span className="legend__name t-body">{slice.name}</span>
-                  <span className="t-caption tone-neutral num">{formatShare(shareOf(slice.cents, total))}</span>
-                  <Money cents={slice.cents} />
-                </li>
-              ))}
+              {slices.map((slice) =>
+                slice.grouped ? (
+                  <GroupedLegendRow
+                    key={slice.key}
+                    name={slice.name}
+                    cents={slice.cents}
+                    color={slice.color}
+                    grouped={slice.grouped}
+                    total={total}
+                  />
+                ) : (
+                  <li key={slice.key} className="legend__row">
+                    <LegendLine {...slice} total={total} />
+                  </li>
+                ),
+              )}
             </ul>
           </div>
         )}
       </Tabs>
     </DashCard>
+  )
+}
+
+type LegendEntry = { name: string; cents: number; color?: string; total: number }
+
+function LegendLine({ name, cents, color, total }: LegendEntry) {
+  return (
+    <>
+      <span className="swatch" style={{ background: color }} aria-hidden="true" />
+      <span className="legend__name t-body">{name}</span>
+      <span className="t-caption tone-neutral num">{formatShare(shareOf(cents, total))}</span>
+      <Money cents={cents} />
+    </>
+  )
+}
+
+/** The bucket's legend row: a button that lists the categories inside it. Shares are of all spending. */
+function GroupedLegendRow({ grouped, ...entry }: LegendEntry & { grouped: { key: string; name: string; cents: number }[] }) {
+  const [expanded, setExpanded] = useState(false)
+  const listId = useId()
+  return (
+    <li>
+      <button
+        type="button"
+        className="legend__row legend__toggle"
+        aria-expanded={expanded}
+        aria-controls={listId}
+        onClick={() => setExpanded(!expanded)}
+      >
+        <LegendLine {...entry} />
+        <span className="tone-neutral" aria-hidden="true">
+          {expanded ? '▴' : '▾'}
+        </span>
+      </button>
+      <ul id={listId} className="legend__grouped" aria-label={entry.name} hidden={!expanded}>
+        {grouped.map((category) => (
+          <li key={category.key} className="legend__row">
+            <LegendLine name={category.name} cents={category.cents} total={entry.total} />
+          </li>
+        ))}
+      </ul>
+    </li>
   )
 }
 

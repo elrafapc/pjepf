@@ -311,7 +311,7 @@ describe('percent items (ADR-026)', () => {
   it('a budget group only on outflows', async () => {
     const percentItem = await createRecurringItem(HOUSEHOLD, {
       kind: 'other_outflow',
-      name: 'Dízimo',
+      name: 'Item 10%',
       defaultAmountCents: 0,
       startMonth: '2026-01-01',
       amountType: 'percent',

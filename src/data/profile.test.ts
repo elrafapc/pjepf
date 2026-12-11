@@ -65,23 +65,23 @@ describe('what a salary-only profile hides', () => {
       item('Contador', 'business_cost', 100_000),
       item('Salário', 'personal_income', 500_000, { is_salary: true }),
       item('Aluguel', 'fixed', 100_000),
-      item('Dízimo', 'other_outflow', 0, { amount_type: 'percent', percent: 1000, base: 'personal_income' }),
+      item('Item 10%', 'other_outflow', 0, { amount_type: 'percent', percent: 1000, base: 'personal_income' }),
     ])
   }
 
   it('leaves the CNPJ items out of the month and of the percent bases', async () => {
     seed('clt')
     const items = await getMonth(MONTH)
-    expect(items.map((i) => i.name)).toEqual(['Salário', 'Aluguel', 'Dízimo'])
+    expect(items.map((i) => i.name)).toEqual(['Salário', 'Aluguel', 'Item 10%'])
     // 10% of the salary alone.
-    expect(items.find((i) => i.name === 'Dízimo')?.amountCents).toBe(50_000)
+    expect(items.find((i) => i.name === 'Item 10%')?.amountCents).toBe(50_000)
   })
 
   it('brings them back when the profile does', async () => {
     seed('both')
     const items = await getMonth(MONTH)
     expect(items).toHaveLength(5)
-    expect(items.find((i) => i.name === 'Dízimo')?.amountCents).toBe(140_000)
+    expect(items.find((i) => i.name === 'Item 10%')?.amountCents).toBe(140_000)
   })
 
   it('keeps a month where money already moved through the Conta PJ', async () => {

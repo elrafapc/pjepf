@@ -1784,6 +1784,34 @@ a.btn {
   color: var(--ink);
 }
 
+/* ---------- New version banner ---------- */
+/* Floats above the nav and "+ Gasto", and under any open sheet (z-index 20). */
+.version-banner {
+  position: fixed;
+  right: var(--space-4);
+  bottom: calc(72px + var(--space-4) + 48px + var(--space-2) + env(safe-area-inset-bottom));
+  left: var(--space-4);
+  z-index: 15;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0 var(--space-2);
+  width: fit-content;
+  margin: 0 auto;
+  padding: var(--space-1) var(--space-4);
+  border: 1px solid var(--pine);
+  border-radius: var(--radius-md);
+  background: var(--pine-soft);
+  color: var(--ink);
+}
+
+@media (min-width: 1024px) {
+  .version-banner {
+    bottom: var(--space-4);
+  }
+}
+
 /* ---------- Top bar (desktop shell) ---------- */
 .top-bar {
   position: sticky;
@@ -2123,6 +2151,25 @@ a.btn {
 
 .legend__row {
   min-height: 40px;
+}
+
+.legend__toggle {
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* No display here: it would override the [hidden] of a collapsed list. */
+.legend__grouped {
+  padding: 0 0 0 var(--space-4);
+  list-style: none;
 }
 
 .swatch {

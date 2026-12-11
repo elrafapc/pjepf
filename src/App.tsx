@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { DismissalsProvider } from './components/DismissalsProvider.tsx'
+import { NewVersionBanner } from './components/NewVersionBanner.tsx'
 import { QuickExpense, type SavedExpense } from './components/QuickExpense.tsx'
 import { useIsAdmin } from './components/useIsAdmin.ts'
 import { OnboardingContext, useOnboardingStatus } from './components/useOnboarding.ts'
@@ -136,38 +137,41 @@ export default function App() {
   if (user === undefined && !onHelp) return <p>{text.loading}</p>
 
   return (
-    <Routes>
-      <Route path="/ajuda" element={<Help />} />
-      <Route path="/cadastro" element={user ? <Navigate to="/" replace /> : <SignUp />} />
-      <Route path="/login" element={<LoginRoute user={user ?? null} notice={idleSignedOut ? text.idleSignedOut : undefined} />} />
-      <Route
-        path="/boas-vindas"
-        element={<RequireAuth user={user ?? null}>{user && <Welcome user={user} />}</RequireAuth>}
-      />
-      <Route
-        element={<RequireAuth user={user ?? null}>{user && <ProtectedLayout user={user} />}</RequireAuth>}
-      >
-        <Route path="/" element={<Dashboard />} />
-        <Route path="/mes/:month?" element={<Month />} />
-        <Route path="/contas" element={<Accounts />} />
-        <Route path="/contas/cartoes/:id" element={<Cards />} />
-        <Route path="/relatorios" element={<Reports />} />
-        <Route path="/mais" element={<More />} />
-        <Route path="/mais/dividas" element={<Debts />} />
-        <Route path="/mais/dividas/:id" element={<DebtDetail />} />
-        <Route path="/mais/categorias" element={<Categories />} />
-        <Route path="/mais/planejamento" element={<BudgetDefaults />} />
-        <Route path="/mais/perfil" element={<IncomeProfile />} />
+    <>
+      <NewVersionBanner />
+      <Routes>
+        <Route path="/ajuda" element={<Help />} />
+        <Route path="/cadastro" element={user ? <Navigate to="/" replace /> : <SignUp />} />
+        <Route path="/login" element={<LoginRoute user={user ?? null} notice={idleSignedOut ? text.idleSignedOut : undefined} />} />
         <Route
-          path="/admin"
-          element={
-            <RequireAdmin>
-              <Admin />
-            </RequireAdmin>
-          }
+          path="/boas-vindas"
+          element={<RequireAuth user={user ?? null}>{user && <Welcome user={user} />}</RequireAuth>}
         />
-      </Route>
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+        <Route
+          element={<RequireAuth user={user ?? null}>{user && <ProtectedLayout user={user} />}</RequireAuth>}
+        >
+          <Route path="/" element={<Dashboard />} />
+          <Route path="/mes/:month?" element={<Month />} />
+          <Route path="/contas" element={<Accounts />} />
+          <Route path="/contas/cartoes/:id" element={<Cards />} />
+          <Route path="/relatorios" element={<Reports />} />
+          <Route path="/mais" element={<More />} />
+          <Route path="/mais/dividas" element={<Debts />} />
+          <Route path="/mais/dividas/:id" element={<DebtDetail />} />
+          <Route path="/mais/categorias" element={<Categories />} />
+          <Route path="/mais/planejamento" element={<BudgetDefaults />} />
+          <Route path="/mais/perfil" element={<IncomeProfile />} />
+          <Route
+            path="/admin"
+            element={
+              <RequireAdmin>
+                <Admin />
+              </RequireAdmin>
+            }
+          />
+        </Route>
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </>
   )
 }

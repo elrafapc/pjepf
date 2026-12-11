@@ -24,6 +24,8 @@ No alto de cada tela e de cada janela, o app mostra **onde você está**, por ex
 
 Se você divide as contas de casa com outra pessoa, cada uma entra com o próprio e-mail e as duas veem os mesmos dados.
 
+**Versão nova.** Quando o app é atualizado, aparece o aviso **Nova versão disponível**. Toque em **Recarregar** quando quiser. O app nunca recarrega sozinho, então você não perde o que está digitando.
+
 ### 1.2 Criar sua conta
 
 O PJ&PF só aceita cadastro com convite. Cada **código de convite** serve para uma conta só e, quase sempre, só para o e-mail que foi informado a quem cuida do app.
@@ -404,7 +406,7 @@ Para ver como está o mês em uma olhada.
 No topo ficam o mês e o **Saldo econômico**. Enquanto faltar algo, aparece também o quadro **Primeiros passos** (ver 1.4). Abaixo vêm estes blocos:
 
 - **Conta corrente**: o saldo, a projeção do fim do mês, quanto você já gastou do Dia a dia e o ritmo da semana.
-- **Para onde foi o dinheiro**: seus gastos por categoria. Escolha **Dia a dia**, **Cartões** ou **Tudo**. Contas fixas e pagamentos de fatura não entram aqui.
+- **Para onde foi o dinheiro**: seus gastos por categoria. Escolha **Dia a dia**, **Cartões** ou **Tudo**. Contas fixas e pagamentos de fatura não entram aqui. As categorias maiores aparecem pelo nome e as menores ficam juntas em **Demais categorias**, com a quantidade entre parênteses. Toque nela para ver cada uma. A categoria **Outros** sempre aparece sozinha.
 - **A pagar**: contas e faturas do mês que faltam pagar, na ordem do vencimento. As atrasadas aparecem marcadas.
 - **A receber**: o que ainda falta entrar. **Para você** soma o salário e o pró-labore ainda não recebidos e o lucro que você ainda não retirou.
 - **Cartões**: a fatura que vence no mês, as dos meses seguintes e quanto você já deve nos próximos 6 meses.

@@ -236,6 +236,11 @@ Legend: [ ] todo · [~] in progress · [x] done · ∥ can run in parallel
   - Acceptance: new households seed every budget group at 0% / R$ 0,00 (no envelope, no savings target); existing households untouched; "(padrão …)" and "Abaixo da meta" only for a default the household set; economic balance = income − planned; weekly pace hidden while Dia a dia is 0; the 100% total in "Ajustar este mês" only with income; rls-check checks the zeroed seed
   - Done: ADR-030 amended; apply with `npx supabase db push --remote`
 
+- [x] P-6 — Donut bucket, neutral fixture names, new-version banner
+  - Files: `src/domain/reports.ts` + test, `src/pages/Dashboard.tsx` + test, `design/tokens.json`, `scripts/build-tokens.test.mjs`, `src/data/profile.test.ts`, `src/data/recurring.test.ts`, `vite.config.ts`, `src/data/appVersion.ts`, `src/components/useNewVersion.ts`, `src/components/NewVersionBanner.tsx` + test, `src/App.tsx`, `src/ui/ui.css`, `design/SCREENS.md`, `design/DESIGN.md`, `docs/GUIDE.md`, `DECISIONS.md`
+  - Acceptance: the donut's bucket reads "Demais categorias (N)" in a neutral color apart from the grays; clicking it lists the grouped categories with values (`aria-expanded`); a category named "Outros" is never grouped; test fixtures use "Item 10%"; a newer deploy (version file, checked every 5 min and on window focus) shows "Nova versão disponível · Recarregar"; no automatic reload; tests for each
+  - Done: ADR-052; no migration
+
 ## Docs
 - [x] DOC-1 — User guide and business rules (`docs/GUIDE.md`, pt-BR)
   - Files: `docs/GUIDE.md`, `CLAUDE.md`, `TASKS.md`

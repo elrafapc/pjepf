@@ -434,6 +434,39 @@ describe('Início', () => {
     expect(textOf(flow)).toContain('GastosR$ 1.000,00')
   })
 
+  it('groups the smaller categories, lists them on click, and always names "Outros"', async () => {
+    // Eight categories, "Outros" the smallest: it keeps its name, two others are grouped.
+    const names = ['Mercado', 'Farmácia', 'Transporte', 'Casa', 'Lazer', 'Assinaturas', 'Presentes', 'Outros']
+    api.getDashboard.mockResolvedValue(
+      data({
+        categories: names.map((name) => ({ id: name, householdId: 'home', name, icon: null, archived: false })),
+        monthTransactions: names.map((name, i) => transaction({ id: name, categoryId: name, amountCents: -(8 - i) * 1_000 })),
+      }),
+    )
+    renderDashboard()
+    await loaded()
+    const flow = card('Para onde foi o dinheiro')
+    const legend = within(flow).getByRole('list', { name: 'Para onde foi o dinheiro' })
+    expect(textOf(legend)).toContain('Outros')
+    expect(textOf(legend)).not.toContain('Outras')
+
+    const bucket = within(flow).getByRole('button', { name: /Demais categorias \(2\)/ })
+    expect(bucket).toHaveAttribute('aria-expanded', 'false')
+    expect(within(flow).queryByRole('list', { name: 'Demais categorias (2)' })).not.toBeInTheDocument()
+    expect(flow.querySelector('[data-slice="rest"]')).toHaveAttribute('stroke', 'var(--chart-rest)')
+
+    fireEvent.click(bucket)
+    expect(bucket).toHaveAttribute('aria-expanded', 'true')
+    const grouped = within(flow).getByRole('list', { name: 'Demais categorias (2)' })
+    expect(within(grouped).getAllByRole('listitem').map(textOf)).toEqual([
+      'Assinaturas8,3%R$ 30,00',
+      'Presentes5,6%R$ 20,00',
+    ])
+
+    fireEvent.click(bucket)
+    expect(bucket).toHaveAttribute('aria-expanded', 'false')
+  })
+
   it('says when nothing was spent in the month', async () => {
     api.getDashboard.mockResolvedValue(data({ monthTransactions: [], statementTransactions: [] }))
     renderDashboard()

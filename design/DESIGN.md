@@ -20,7 +20,7 @@ Never hardcode a hex or px value that a token covers. Amounts use `font-variant-
 Font: Manrope (Google Fonts link in `index.html`, weights 400/500/600/700).
 
 ## Chart palette
-`chart-1` blue, `chart-2` pine, `chart-3` plum, `chart-4` amber, `chart-5` rose, `chart-6` gray; each ≥ 3:1 against `surface-raised` in both themes. **Only in charts** (donut slices and their legend marks, bars, a card's color mark): never for text, buttons, borders or status. Status stays `brass` / `clay`, and a chart color never carries meaning alone: every slice and bar has its name and value written (ADR-037).
+`chart-1` blue, `chart-2` pine, `chart-3` plum, `chart-4` amber, `chart-5` rose, `chart-6` gray, plus `chart-rest` taupe (only the donut's "Demais categorias" bucket); each ≥ 3:1 against `surface-raised` in both themes. **Only in charts** (donut slices and their legend marks, bars, a card's color mark): never for text, buttons, borders or status. Status stays `brass` / `clay`, and a chart color never carries meaning alone: every slice and bar has its name and value written (ADR-037).
 
 Charts are inline SVG, no chart library. Amounts in them (labels, center totals, text alternatives) go through `Money` / `useMoneyText`.
 
