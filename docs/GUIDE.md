@@ -57,11 +57,29 @@ A sua conta começa vazia: sem contas, sem saldos e sem itens. Ela já vem com a
 Se algo der errado, o app avisa:
 
 - **Código de convite inválido ou já usado.** Confira o código e o e-mail: um código feito para um e-mail não funciona com outro. Se ele já foi usado ou foi cancelado, peça outro.
-- **Este e-mail já tem uma conta.** Entre pela tela de entrada. Se esqueceu a senha, peça ajuda a quem cuida do app.
+- **Este e-mail já tem uma conta.** Entre pela tela de entrada. Se esqueceu a senha, toque em **Esqueci minha senha** (veja abaixo).
 - **Senha fraca.** Use uma senha mais longa, misturando letras e números.
+- **Cadastros estão fechados no momento.** O app não está aceitando contas novas agora. Tente mais tarde ou fale com quem indicou o app.
+- **Muitos cadastros agora. Tente de novo em alguns minutos.** Muita gente se cadastrou ao mesmo tempo e o envio de e-mails parou por alguns minutos. Espere um pouco e tente de novo.
 - **Confirme seu e-mail antes de entrar.** Falta tocar no link que chegou no seu e-mail.
 
 Quem já usa o app com outra pessoa da casa não precisa de convite novo para ela: peça a quem cuida do app para colocar as duas no mesmo lar.
+
+#### Esqueci minha senha
+
+1. Na tela de entrada, toque em **Esqueci minha senha**.
+2. Digite o e-mail da sua conta e toque em **Enviar link**.
+3. Abra o e-mail e toque no link. Se não achar a mensagem, olhe a pasta de spam.
+4. O app abre a tela **Criar nova senha**. Digite a nova senha (pelo menos 8 caracteres), repita e toque em **Salvar e entrar**. Pronto: você já entra no app.
+
+O link vale por pouco tempo e só uma vez. Se o app disser **Link inválido ou expirado**, toque em **Pedir outro link**. Por segurança, o app diz que enviou o link mesmo quando o e-mail não tem conta: assim ninguém descobre quais e-mails usam o PJ&PF.
+
+#### Prazo de acesso
+
+Cada casa nova tem um **prazo de acesso**, em geral de 60 dias a partir do cadastro. Quem cuida do app pode dar mais tempo, uma data certa ou nenhum prazo. Quem entra numa casa que já existe segue o prazo dessa casa.
+
+- **Na última semana**, o sino mostra **Seu acesso termina em N dias**. Toque em **Solicitar renovação**, escreva uma mensagem se quiser e envie. Quando o pedido for aprovado, o novo prazo conta a partir do fim do prazo atual: você não perde os dias que faltavam.
+- **Quando o prazo acaba**, o app mostra a tela **Seu acesso terminou em dd/mm**. Nada é apagado. Você pode tocar em **Baixar meus dados** para salvar uma cópia de tudo no aparelho, e em **Solicitar renovação** para pedir mais tempo. Até o pedido ser aprovado, não dá para lançar, editar nem apagar nada. Depois da aprovação, tudo volta a funcionar como antes.
 
 ### 1.3 Boas-vindas: monte o seu plano
 
@@ -133,6 +151,8 @@ No começo, as pendências são os primeiros passos para o app ficar com a sua c
 | **Assistir ao vídeo de 2 minutos** (só aparece quando o vídeo está disponível) | você toca para abrir o vídeo |
 
 No computador, aparece também **Fazer o backup da semana** (ver 3.15).
+
+Na última semana do seu prazo de acesso, aparece **Seu acesso termina em N dias**, sempre em primeiro lugar, com o botão **Solicitar renovação** (ver **Prazo de acesso**, em 1.2).
 
 Em cada pendência você pode:
 
@@ -981,12 +1001,13 @@ Ainda não há um botão para recuperar os dados de uma cópia. Se precisar, pe�
 
 #### Para que serve
 
-Para quem cuida do app decidir quem entra: aprovar pedidos de acesso, gerar convites e trocar o código geral. Só aparece para quem é administrador. Quem não é não vê o link e não consegue abrir a tela.
+Para quem cuida do app decidir quem entra e por quanto tempo: aprovar pedidos de acesso e de renovação, gerar convites, mudar o prazo de cada casa e trocar o código geral. Só aparece para quem é administrador. Quem não é não vê o link e não consegue abrir a tela.
 
 #### O que aparece
 
-- **Pedidos pendentes**: nome, e-mail, data e a mensagem de cada pedido, com **Aprovar** e **Recusar**.
-- **Gerar convite**: um e-mail e se a pessoa vai ter uma **Casa nova** ou **Entrar numa casa existente**.
+- **Pedidos pendentes**: nome, e-mail, data e a mensagem de cada pedido, com o **Prazo de acesso**, **Aprovar** e **Recusar**. Um pedido de quem já tem casa e quer mais tempo vem marcado **Renovação**, com o nome da casa e até quando ela tem acesso.
+- **Gerar convite**: um e-mail, se a pessoa vai ter uma **Casa nova** ou **Entrar numa casa existente** e, para casa nova, o **Prazo de acesso**.
+- **Casas**: cada casa com os e-mails de quem faz parte dela, a data em que foi criada e a situação do prazo: **Sem prazo**, **Até dd/mm/aaaa**, **Termina em N dias** ou **Expirou em dd/mm/aaaa**.
 - **Códigos**: todos os códigos de convite, com o e-mail de cada um e a situação: **Sem uso**, **Usado** ou **Revogado**.
 - **Código geral**: se os pedidos estão abertos ou fechados e quando o código geral foi trocado pela última vez. O código geral em si não aparece: o app guarda só uma versão protegida dele.
 
@@ -998,13 +1019,20 @@ Para quem cuida do app decidir quem entra: aprovar pedidos de acesso, gerar conv
 2. Aparece o código de convite, feito só para o e-mail do pedido, e uma mensagem pronta com o endereço de cadastro e o código.
 3. Toque em **Copiar mensagem** e envie para a pessoa pelo canal que preferir.
 
+O **Prazo de acesso** vem em **60 dias**. Dá para escolher 30 dias, 90 dias, 1 ano, **Até uma data** (aparece um campo para a data) ou **Sem prazo**. Ele vale a partir do dia em que a pessoa cria a conta.
+
+**Aprovar uma renovação:** escolha o prazo e toque em **Aprovar**. Os dias contam a partir do fim do prazo atual, ou de hoje se ele já acabou. Não há código para enviar: a casa volta a funcionar na hora, e o app confirma **Renovação aprovada**.
+
 **Recusar um pedido:** toque em **Recusar** e depois em **Confirmar recusa**. A pessoa não é avisada pelo app.
 
 **Convidar alguém sem pedido:**
 
 1. Em **Gerar convite**, digite o e-mail da pessoa.
 2. Escolha **Casa nova** (a conta começa com uma casa só dela, vazia) ou **Entrar numa casa existente** (a conta começa sem casa, e depois é preciso ligar a pessoa à casa certa).
-3. Toque em **Gerar convite** e copie o código ou a mensagem pronta.
+3. Para casa nova, escolha o **Prazo de acesso**. Quem entra numa casa existente segue o prazo dela.
+4. Toque em **Gerar convite** e copie o código ou a mensagem pronta.
+
+**Mudar o prazo de uma casa:** em **Casas**, toque em **Alterar prazo** na casa, escolha o novo prazo e veja a linha **Novo prazo**. Os dias contam a partir do fim do prazo atual, ou de hoje se ele já acabou. Toque em **Salvar prazo**. **Sem prazo** tira o limite.
 
 **Cancelar um convite:** em **Códigos**, toque em **Revogar** ao lado de um código **Sem uso** e confirme. Um código já usado não pode ser revogado.
 
@@ -1022,6 +1050,10 @@ Um administrador sem casa também entra no app: o Início avisa que a conta aind
 
 **Para entrar**, use seu e-mail e sua senha. Só cria conta quem tem um código de convite (ver **Criar sua conta**), e um código feito para um e-mail só vale para ele. Cada conta nova ganha um lar só dela, e ninguém de fora vê os seus dados.
 
+**Esqueceu a senha?** Toque em **Esqueci minha senha** na tela de entrada. O link chega no seu e-mail e vale uma vez só.
+
+**Prazo vencido não apaga nada.** Quando o prazo de acesso de uma casa acaba, ninguém consegue lançar ou mudar dados, mas tudo continua guardado e dá para baixar uma cópia.
+
 **Saída automática.** Depois de 15 minutos sem uso, o app pede a senha de novo. Isso protege você se o celular ficar desbloqueado.
 
 **Esconder valores.** Toque no ícone de **olho** para trocar os valores por "R$ •••••". É útil em lugares públicos. O que você está digitando continua visível.
@@ -1037,6 +1069,14 @@ Você planejou gastar e guardar mais do que ganha no mês. Toque no **ⓘ** ao l
 **O saldo econômico é positivo, mas aparece "Vai faltar". Por quê?**
 
 O saldo econômico olha o plano. A projeção olha o dinheiro na conta. Se há pouco no banco hoje, pode faltar mesmo com um plano equilibrado.
+
+**Esqueci minha senha. E agora?**
+
+Na tela de entrada, toque em **Esqueci minha senha** e siga o link que chega no seu e-mail.
+
+**Meu acesso terminou. Perdi meus dados?**
+
+Não. Eles continuam guardados. Toque em **Baixar meus dados** para salvar uma cópia e em **Solicitar renovação** para voltar a usar o app.
 
 **Comprei no cartão e a compra foi para outro mês. Está certo?**
 

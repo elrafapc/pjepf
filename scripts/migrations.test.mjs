@@ -68,3 +68,50 @@ describe('0015_onboarding', () => {
     expect(onboarding).toContain("raise exception 'onboarding_already_done'")
   })
 })
+
+// Migration 0016 (access periods, ADR-054): existing households keep no expiry; every table with
+// household data keeps member reads and puts every write behind is_household_active().
+const access = readFileSync(resolve('supabase/migrations/0016_access_periods.sql'), 'utf8')
+const accessTop = access
+  .replace(/\$\$[\s\S]*?\$\$/g, '')
+  .replace(/--.*$/gm, '')
+  .replace(/\s+/g, ' ')
+  .toLowerCase()
+
+describe('0016_access_periods', () => {
+  it('adds the expiry with no default, so existing households stay without one', () => {
+    expect(accessTop).toContain('add column access_expires_at timestamptz;')
+    // Policies and triggers name operations; no statement changes a row.
+    expect(accessTop).not.toMatch(/\bupdate public\.|\binsert into\b|\bdelete from\b|\btruncate\b/)
+  })
+
+  it('codes default to 60 days, null meaning no expiry', () => {
+    expect(accessTop).toMatch(/add column access_days integer default 60 check \(access_days is null or/)
+  })
+
+  it('puts every household table behind the active check for writes, never for reads', async () => {
+    const { TABLES } = await import('../src/domain/backup.ts')
+    const loop = /foreach t in array array\[([\s\S]*?)\]/.exec(access)?.[1] ?? ''
+    const looped = [...loop.matchAll(/'(\w+)'/g)].map((m) => m[1]).sort()
+    const householdData = TABLES.map((t) => t.name).filter((name) => !['households', 'household_members'].includes(name))
+    expect(looped).toEqual([...householdData].sort())
+    expect(access).toMatch(/for select to authenticated\s+using \(public\.is_member\(household_id\)\)'/)
+    for (const op of ['insert', 'update', 'delete']) {
+      expect(access).toMatch(new RegExp(`for ${op} to authenticated[\\s\\S]*?public\\.is_household_active\\(household_id\\)`))
+    }
+    expect(access).toMatch(/members update their household while active"[\s\S]*?using \(public\.is_member\(id\) and public\.is_household_active\(id\)\)/)
+  })
+
+  it('members cannot move their own expiry, and onboarding refuses an expired household', () => {
+    expect(access).toMatch(/current_user in \('anon', 'authenticated'\)/)
+    expect(access).toContain("raise exception 'access_expired'")
+  })
+
+  it('admin RPCs check the admin first and are closed to anon', () => {
+    for (const fn of ['list_households', 'extend_access', 'approve_request', 'create_invite', 'list_requests']) {
+      const body = new RegExp(`create function public\\.${fn}\\([\\s\\S]*?\\$\\$([\\s\\S]*?)\\$\\$`).exec(access)?.[1] ?? ''
+      expect(body, fn).toContain('perform public.assert_admin();')
+      expect(accessTop).toMatch(new RegExp(`revoke execute on function public\\.${fn}\\([^)]*\\) from public, anon;`))
+    }
+  })
+})

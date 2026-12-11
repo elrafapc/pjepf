@@ -53,6 +53,8 @@ describe('SignUp', () => {
     ['invalid_code', 'Código de convite inválido ou já usado.'],
     ['email_taken', 'Este e-mail já tem uma conta.'],
     ['weak_password', 'Senha fraca.'],
+    ['signups_closed', 'Cadastros estão fechados no momento.'],
+    ['email_rate_limited', 'Muitos cadastros agora. Tente de novo em alguns minutos.'],
   ])('shows a pt-BR message for %s', async (code, message) => {
     signUp.mockResolvedValue(code)
     show()

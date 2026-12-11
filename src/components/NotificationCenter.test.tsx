@@ -21,6 +21,7 @@ const { NotificationCenter } = await import('./NotificationCenter.tsx')
 const { DismissalsProvider } = await import('./DismissalsProvider.tsx')
 const { WeeklyBackupProvider } = await import('./WeeklyBackup.tsx')
 const { OnboardingContext } = await import('./useOnboarding.ts')
+const { AccessContext } = await import('./useAccess.ts')
 
 const DONE: SetupFacts = {
   checkingBalanceSet: true,
@@ -63,9 +64,10 @@ function Where() {
   )
 }
 
-function renderCenter({ skipped = false, household = true } = {}) {
+function renderCenter({ skipped = false, household = true, expiresAt = null as string | null } = {}) {
   return render(
     <MemoryRouter>
+      <AccessContext.Provider value={household ? { householdId: 'h1', expiresAt } : null}>
       <OnboardingContext.Provider
         value={household ? { householdId: 'h1', done: true, skipped, founder: true, displayName: null } : null}
       >
@@ -76,6 +78,7 @@ function renderCenter({ skipped = false, household = true } = {}) {
           </WeeklyBackupProvider>
         </DismissalsProvider>
       </OnboardingContext.Provider>
+      </AccessContext.Provider>
     </MemoryRouter>,
   )
 }
@@ -104,6 +107,26 @@ afterEach(() => {
 })
 
 describe('"Pendências"', () => {
+  it('lists the end of the access in its last week, first, linking to the renewal (ADR-054)', async () => {
+    api.getSetupFacts.mockResolvedValue(DONE)
+    viewport(390)
+    renderCenter({ expiresAt: new Date(2026, 11, 16, 9).toISOString() })
+    await counted('Pendências: 1 item')
+    fireEvent.click(bell())
+    const item = entry('Seu acesso termina em 5 dias')
+    fireEvent.click(item.getByRole('link', { name: 'Solicitar renovação' }))
+    expect(screen.getByTestId('where')).toHaveTextContent('/renovacao')
+  })
+
+  it('says nothing about the access before its last week or without an expiry', async () => {
+    api.getSetupFacts.mockResolvedValue(DONE)
+    viewport(390)
+    renderCenter({ expiresAt: new Date(2026, 11, 25, 9).toISOString() })
+    await waitFor(() => expect(api.getSetupFacts).toHaveBeenCalled())
+    await act(async () => {})
+    expect(badge()).toBeNull()
+  })
+
   it('counts the open items on the bell: first steps and the backup', async () => {
     renderCenter()
     await counted('Pendências: 3 itens')

@@ -50,10 +50,18 @@ describe('requestAccess', () => {
 })
 
 describe('admin calls', () => {
-  it('approve returns the new code', async () => {
+  it('approve returns the new code, with 60 days by default', async () => {
     rpc.mockResolvedValue({ data: 'ABCD2345EFGH', error: null })
     expect(await admin.approveRequest('r1')).toBe('ABCD2345EFGH')
-    expect(rpc).toHaveBeenCalledWith('approve_request', { p_id: 'r1' })
+    expect(rpc).toHaveBeenCalledWith('approve_request', { p_id: 'r1', p_access_days: 60, p_access_until: null })
+  })
+
+  it('approve sends the chosen period; a renewal returns no code', async () => {
+    rpc.mockResolvedValue({ data: null, error: null })
+    expect(await admin.approveRequest('r2', { kind: 'until', date: '2027-06-30' })).toBeNull()
+    expect(rpc).toHaveBeenCalledWith('approve_request', { p_id: 'r2', p_access_days: null, p_access_until: '2027-06-30' })
+    await admin.approveRequest('r3', { kind: 'none' })
+    expect(rpc).toHaveBeenCalledWith('approve_request', { p_id: 'r3', p_access_days: null, p_access_until: null })
   })
 
   it('a refused call throws an AdminError with the reason', async () => {
@@ -63,10 +71,58 @@ describe('admin calls', () => {
     expect((failure as InstanceType<typeof admin.AdminError>).reason).toBe('not_admin')
   })
 
-  it('createInvite sends a lower-case email and the household choice', async () => {
+  it('createInvite sends a lower-case email, the household choice and the period', async () => {
     rpc.mockResolvedValue({ data: 'CODE2345ABCD', error: null })
     expect(await admin.createInvite(' Bia@Example.com ', false)).toBe('CODE2345ABCD')
-    expect(rpc).toHaveBeenCalledWith('create_invite', { p_email: 'bia@example.com', p_creates_household: false })
+    expect(rpc).toHaveBeenCalledWith('create_invite', {
+      p_email: 'bia@example.com',
+      p_creates_household: false,
+      p_access_days: 60,
+      p_access_until: null,
+    })
+    await admin.createInvite('bia@example.com', true, { kind: 'days', days: 90 })
+    expect(rpc).toHaveBeenLastCalledWith('create_invite', {
+      p_email: 'bia@example.com',
+      p_creates_household: true,
+      p_access_days: 90,
+      p_access_until: null,
+    })
+  })
+
+  it('lists households and changes their access', async () => {
+    rpc.mockResolvedValueOnce({
+      data: [
+        {
+          id: 'h1',
+          name: 'Minha casa',
+          member_emails: ['ana@example.com'],
+          created_at: '2026-12-01T10:00:00Z',
+          access_expires_at: '2027-01-30T10:00:00Z',
+          status: 'active',
+        },
+      ],
+      error: null,
+    })
+    expect(await admin.listHouseholds()).toEqual([
+      {
+        id: 'h1',
+        name: 'Minha casa',
+        memberEmails: ['ana@example.com'],
+        createdAt: '2026-12-01T10:00:00Z',
+        accessExpiresAt: '2027-01-30T10:00:00Z',
+        status: 'active',
+      },
+    ])
+    rpc.mockResolvedValueOnce({ data: '2027-03-01T10:00:00Z', error: null })
+    expect(await admin.extendAccess('h1', { kind: 'days', days: 30 })).toBe('2027-03-01T10:00:00Z')
+    expect(rpc).toHaveBeenLastCalledWith('extend_access', { p_household_id: 'h1', p_access_days: 30, p_access_until: null })
+    rpc.mockResolvedValueOnce({ data: null, error: null })
+    expect(await admin.extendAccess('h1', { kind: 'none' })).toBeNull()
+  })
+
+  it('a non-admin cannot extend access', async () => {
+    rpc.mockResolvedValue({ data: null, error: { code: '42501', message: 'not_admin' } })
+    await expect(admin.extendAccess('h1', { kind: 'days', days: 30 })).rejects.toBeInstanceOf(admin.AdminError)
   })
 
   it('lists requests and codes in app shape', async () => {
@@ -74,6 +130,7 @@ describe('admin calls', () => {
       data: [
         {
           id: 'r1',
+          type: 'renewal',
           name: 'Ana',
           email: 'ana@example.com',
           message: null,
@@ -81,6 +138,9 @@ describe('admin calls', () => {
           created_at: '2026-12-01T10:00:00Z',
           decided_at: null,
           invite_code: null,
+          household_id: 'h1',
+          household_name: 'Minha casa',
+          access_expires_at: '2026-12-05T10:00:00Z',
         },
       ],
       error: null,
@@ -88,6 +148,7 @@ describe('admin calls', () => {
     expect(await admin.listRequests()).toEqual([
       {
         id: 'r1',
+        type: 'renewal',
         name: 'Ana',
         email: 'ana@example.com',
         message: null,
@@ -95,6 +156,8 @@ describe('admin calls', () => {
         createdAt: '2026-12-01T10:00:00Z',
         decidedAt: null,
         inviteCode: null,
+        householdName: 'Minha casa',
+        accessExpiresAt: '2026-12-05T10:00:00Z',
       },
     ])
     rpc.mockResolvedValueOnce({

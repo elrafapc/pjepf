@@ -55,8 +55,9 @@ describe('Login', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Confirme seu e-mail antes de entrar.')
   })
 
-  it('links to sign-up and to the guide', () => {
+  it('links to sign-up, password reset and the guide', () => {
     show(<Login />)
+    expect(screen.getByRole('link', { name: 'Esqueci minha senha' })).toHaveAttribute('href', '/esqueci-senha')
     expect(screen.getByRole('link', { name: 'Criar conta' })).toHaveAttribute('href', '/cadastro')
     expect(screen.getByRole('link', { name: 'Como funciona' })).toHaveAttribute('href', '/ajuda')
   })

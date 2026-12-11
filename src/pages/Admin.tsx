@@ -2,17 +2,31 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import {
   approveRequest,
   createInvite,
+  extendAccess,
   getSignupSettings,
   listCodes,
+  listHouseholds,
   listRequests,
   rejectRequest,
   revokeCode,
   setMasterCode,
   setRequestsEnabled,
   type AccessRequest,
+  type AdminHousehold,
+  type HouseholdStatus,
   type InviteCode,
   type SignupSettings,
 } from '../data/admin.ts'
+import {
+  DEFAULT_PERIOD,
+  accessState,
+  daysLabel,
+  extendedExpiry,
+  isValidPeriod,
+  localDay,
+  PERIOD_DAYS,
+  type AccessPeriod,
+} from '../domain/access.ts'
 import { codeState, inviteMessage, isValidEmail, MIN_MASTER_CODE_LENGTH, type CodeState } from '../domain/invites.ts'
 import { Badge, type BadgeTone } from '../ui/Badge.tsx'
 import { Button } from '../ui/Button.tsx'
@@ -74,13 +88,97 @@ const text = {
   copyMessage: 'Copiar mensagem',
   copied: 'Copiado ✓',
   copyFailed: 'Não deu para copiar. Selecione o texto e copie.',
+  period: 'Prazo de acesso',
+  periodDays: (days: number) => (days === 365 ? '1 ano' : `${days} dias`),
+  periodUntil: 'Até uma data',
+  periodNone: 'Sem prazo',
+  untilDate: 'Até o dia',
+  invalidPeriod: 'Escolha uma data a partir de hoje.',
+  renewal: 'Renovação',
+  renewalOf: (household: string, until: string) => `Casa: ${household} · acesso até ${until}`,
+  renewed: (household: string) => `✓ Renovação aprovada para ${household}.`,
+  households: 'Casas',
+  householdsHelp:
+    'Cada casa com seus membros e o prazo de acesso. Uma casa com o prazo vencido continua vendo e baixando os dados, mas não lança nem edita nada.',
+  noHouseholds: 'Nenhuma casa ainda.',
+  noMembers: 'Sem membros',
+  createdOn: (date: string) => `Criada em ${date}`,
+  status: {
+    unlimited: () => 'Sem prazo',
+    active: (date: string) => `Até ${date}`,
+    expiring: (date: string, days: string) => `Termina em ${days} · ${date}`,
+    expired: (date: string) => `Expirou em ${date}`,
+  },
+  changeAccess: 'Alterar prazo',
+  saveAccess: 'Salvar prazo',
+  newExpiry: (value: string) => `Novo prazo: ${value}`,
+  extendHelp: 'Dias contam a partir do fim do prazo atual, ou de hoje se ele já passou.',
 }
+
+const STATUS_TONE: Record<HouseholdStatus, BadgeTone> = { unlimited: 'neutral', active: 'ok', expiring: 'estimated', expired: 'alert' }
 
 const STATE_TONE: Record<CodeState, BadgeTone> = { unused: 'estimated', used: 'ok', revoked: 'neutral' }
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 }
+
+function formatDay(value: string | Date): string {
+  return new Date(value).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' })
+}
+
+type PeriodChoice = `d${number}` | 'until' | 'none'
+
+function choiceOf(period: AccessPeriod): PeriodChoice {
+  return period.kind === 'days' ? `d${period.days}` : period.kind
+}
+
+/** "Prazo de acesso": 30, 60, 90 days, 1 year, until a date, or none (ADR-054). */
+function PeriodField({ value, onChange, error }: { value: AccessPeriod; onChange: (period: AccessPeriod) => void; error?: string }) {
+  return (
+    <>
+      <Field label={text.period}>
+        {(control) => (
+          <select
+            {...control}
+            className="input"
+            value={choiceOf(value)}
+            onChange={(event) => {
+              const choice = event.target.value as PeriodChoice
+              if (choice === 'until') onChange({ kind: 'until', date: '' })
+              else if (choice === 'none') onChange({ kind: 'none' })
+              else onChange({ kind: 'days', days: Number(choice.slice(1)) })
+            }}
+          >
+            {PERIOD_DAYS.map((days) => (
+              <option key={days} value={`d${days}`}>
+                {text.periodDays(days)}
+              </option>
+            ))}
+            <option value="until">{text.periodUntil}</option>
+            <option value="none">{text.periodNone}</option>
+          </select>
+        )}
+      </Field>
+      {value.kind === 'until' && (
+        <Field label={text.untilDate} error={error}>
+          {(control) => (
+            <input
+              {...control}
+              className="input"
+              type="date"
+              min={localDay(new Date())}
+              value={value.date}
+              onChange={(event) => onChange({ kind: 'until', date: event.target.value })}
+            />
+          )}
+        </Field>
+      )}
+    </>
+  )
+}
+
+const periodIsValid = (period: AccessPeriod) => isValidPeriod(period, localDay(new Date()))
 
 function useCopy() {
   const [copied, setCopied] = useState<string | null>(null)
@@ -147,10 +245,61 @@ function ConfirmButton({ label, confirmLabel, onConfirm, busy }: { label: string
 
 type Issued = { title: string; name?: string; email: string; code: string }
 
+type Approved = { kind: 'invite'; issued: Issued } | { kind: 'renewal'; household: string }
+
+function RequestRow({
+  request,
+  busy,
+  onApprove,
+  onReject,
+}: {
+  request: AccessRequest
+  busy: boolean
+  onApprove: (period: AccessPeriod) => void
+  onReject: () => void
+}) {
+  const [period, setPeriod] = useState<AccessPeriod>(DEFAULT_PERIOD)
+  const [invalid, setInvalid] = useState(false)
+  const renewal = request.type === 'renewal'
+  return (
+    <li className="admin-row">
+      <p className="t-body admin-row__title">
+        {request.name}
+        {renewal && <Badge tone="estimated">{text.renewal}</Badge>}
+      </p>
+      <p className="t-caption tone-neutral">
+        {request.email} · {formatDate(request.createdAt)}
+      </p>
+      {renewal && request.accessExpiresAt && (
+        <p className="t-caption tone-neutral">{text.renewalOf(request.householdName ?? '', formatDay(request.accessExpiresAt))}</p>
+      )}
+      {request.message && <p className="t-body admin-row__message">{request.message}</p>}
+      <PeriodField
+        value={period}
+        onChange={(next) => {
+          setPeriod(next)
+          setInvalid(false)
+        }}
+        error={invalid ? text.invalidPeriod : undefined}
+      />
+      <div className="admin-row__actions">
+        <Button
+          variant="secondary"
+          disabled={busy}
+          onClick={() => (periodIsValid(period) ? onApprove(period) : setInvalid(true))}
+        >
+          {text.approve}
+        </Button>
+        <ConfirmButton label={text.reject} confirmLabel={text.confirmReject} busy={busy} onConfirm={onReject} />
+      </div>
+    </li>
+  )
+}
+
 function RequestsSection({ requests, onChanged }: { requests: AccessRequest[]; onChanged: () => void }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(false)
-  const [issued, setIssued] = useState<Issued | null>(null)
+  const [approved, setApproved] = useState<Approved | null>(null)
   const pending = requests.filter((request) => request.status === 'pending')
 
   async function run(action: () => Promise<void>) {
@@ -173,33 +322,22 @@ function RequestsSection({ requests, onChanged }: { requests: AccessRequest[]; o
       ) : (
         <ul className="item-list" aria-label={text.pending}>
           {pending.map((request) => (
-            <li key={request.id} className="admin-row">
-              <p className="t-body">{request.name}</p>
-              <p className="t-caption tone-neutral">
-                {request.email} · {formatDate(request.createdAt)}
-              </p>
-              {request.message && <p className="t-body admin-row__message">{request.message}</p>}
-              <div className="admin-row__actions">
-                <Button
-                  variant="secondary"
-                  disabled={busy}
-                  onClick={() =>
-                    void run(async () => {
-                      const code = await approveRequest(request.id)
-                      setIssued({ title: text.approvedFor(request.email), name: request.name, email: request.email, code })
-                    })
-                  }
-                >
-                  {text.approve}
-                </Button>
-                <ConfirmButton
-                  label={text.reject}
-                  confirmLabel={text.confirmReject}
-                  busy={busy}
-                  onConfirm={() => void run(() => rejectRequest(request.id))}
-                />
-              </div>
-            </li>
+            <RequestRow
+              key={request.id}
+              request={request}
+              busy={busy}
+              onApprove={(period) =>
+                void run(async () => {
+                  const code = await approveRequest(request.id, period)
+                  setApproved(
+                    request.type === 'renewal' || !code
+                      ? { kind: 'renewal', household: request.householdName ?? request.email }
+                      : { kind: 'invite', issued: { title: text.approvedFor(request.email), name: request.name, email: request.email, code } },
+                  )
+                })
+              }
+              onReject={() => void run(() => rejectRequest(request.id))}
+            />
           ))}
         </ul>
       )}
@@ -208,7 +346,12 @@ function RequestsSection({ requests, onChanged }: { requests: AccessRequest[]; o
           {text.actionError}
         </p>
       )}
-      {issued && <IssuedInvite {...issued} />}
+      {approved?.kind === 'invite' && <IssuedInvite {...approved.issued} />}
+      {approved?.kind === 'renewal' && (
+        <p role="status" className="t-body tone-ok">
+          {text.renewed(approved.household)}
+        </p>
+      )}
     </Card>
   )
 }
@@ -216,6 +359,8 @@ function RequestsSection({ requests, onChanged }: { requests: AccessRequest[]; o
 function InviteSection({ onChanged }: { onChanged: () => void }) {
   const [email, setEmail] = useState('')
   const [createsHousehold, setCreatesHousehold] = useState(true)
+  const [period, setPeriod] = useState<AccessPeriod>(DEFAULT_PERIOD)
+  const [periodError, setPeriodError] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [issued, setIssued] = useState<Issued | null>(null)
@@ -223,11 +368,12 @@ function InviteSection({ onChanged }: { onChanged: () => void }) {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!isValidEmail(email)) return setError(text.invalidEmail)
+    if (createsHousehold && !periodIsValid(period)) return setPeriodError(true)
     setBusy(true)
     setError(null)
     try {
       const clean = email.trim().toLowerCase()
-      const code = await createInvite(clean, createsHousehold)
+      const code = await createInvite(clean, createsHousehold, period)
       setIssued({ title: text.approvedFor(clean), email: clean, code })
       setEmail('')
       onChanged()
@@ -269,11 +415,124 @@ function InviteSection({ onChanged }: { onChanged: () => void }) {
           </div>
           <p className="field__help">{createsHousehold ? text.newHelp : text.existingHelp}</p>
         </div>
+        {createsHousehold && (
+          <PeriodField
+            value={period}
+            onChange={(next) => {
+              setPeriod(next)
+              setPeriodError(false)
+            }}
+            error={periodError ? text.invalidPeriod : undefined}
+          />
+        )}
         <Button type="submit" block disabled={busy}>
           {busy ? text.generating : text.generate}
         </Button>
       </form>
       {issued && <IssuedInvite {...issued} />}
+    </Card>
+  )
+}
+
+function statusLabel(household: AdminHousehold, now: Date): string {
+  const expires = household.accessExpiresAt
+  if (!expires) return text.status.unlimited()
+  const state = accessState(expires, now)
+  if (state.kind === 'expired') return text.status.expired(formatDay(expires))
+  if (state.kind === 'expiring') return text.status.expiring(formatDay(expires), daysLabel(state.daysLeft))
+  return text.status.active(formatDay(expires))
+}
+
+function previewExpiry(current: string | null, period: AccessPeriod, now: Date): string | null {
+  if (period.kind === 'none') return text.periodNone
+  if (period.kind === 'until') return period.date ? formatDay(`${period.date}T12:00:00`) : null
+  return formatDay(extendedExpiry(current, period.days, now))
+}
+
+function HouseholdRow({ household, onChanged }: { household: AdminHousehold; onChanged: () => void }) {
+  const [editing, setEditing] = useState(false)
+  const [period, setPeriod] = useState<AccessPeriod>(DEFAULT_PERIOD)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const now = new Date()
+  const preview = previewExpiry(household.accessExpiresAt, period, now)
+
+  async function save() {
+    if (!periodIsValid(period)) return setError(text.invalidPeriod)
+    setBusy(true)
+    setError(null)
+    try {
+      await extendAccess(household.id, period)
+      setEditing(false)
+      onChanged()
+    } catch {
+      setError(text.actionError)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <li className="admin-row">
+      <p className="t-body">{household.name}</p>
+      <p className="t-caption tone-neutral admin-row__email">
+        {household.memberEmails.length > 0 ? household.memberEmails.join(', ') : text.noMembers}
+      </p>
+      <p className="t-caption tone-neutral">{text.createdOn(formatDay(household.createdAt))}</p>
+      <div className="admin-row__actions">
+        <Badge tone={STATUS_TONE[household.status]}>{statusLabel(household, now)}</Badge>
+        {!editing && (
+          <Button variant="ghost" onClick={() => setEditing(true)}>
+            {text.changeAccess}
+          </Button>
+        )}
+      </div>
+      {editing && (
+        <div className="item-form">
+          <PeriodField
+            value={period}
+            onChange={(next) => {
+              setPeriod(next)
+              setError(null)
+            }}
+          />
+          <p className="field__help">{text.extendHelp}</p>
+          {preview && <p className="t-body">{text.newExpiry(preview)}</p>}
+          {error && (
+            <p className="field__error" role="alert">
+              {error}
+            </p>
+          )}
+          <div className="admin-row__actions">
+            <Button variant="secondary" disabled={busy} onClick={() => void save()}>
+              {text.saveAccess}
+            </Button>
+            <Button variant="ghost" disabled={busy} onClick={() => setEditing(false)}>
+              {text.back}
+            </Button>
+          </div>
+        </div>
+      )}
+    </li>
+  )
+}
+
+function HouseholdsSection({ households, onChanged }: { households: AdminHousehold[]; onChanged: () => void }) {
+  return (
+    <Card
+      title={text.households}
+      help={<InfoTip title={text.households} text={text.householdsHelp} />}
+      aside={<span className="t-label">{households.length}</span>}
+    >
+      {households.length === 0 ? (
+        <p className="card__empty">{text.noHouseholds}</p>
+      ) : (
+        <ul className="item-list" aria-label={text.households}>
+          {households.map((household) => (
+            <HouseholdRow key={household.id} household={household} onChanged={onChanged} />
+          ))}
+        </ul>
+      )}
     </Card>
   )
 }
@@ -404,7 +663,7 @@ function MasterSection({ settings, onChanged }: { settings: SignupSettings; onCh
   )
 }
 
-type Loaded = { requests: AccessRequest[]; codes: InviteCode[]; settings: SignupSettings }
+type Loaded = { requests: AccessRequest[]; codes: InviteCode[]; settings: SignupSettings; households: AdminHousehold[] }
 
 /** /admin (ADR-049): only routed for admins; every call is refused by the database for anyone else. */
 export default function Admin() {
@@ -415,8 +674,8 @@ export default function Admin() {
 
   useEffect(() => {
     let active = true
-    Promise.all([listRequests(), listCodes(), getSignupSettings()]).then(
-      ([requests, codes, settings]) => active && setLoaded({ requests, codes, settings }),
+    Promise.all([listRequests(), listCodes(), getSignupSettings(), listHouseholds()]).then(
+      ([requests, codes, settings, households]) => active && setLoaded({ requests, codes, settings, households }),
       () => active && setLoaded(null),
     )
     return () => {
@@ -446,6 +705,7 @@ export default function Admin() {
         <>
           <RequestsSection requests={loaded.requests} onChanged={reload} />
           <InviteSection onChanged={reload} />
+          <HouseholdsSection households={loaded.households} onChanged={reload} />
           <CodesSection codes={loaded.codes} onChanged={reload} />
           <MasterSection settings={loaded.settings} onChanged={reload} />
         </>

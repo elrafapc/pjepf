@@ -1,4 +1,4 @@
-// RLS check (T04, T05, T14b, T09b, T16c, T16d, T16f): proves a signed-in user outside a household can neither read nor change
+// RLS check (T04, T05, T14b, T09b, T16c, T16d, T16f, T16e): proves a signed-in user outside a household can neither read nor change
 // it or any of its finance rows, while members can.
 // Run: npm run rls-check   (needs VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY and
 // SUPABASE_SECRET_KEY in .env.local; migrations already pushed).
@@ -36,9 +36,9 @@ type TempUser = { id: string; email: string; password: string }
 const inviteCodes: string[] = []
 
 /** A fresh invite code, inserted with the secret key (clients can't touch invite_codes). */
-async function createInviteCode(createsHousehold: boolean): Promise<string> {
+async function createInviteCode(createsHousehold: boolean, extra: Record<string, unknown> = {}): Promise<string> {
   const code = `RLSCHECK${crypto.randomUUID().replaceAll('-', '').toUpperCase()}`
-  const { error } = await admin.from('invite_codes').insert({ code, creates_household: createsHousehold })
+  const { error } = await admin.from('invite_codes').insert({ code, creates_household: createsHousehold, ...extra })
   if (error) throw new Error(`Could not create an invite code: ${error.message}`)
   inviteCodes.push(code)
   return code
@@ -52,8 +52,8 @@ async function createAuthUser(role: string, userMetadata: Record<string, unknown
   return { email, password, ...result }
 }
 
-async function createTempUser(role: string, createsHousehold: boolean): Promise<TempUser> {
-  const code = await createInviteCode(createsHousehold)
+async function createTempUser(role: string, createsHousehold: boolean, codeExtra: Record<string, unknown> = {}): Promise<TempUser> {
+  const code = await createInviteCode(createsHousehold, codeExtra)
   const { email, password, data, error } = await createAuthUser(role, { invite_code: code })
   if (error || !data.user) throw new Error(`Could not create ${role} user: ${error?.message}`)
   return { id: data.user.id, email, password }
@@ -145,6 +145,8 @@ const ADMIN_RPCS: [string, Record<string, unknown>][] = [
   ['get_signup_settings', {}],
   ['set_master_code', { p_code: 'RLSCHECKHIJACK00' }],
   ['set_requests_enabled', { p_enabled: true }],
+  ['list_households', {}],
+  ['extend_access', { p_household_id: crypto.randomUUID(), p_access_days: 30 }],
 ]
 
 /**
@@ -870,6 +872,174 @@ async function checkOnboarding(
   check('onboarding: no item was doubled', (await items()).length === 4)
 }
 
+/**
+ * T16e (ADR-054): access periods. A household code gives the new household its period (60 days by
+ * default, none when the code has none); an expired household can still be read by its members,
+ * joined ones included, but not written; members can't move their own expiry; a renewal counts from
+ * max(now, current expiry); only admins list households and change their access.
+ */
+async function checkAccessPeriods(
+  clients: Record<'outsider' | 'anonymous', SupabaseClient>,
+  users: TempUser[],
+  householdIds: string[],
+) {
+  const DAY = 24 * 60 * 60 * 1000
+  const near = (value: unknown, expected: number) =>
+    typeof value === 'string' && Math.abs(new Date(value).getTime() - expected) < 5 * 60 * 1000
+  const expiryOf = async (hid: string) =>
+    (await admin.from('households').select('access_expires_at').eq('id', hid).single()).data?.access_expires_at as string | null | undefined
+  const setExpiry = async (hid: string, value: string | null) => {
+    const { error } = await admin.from('households').update({ access_expires_at: value }).eq('id', hid)
+    if (error) throw new Error(`Could not set the expiry (fixture): ${error.message}`)
+  }
+
+  // Sign-up: 60 days by default, none for a code without a period.
+  const founder = await createTempUser('access', true)
+  users.push(founder)
+  const [hid] = await householdsOf(founder, householdIds)
+  const forever = await createTempUser('forever', true, { access_days: null })
+  users.push(forever)
+  const [foreverHid] = await householdsOf(forever, householdIds)
+  if (!hid || !foreverHid) throw new Error('The invite trigger did not create the access households')
+  check('access: a household code gives 60 days by default', near(await expiryOf(hid), Date.now() + 60 * DAY), await expiryOf(hid))
+  check('access: a code without a period gives no expiry', (await expiryOf(foreverHid)) === null)
+
+  const asForever = await signInAs(forever)
+  const foreverWrite = await asForever
+    .from('accounts')
+    .insert({ household_id: foreverHid, type: 'checking', name: 'RLS check forever' })
+    .select('id')
+    .single()
+  check('access: a household without expiry writes', !foreverWrite.error, foreverWrite)
+
+  // Active: members write; nobody moves their own expiry.
+  const asFounder = await signInAs(founder)
+  const own = await asFounder.from('accounts').insert({ household_id: hid, type: 'checking', name: 'RLS check active' }).select('id').single()
+  check('access: an active household writes', !own.error, own)
+  if (own.error) throw new Error('Cannot continue without the access account')
+  const accountId = own.data.id as string
+  const selfExtend = await asFounder.from('households').update({ access_expires_at: null }).eq('id', hid).select('id')
+  check('access: a member cannot change the expiry', Boolean(selfExtend.error) && near(await expiryOf(hid), Date.now() + 60 * DAY), selfExtend)
+
+  // A member who joined (code without a household) follows the household's expiry.
+  const joined = await createTempUser('joined', false)
+  users.push(joined)
+  const link = await admin.from('household_members').insert({ household_id: hid, user_id: joined.id })
+  check('access: the joined member is linked (fixture)', !link.error, link)
+  const asJoined = await signInAs(joined)
+
+  // Expired: read yes, write no, for both members.
+  await setExpiry(hid, new Date(Date.now() - DAY).toISOString())
+  for (const [who, client] of [
+    ['founder', asFounder],
+    ['joined member', asJoined],
+  ] as const) {
+    const read = await client.from('accounts').select('id').eq('household_id', hid)
+    check(`expired: the ${who} still reads`, !read.error && read.data?.length === 1, read)
+    const ins = await client.from('accounts').insert({ household_id: hid, type: 'savings', name: 'RLS check expired' })
+    check(`expired: the ${who} cannot insert`, ins.error?.code === RLS_DENIED, ins)
+    const cat = await client.from('categories').insert({ household_id: hid, name: `RLS check ${who}` })
+    check(`expired: the ${who} cannot add a category`, cat.error?.code === RLS_DENIED, cat)
+    const upd = await client.from('accounts').update({ name: 'RLS check changed' }).eq('id', accountId).select('id')
+    check(`expired: the ${who} cannot update`, Boolean(upd.error) || upd.data?.length === 0, upd)
+    const del = await client.from('accounts').delete().eq('id', accountId).select('id')
+    check(`expired: the ${who} cannot delete`, Boolean(del.error) || del.data?.length === 0, del)
+    const house = await client.from('households').update({ name: 'RLS check changed' }).eq('id', hid).select('id')
+    check(`expired: the ${who} cannot change the household`, Boolean(house.error) || house.data?.length === 0, house)
+  }
+  const kept = await admin.from('accounts').select('name').eq('id', accountId).single()
+  check('expired: the row is unchanged', kept.data?.name === 'RLS check active', kept)
+  const skip = { p_household_id: hid, p_display_name: 'RLS check', p_month: null, p_profile: null, p_salary_cents: null, p_revenue_cents: null, p_costs_cents: null, p_withdrawal_cents: null, p_plan: null }
+  const onboarding = await asFounder.rpc('finish_onboarding', skip)
+  check('expired: finish_onboarding is refused', onboarding.error?.message === 'access_expired', onboarding)
+  const emails = await asFounder.rpc('backup_member_emails', { target_household_id: hid })
+  check('expired: the export still reads the member emails', !emails.error && emails.data?.length === 2, emails)
+
+  // Renewal requests.
+  const notNeeded = await asForever.rpc('request_renewal', { p_message: 'RLS check' })
+  check('request_renewal: refused without an expiry', notNeeded.error?.message === 'renewal_not_needed', notNeeded)
+  for (const [who, client] of Object.entries(clients)) {
+    const res = await client.rpc('request_renewal', { p_message: 'RLS check' })
+    check(`request_renewal: refused for ${who}`, Boolean(res.error), res)
+  }
+  const renew = await asFounder.rpc('request_renewal', { p_message: 'RLS check renewal' })
+  check('request_renewal: a member of an expired household asks', !renew.error, renew)
+  const again = await asJoined.rpc('request_renewal', { p_message: null })
+  check('request_renewal: asking again while one is pending changes nothing', !again.error, again)
+  const pendingRenewal = async () =>
+    admin.from('access_requests').select('id, type, email').eq('household_id', hid).eq('status', 'pending')
+  const filed = await pendingRenewal()
+  check(
+    'request_renewal: one pending renewal for the household, from the member',
+    filed.data?.length === 1 && filed.data[0]?.type === 'renewal' && filed.data[0]?.email === founder.email,
+    filed,
+  )
+
+  // The admin approves: an expired household counts from now.
+  const adminUser = await createTempUser('access-admin', false)
+  users.push(adminUser)
+  const made = await admin.from('admins').insert({ user_id: adminUser.id })
+  check('admins: the secret key adds an admin (fixture)', !made.error, made)
+  const asAdmin = await signInAs(adminUser)
+  const approved = await asAdmin.rpc('approve_request', { p_id: filed.data?.[0]?.id, p_access_days: 30 })
+  check('approve_request: a renewal returns no code', !approved.error && approved.data === null, approved)
+  check('renewal: an expired household gets 30 days from now', near(await expiryOf(hid), Date.now() + 30 * DAY), await expiryOf(hid))
+  const back = await asJoined.from('accounts').insert({ household_id: hid, type: 'savings', name: 'RLS check renewed' })
+  check('renewal: the joined member writes again', !back.error, back)
+
+  // A household still active counts from its current expiry.
+  const soon = Date.now() + 3 * DAY
+  await setExpiry(hid, new Date(soon).toISOString())
+  const renewSoon = await asFounder.rpc('request_renewal', { p_message: null })
+  check('request_renewal: a member asks in the last week', !renewSoon.error, renewSoon)
+  const second = await pendingRenewal()
+  await asAdmin.rpc('approve_request', { p_id: second.data?.[0]?.id, p_access_days: 30 })
+  check('renewal: a household still active gets 30 days after its current expiry', near(await expiryOf(hid), soon + 30 * DAY), await expiryOf(hid))
+
+  // Households and extend_access (admin only; the refusals for others are in ADMIN_RPCS).
+  const listed = await asAdmin.rpc('list_households')
+  const row = ((listed.data ?? []) as { id: string; member_emails: string[]; status: string }[]).find((h) => h.id === hid)
+  check('list_households: the admin sees members and status', row?.member_emails.length === 2 && row.status === 'active', listed.error ?? row)
+  const until = await asAdmin.rpc('extend_access', { p_household_id: hid, p_access_days: null, p_access_until: '2099-12-31' })
+  check(
+    'extend_access: until the end of a day in São Paulo',
+    !until.error && new Date((await expiryOf(hid)) ?? 0).toISOString() === '2100-01-01T02:59:59.000Z',
+    until,
+  )
+  const past = await asAdmin.rpc('extend_access', { p_household_id: hid, p_access_days: null, p_access_until: '2000-01-01' })
+  check('extend_access: a date in the past is refused', past.error?.message === 'invalid_period', past)
+  const none = await asAdmin.rpc('extend_access', { p_household_id: hid, p_access_days: null, p_access_until: null })
+  check('extend_access: no expiry', !none.error && (await expiryOf(hid)) === null, none)
+  const byMember = await asFounder.rpc('extend_access', { p_household_id: hid, p_access_days: 365 })
+  check('extend_access: refused for a member of the household', Boolean(byMember.error), byMember)
+
+  // Invites carry the period; a code joining a household carries none.
+  const inviteEmail = `rls-check-period-${crypto.randomUUID()}@example.com`
+  const invite = await asAdmin.rpc('create_invite', { p_email: inviteEmail, p_creates_household: true, p_access_days: 90 })
+  const inviteCode = invite.data as string | null
+  if (inviteCode) inviteCodes.push(inviteCode)
+  const joinInvite = await asAdmin.rpc('create_invite', { p_email: `rls-check-join-${crypto.randomUUID()}@example.com`, p_creates_household: false })
+  if (joinInvite.data) inviteCodes.push(joinInvite.data as string)
+  const stored = await admin.from('invite_codes').select('code, access_days').in('code', [inviteCode, joinInvite.data])
+  const daysOf = (code: unknown) => stored.data?.find((c) => c.code === code)?.access_days
+  check('create_invite: a new household code keeps its period', daysOf(inviteCode) === 90, stored)
+  check('create_invite: a code joining a household has no period', joinInvite.data !== null && daysOf(joinInvite.data) === null, stored)
+  const signUp = await admin.auth.admin.createUser({
+    email: inviteEmail,
+    password: crypto.randomUUID(),
+    email_confirm: true,
+    user_metadata: { invite_code: inviteCode },
+  })
+  if (signUp.data.user) {
+    const created = { id: signUp.data.user.id, email: inviteEmail, password: '' }
+    users.push(created)
+    const [periodHid] = await householdsOf(created, householdIds)
+    check('sign-up: the household gets the code\'s 90 days', Boolean(periodHid) && near(await expiryOf(periodHid!), Date.now() + 90 * DAY))
+  } else {
+    check('sign-up: the 90-day code works', false, signUp.error?.message)
+  }
+}
+
 async function run() {
   const users: TempUser[] = []
   const householdIds: string[] = []
@@ -952,6 +1122,7 @@ async function run() {
     await checkFinanceTables(hid, asInsider, asOutsider, anon, asNeighbor, neighborHid)
     await checkBusinessAccount(hid, asInsider, asOutsider, asNeighbor, neighborHid)
     await checkOnboarding({ outsider: asOutsider, anonymous: anon, neighbor: asNeighbor }, users, householdIds)
+    await checkAccessPeriods({ outsider: asOutsider, anonymous: anon }, users, householdIds)
 
     // Nothing actually changed.
     const after = await admin.from('households').select('name').eq('id', hid).single()

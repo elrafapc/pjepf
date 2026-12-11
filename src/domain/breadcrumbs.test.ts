@@ -23,6 +23,7 @@ describe('trailFor', () => {
     ['/mais/categorias', '', 'Início › Mais › Categorias'],
     ['/mais/planejamento', '', 'Início › Mais › Planejamento padrão'],
     ['/mais/perfil', '', 'Início › Mais › Perfil de renda'],
+    ['/renovacao', '', 'Início › Renovar acesso'],
     ['/admin', '', 'Início › Mais › Admin'],
     ['/ajuda', '', 'Início › Ajuda'],
     ['/boas-vindas', '', 'Início › Boas-vindas'],

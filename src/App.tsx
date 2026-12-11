@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
+import { AccessContext, useAccessStatus } from './components/useAccess.ts'
 import { DismissalsProvider } from './components/DismissalsProvider.tsx'
 import { NewVersionBanner } from './components/NewVersionBanner.tsx'
 import { NotificationCenter } from './components/NotificationCenter.tsx'
@@ -8,7 +9,9 @@ import { useIsAdmin } from './components/useIsAdmin.ts'
 import { OnboardingContext, useOnboardingStatus } from './components/useOnboarding.ts'
 import { WeeklyBackupProvider } from './components/WeeklyBackup.tsx'
 import { onAuthChange, signOut, type AuthUser } from './data/auth.ts'
+import { isExpired } from './domain/access.ts'
 import { needsOnboarding } from './domain/onboarding.ts'
+import AccessExpired from './pages/AccessExpired.tsx'
 import Accounts from './pages/Accounts.tsx'
 import Admin from './pages/Admin.tsx'
 import BudgetDefaults from './pages/BudgetDefaults.tsx'
@@ -17,12 +20,15 @@ import Categories from './pages/Categories.tsx'
 import Dashboard from './pages/Dashboard.tsx'
 import DebtDetail from './pages/DebtDetail.tsx'
 import Debts from './pages/Debts.tsx'
+import ForgotPassword from './pages/ForgotPassword.tsx'
 import Help from './pages/Help.tsx'
 import IncomeProfile from './pages/IncomeProfile.tsx'
 import Login from './pages/Login.tsx'
 import Month from './pages/Month.tsx'
 import More from './pages/More.tsx'
+import Renewal from './pages/Renewal.tsx'
 import Reports from './pages/Reports.tsx'
+import ResetPassword from './pages/ResetPassword.tsx'
 import SignUp from './pages/SignUp.tsx'
 import Welcome from './pages/Welcome.tsx'
 import { AppShell } from './ui/AppShell.tsx'
@@ -73,35 +79,45 @@ function LoginRoute({ user, notice }: { user: AuthUser | null; notice?: string }
  *
  * The founder of a household that was never set up is sent to /boas-vindas (ADR-050). The check
  * does not hold the screen back: households already set up never wait for it.
+ *
+ * A household whose access ended sees only the expired screen (ADR-054); an admin can still open
+ * /admin, to renew it. The database refuses the writes either way.
  */
 function ProtectedLayout({ user }: { user: AuthUser }) {
   const [version, setVersion] = useState(0)
   const [saved, setSaved] = useState<{ cents: number; category: string } | null>(null)
+  const { pathname } = useLocation()
   const onboarding = useOnboardingStatus(user.id)
+  const access = useAccessStatus(user.id)
+  if (access?.expiresAt && isExpired(access.expiresAt, new Date()) && !pathname.startsWith('/admin')) {
+    return <AccessExpired expiresAt={access.expiresAt} />
+  }
   if (needsOnboarding(onboarding ?? null)) return <Navigate to="/boas-vindas" replace />
   return (
-    <OnboardingContext.Provider value={onboarding ?? null}>
-      <DismissalsProvider userId={user.id}>
-        <WeeklyBackupProvider>
-          <AppShell
-            notifications={<NotificationCenter version={version} />}
-            expenseSheet={({ open, onClose }) => (
-              <QuickExpense
-                open={open}
-                onClose={onClose}
-                onSaved={(expense: SavedExpense) => {
-                  setSaved({ cents: expense.amountCents, category: expense.categoryName })
-                  setVersion((value) => value + 1)
-                }}
-              />
-            )}
-          >
-            <SavedStatus saved={saved} />
-            <Outlet key={version} />
-          </AppShell>
-        </WeeklyBackupProvider>
-      </DismissalsProvider>
-    </OnboardingContext.Provider>
+    <AccessContext.Provider value={access ?? null}>
+      <OnboardingContext.Provider value={onboarding ?? null}>
+        <DismissalsProvider userId={user.id}>
+          <WeeklyBackupProvider>
+            <AppShell
+              notifications={<NotificationCenter version={version} />}
+              expenseSheet={({ open, onClose }) => (
+                <QuickExpense
+                  open={open}
+                  onClose={onClose}
+                  onSaved={(expense: SavedExpense) => {
+                    setSaved({ cents: expense.amountCents, category: expense.categoryName })
+                    setVersion((value) => value + 1)
+                  }}
+                />
+              )}
+            >
+              <SavedStatus saved={saved} />
+              <Outlet key={version} />
+            </AppShell>
+          </WeeklyBackupProvider>
+        </DismissalsProvider>
+      </OnboardingContext.Provider>
+    </AccessContext.Provider>
   )
 }
 
@@ -144,6 +160,8 @@ export default function App() {
       <Routes>
         <Route path="/ajuda" element={<Help />} />
         <Route path="/cadastro" element={user ? <Navigate to="/" replace /> : <SignUp />} />
+        <Route path="/esqueci-senha" element={user ? <Navigate to="/" replace /> : <ForgotPassword />} />
+        <Route path="/redefinir-senha" element={<ResetPassword user={user ?? null} />} />
         <Route path="/login" element={<LoginRoute user={user ?? null} notice={idleSignedOut ? text.idleSignedOut : undefined} />} />
         <Route
           path="/boas-vindas"
@@ -163,6 +181,7 @@ export default function App() {
           <Route path="/mais/categorias" element={<Categories />} />
           <Route path="/mais/planejamento" element={<BudgetDefaults />} />
           <Route path="/mais/perfil" element={<IncomeProfile />} />
+          <Route path="/renovacao" element={<Renewal />} />
           <Route
             path="/admin"
             element={

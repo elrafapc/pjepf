@@ -16,6 +16,7 @@ const FIXED: Record<string, Crumb[]> = {
   '/mais': [{ label: 'Mais', to: '/mais' }],
   '/ajuda': [{ label: 'Ajuda', to: '/ajuda' }],
   '/boas-vindas': [{ label: 'Boas-vindas', to: '/boas-vindas' }],
+  '/renovacao': [{ label: 'Renovar acesso', to: '/renovacao' }],
 }
 
 const UNDER_MORE: Record<string, string> = {

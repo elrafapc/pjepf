@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { AccessRequest, InviteCode } from '../data/admin.ts'
+import type { AccessRequest, AdminHousehold, InviteCode } from '../data/admin.ts'
 
 const api = vi.hoisted(() => ({
   listRequests: vi.fn(),
@@ -13,6 +13,8 @@ const api = vi.hoisted(() => ({
   revokeCode: vi.fn(),
   setMasterCode: vi.fn(),
   setRequestsEnabled: vi.fn(),
+  listHouseholds: vi.fn(),
+  extendAccess: vi.fn(),
 }))
 vi.mock('../data/admin.ts', () => api)
 
@@ -21,6 +23,7 @@ const { default: Admin } = await import('./Admin.tsx')
 // Fake values only.
 const request = (overrides: Partial<AccessRequest> = {}): AccessRequest => ({
   id: 'r1',
+  type: 'access',
   name: 'Ana Teste',
   email: 'ana@example.com',
   message: 'Indicação da Bia',
@@ -28,6 +31,18 @@ const request = (overrides: Partial<AccessRequest> = {}): AccessRequest => ({
   createdAt: '2026-12-10T12:00:00Z',
   decidedAt: null,
   inviteCode: null,
+  householdName: null,
+  accessExpiresAt: null,
+  ...overrides,
+})
+
+const household = (overrides: Partial<AdminHousehold> = {}): AdminHousehold => ({
+  id: 'h1',
+  name: 'Minha casa',
+  memberEmails: ['ana@example.com', 'bia@example.com'],
+  createdAt: '2026-10-01T12:00:00Z',
+  accessExpiresAt: null,
+  status: 'unlimited',
   ...overrides,
 })
 
@@ -52,6 +67,10 @@ beforeEach(() => {
     code({ code: 'REVK2345ABCD', email: 'd@example.com', revokedAt: '2026-12-09T13:00:00Z', createsHousehold: false }),
   ])
   api.getSignupSettings.mockResolvedValue({ requestsEnabled: true, hasMasterCode: true, updatedAt: '2026-12-08T12:00:00Z' })
+  api.listHouseholds.mockResolvedValue([
+    household(),
+    household({ id: 'h2', name: 'Casa B', memberEmails: [], accessExpiresAt: '2026-01-05T12:00:00Z', status: 'expired' }),
+  ])
   writeText.mockReset()
   writeText.mockResolvedValue(undefined)
   Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
@@ -75,7 +94,7 @@ describe('Admin', () => {
     const pending = await section('Pedidos pendentes')
     fireEvent.click(within(pending).getByRole('button', { name: 'Aprovar' }))
     const issued = await within(pending).findByRole('group', { name: 'Convite para ana@example.com' })
-    expect(api.approveRequest).toHaveBeenCalledWith('r1')
+    expect(api.approveRequest).toHaveBeenCalledWith('r1', { kind: 'days', days: 60 })
     expect(within(issued).getByText('NEWC2345ABCD')).toBeInTheDocument()
     const message = within(issued).getByLabelText('Mensagem para enviar') as HTMLTextAreaElement
     expect(message.value).toContain('https://pjepf.com.br/cadastro')
@@ -108,8 +127,65 @@ describe('Admin', () => {
     fireEvent.click(within(invite).getByRole('radio', { name: 'Entrar numa casa existente' }))
     expect(within(invite).getByText(/A conta é criada sem casa/)).toBeInTheDocument()
     fireEvent.click(within(invite).getByRole('button', { name: 'Gerar convite' }))
-    await waitFor(() => expect(api.createInvite).toHaveBeenCalledWith('bia@example.com', false))
+    expect(within(invite).queryByLabelText('Prazo de acesso')).not.toBeInTheDocument()
+    await waitFor(() => expect(api.createInvite).toHaveBeenCalledWith('bia@example.com', false, { kind: 'days', days: 60 }))
     expect(await within(invite).findByText('INVT2345ABCD')).toBeInTheDocument()
+  })
+
+  it('a new household invite carries the chosen period', async () => {
+    api.createInvite.mockResolvedValue('INVT2345ABCD')
+    show()
+    const invite = await section('Gerar convite')
+    fireEvent.change(within(invite).getByLabelText('E-mail'), { target: { value: 'bia@example.com' } })
+    fireEvent.change(within(invite).getByLabelText('Prazo de acesso'), { target: { value: 'd365' } })
+    fireEvent.click(within(invite).getByRole('button', { name: 'Gerar convite' }))
+    await waitFor(() => expect(api.createInvite).toHaveBeenCalledWith('bia@example.com', true, { kind: 'days', days: 365 }))
+  })
+
+  it('asks for a date when the period is "Até uma data"', async () => {
+    show()
+    const invite = await section('Gerar convite')
+    fireEvent.change(within(invite).getByLabelText('E-mail'), { target: { value: 'bia@example.com' } })
+    fireEvent.change(within(invite).getByLabelText('Prazo de acesso'), { target: { value: 'until' } })
+    fireEvent.click(within(invite).getByRole('button', { name: 'Gerar convite' }))
+    expect(within(invite).getByText('Escolha uma data a partir de hoje.')).toBeInTheDocument()
+    expect(api.createInvite).not.toHaveBeenCalled()
+    fireEvent.change(within(invite).getByLabelText('Até o dia'), { target: { value: '2099-06-30' } })
+    fireEvent.click(within(invite).getByRole('button', { name: 'Gerar convite' }))
+    await waitFor(() => expect(api.createInvite).toHaveBeenCalledWith('bia@example.com', true, { kind: 'until', date: '2099-06-30' }))
+  })
+
+  it('tags renewal requests and approves them without a code', async () => {
+    api.listRequests.mockResolvedValue([
+      request({ id: 'r9', type: 'renewal', householdName: 'Casa B', accessExpiresAt: '2026-12-15T12:00:00Z', message: null }),
+    ])
+    api.approveRequest.mockResolvedValue(null)
+    show()
+    const pending = await section('Pedidos pendentes')
+    expect(within(pending).getByText('Renovação')).toBeInTheDocument()
+    expect(within(pending).getByText(/Casa: Casa B · acesso até/)).toBeInTheDocument()
+    fireEvent.change(within(pending).getByLabelText('Prazo de acesso'), { target: { value: 'd90' } })
+    fireEvent.click(within(pending).getByRole('button', { name: 'Aprovar' }))
+    await waitFor(() => expect(api.approveRequest).toHaveBeenCalledWith('r9', { kind: 'days', days: 90 }))
+    expect(await within(pending).findByRole('status')).toHaveTextContent('Renovação aprovada para Casa B.')
+  })
+
+  it('lists households with members and status, and changes the access', async () => {
+    api.extendAccess.mockResolvedValue(null)
+    show()
+    const casas = await section('Casas')
+    const rows = within(casas).getAllByRole('listitem')
+    expect(rows).toHaveLength(2)
+    expect(within(rows[0]!).getByText('ana@example.com, bia@example.com')).toBeInTheDocument()
+    expect(within(rows[0]!).getByText('Sem prazo')).toBeInTheDocument()
+    expect(within(rows[1]!).getByText('Sem membros')).toBeInTheDocument()
+    expect(within(rows[1]!).getByText(/Expirou em/)).toBeInTheDocument()
+    fireEvent.click(within(rows[1]!).getByRole('button', { name: 'Alterar prazo' }))
+    fireEvent.change(within(rows[1]!).getByLabelText('Prazo de acesso'), { target: { value: 'none' } })
+    expect(within(rows[1]!).getByText('Novo prazo: Sem prazo')).toBeInTheDocument()
+    fireEvent.click(within(rows[1]!).getByRole('button', { name: 'Salvar prazo' }))
+    await waitFor(() => expect(api.extendAccess).toHaveBeenCalledWith('h2', { kind: 'none' }))
+    await waitFor(() => expect(api.listHouseholds).toHaveBeenCalledTimes(2))
   })
 
   it('refuses an invalid email without calling the database', async () => {

@@ -53,6 +53,12 @@ vi.mock('./components/QuickExpense.tsx', () => ({
     ) : null,
 }))
 
+// Access periods (ADR-054): the household's expiry, and stand-ins for the screens it leads to.
+const accessStatus = vi.hoisted(() => vi.fn())
+vi.mock('./data/access.ts', () => ({ getAccess: () => accessStatus() }))
+vi.mock('./pages/AccessExpired.tsx', () => ({ default: ({ expiresAt }: { expiresAt: string }) => <h1>Acesso terminou {expiresAt}</h1> }))
+vi.mock('./pages/ResetPassword.tsx', () => ({ default: () => <h1>Criar nova senha</h1> }))
+
 vi.mock('./data/preferences.ts', () => ({ getDismissed: async () => [], saveDismissed: async () => {} }))
 
 const { default: App } = await import('./App.tsx')
@@ -77,6 +83,8 @@ beforeEach(() => {
   isAdmin.mockResolvedValue(false)
   onboardingStatus.mockReset()
   onboardingStatus.mockResolvedValue(null)
+  accessStatus.mockReset()
+  accessStatus.mockResolvedValue(null)
   mounts.home = 0
 })
 
@@ -166,6 +174,60 @@ describe('onboarding redirect (ADR-050)', () => {
     renderAt('/boas-vindas')
     act(() => emit(null))
     expect(screen.getByRole('button', { name: 'Entrar' })).toBeInTheDocument()
+  })
+})
+
+describe('access periods (ADR-054)', () => {
+  const PAST = '2026-01-05T12:00:00Z'
+
+  it('a household whose access ended sees only the expired screen', async () => {
+    accessStatus.mockResolvedValue({ householdId: 'h1', expiresAt: PAST })
+    renderAt('/mes')
+    act(() => emit(user))
+    expect(await screen.findByRole('heading', { name: `Acesso terminou ${PAST}` })).toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: 'Principal' })).not.toBeInTheDocument()
+  })
+
+  it('the expired screen comes before the onboarding', async () => {
+    accessStatus.mockResolvedValue({ householdId: 'h1', expiresAt: PAST })
+    onboardingStatus.mockResolvedValue(status())
+    renderAt('/')
+    act(() => emit(user))
+    expect(await screen.findByRole('heading', { name: `Acesso terminou ${PAST}` })).toBeInTheDocument()
+  })
+
+  it('an admin of an expired household can still open /admin', async () => {
+    accessStatus.mockResolvedValue({ householdId: 'h1', expiresAt: PAST })
+    isAdmin.mockResolvedValue(true)
+    renderAt('/admin')
+    act(() => emit(user))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Admin' })).toBeInTheDocument()
+  })
+
+  it.each([
+    ['an expiry ahead', '2099-01-01T00:00:00Z'],
+    ['no expiry', null],
+  ])('a household with %s uses the app', async (_, expiresAt) => {
+    accessStatus.mockResolvedValue({ householdId: 'h1', expiresAt })
+    renderAt('/')
+    act(() => emit(user))
+    await act(async () => {})
+    expect(screen.getByRole('heading', { level: 1, name: 'Início' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: /Acesso terminou/ })).not.toBeInTheDocument()
+  })
+})
+
+describe('password reset routes', () => {
+  it('"Esqueci minha senha" is reachable signed out', () => {
+    renderAt('/esqueci-senha')
+    act(() => emit(null))
+    expect(screen.getByRole('heading', { name: 'Esqueci minha senha' })).toBeInTheDocument()
+  })
+
+  it('/redefinir-senha opens signed out and signed in', () => {
+    renderAt('/redefinir-senha')
+    act(() => emit(user))
+    expect(screen.getByRole('heading', { name: 'Criar nova senha' })).toBeInTheDocument()
   })
 })
 

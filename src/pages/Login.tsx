@@ -12,6 +12,7 @@ const text = {
   submitting: 'Entrando…',
   help: 'Como funciona',
   signUp: 'Criar conta',
+  forgot: 'Esqueci minha senha',
   errors: {
     invalid_credentials: 'E-mail ou senha incorretos.',
     email_not_confirmed: 'Confirme seu e-mail antes de entrar. O link está na mensagem que enviamos.',
@@ -74,6 +75,11 @@ export default function Login({ notice }: { notice?: string }) {
           {submitting ? text.submitting : text.submit}
         </button>
       </form>
+      <p className="t-label">
+        <Link to="/esqueci-senha" className="back-link">
+          {text.forgot}
+        </Link>
+      </p>
       <p className="t-label">
         <Link to="/cadastro" className="back-link">
           {text.signUp}

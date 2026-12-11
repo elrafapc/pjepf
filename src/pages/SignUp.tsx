@@ -35,6 +35,8 @@ const text = {
     email_taken: 'Este e-mail já tem uma conta. Entre pelo login.',
     weak_password: 'Senha fraca. Use mais caracteres, misturando letras e números.',
     invalid_email: 'E-mail inválido.',
+    signups_closed: 'Cadastros estão fechados no momento.',
+    email_rate_limited: 'Muitos cadastros agora. Tente de novo em alguns minutos.',
     rate_limited: 'Muitas tentativas. Espere alguns minutos e tente de novo.',
     unknown: 'Não foi possível criar a conta. Tente novamente.',
   } satisfies Record<SignUpError, string>,

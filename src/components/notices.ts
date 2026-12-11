@@ -1,9 +1,11 @@
 // The registry of "Pendências" (P-7, ADR-053). Each source is a hook that returns what is open now;
-// a new one (access expiring, new version) is another hook added to useNotices. Snoozing and
+// a new one (new version, …) is another hook added to useNotices. Snoozing and
 // "Não mostrar mais" are handled by the panel, the same way for every source.
 
+import { accessState, daysLabel } from '../domain/access.ts'
 import { currentMonth } from '../domain/month.ts'
 import { firstSteps, stepTarget, type StepId } from '../domain/setup.ts'
+import { useAccess } from './useAccess.ts'
 import { useDismissals } from './dismissals.ts'
 import { introVideoUrl } from './introVideo.ts'
 import { useOnboarding } from './useOnboarding.ts'
@@ -46,6 +48,22 @@ const backup = {
   action: 'Fazer agora',
 }
 
+/** The last week of the household's access (ADR-054). */
+function useAccessNotices(): Notice[] {
+  const access = useAccess()
+  if (!access) return []
+  const state = accessState(access.expiresAt, new Date())
+  if (state.kind !== 'expiring') return []
+  return [
+    {
+      id: 'access-renewal',
+      title: `Seu acesso termina em ${daysLabel(state.daysLeft)}`,
+      text: 'Depois disso você só consegue ver e baixar seus dados. Peça a renovação para continuar lançando.',
+      action: { label: 'Solicitar renovação', to: '/renovacao' },
+    },
+  ]
+}
+
 function useBackupNotices(): Notice[] {
   const { due, openPrompt } = useWeeklyBackup()
   if (!due) return []
@@ -83,7 +101,8 @@ function useFirstStepNotices(refreshKey: string): Notice[] {
 
 /** Every source, in the order the panel lists them. `refreshKey` changes when data may have. */
 export function useNotices(refreshKey: string): Notice[] {
+  const accessNotices = useAccessNotices()
   const backupNotices = useBackupNotices()
   const stepNotices = useFirstStepNotices(refreshKey)
-  return [...backupNotices, ...stepNotices]
+  return [...accessNotices, ...backupNotices, ...stepNotices]
 }

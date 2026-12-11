@@ -2777,3 +2777,25 @@ a.btn {
   letter-spacing: 0.08em;
   overflow-wrap: anywhere;
 }
+
+/* Access periods (ADR-054): the renewal tag beside a request's name, the expired screen. */
+.admin-row__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.access-expired {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.renewal-sent {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-4);
+  border: 1px solid var(--pine);
+  border-radius: var(--radius-md);
+  background: var(--pine-soft);
+}

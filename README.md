@@ -195,7 +195,7 @@ The database is not deployed by Vercel: apply new migrations with `npx supabase 
 Authentication → URL Configuration:
 
 - Site URL: `https://pjepf.com.br`
-- Redirect URLs: `https://pjepf.com.br/**`, `https://<project>.vercel.app/**` (if you use that address), and keep `http://127.0.0.1:5173` for local development
+- Redirect URLs: `https://pjepf.com.br/**`, `https://<project>.vercel.app/**` (if you use that address), and `http://127.0.0.1:5173/**` for local development. The password reset link lands on `/redefinir-senha` (ADR-054): the `/**` entries cover it; without a wildcard, list `https://pjepf.com.br/redefinir-senha` and `http://127.0.0.1:5173/redefinir-senha` explicitly, or Supabase sends the link to the Site URL instead
 
 Public sign-up stays disabled.
 
