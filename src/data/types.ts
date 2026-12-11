@@ -91,6 +91,8 @@ export type RecurringItemRow = {
   end_month: MonthStart | null
   /** Only on business_cost items. */
   is_owner_salary: boolean
+  /** Only on personal_income items: a salary counts in renda pessoal (0015, ADR-050). */
+  is_salary?: boolean
   category_id: string | null
   /** 0005: fixed = default_amount_cents; percent = percent of base, computed per month. */
   amount_type: AmountType

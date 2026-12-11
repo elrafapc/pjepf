@@ -1,4 +1,4 @@
-// RLS check (T04, T05, T14b, T09b, T16c, T16d): proves a signed-in user outside a household can neither read nor change
+// RLS check (T04, T05, T14b, T09b, T16c, T16d, T16f): proves a signed-in user outside a household can neither read nor change
 // it or any of its finance rows, while members can.
 // Run: npm run rls-check   (needs VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY and
 // SUPABASE_SECRET_KEY in .env.local; migrations already pushed).
@@ -755,6 +755,121 @@ async function checkBusinessAccount(
   check('distribution: insider deletes both legs', !del.error && del.data?.length === 2, del)
 }
 
+/**
+ * T16f (ADR-050): onboarding. A fresh household starts not set up; finish_onboarding is refused to
+ * anyone outside it; "Fazer depois" only flags it; the full set-up writes the plan, the missing
+ * accounts and the income items once, keeps an account that already existed, and refuses a second
+ * run, so nothing is doubled.
+ */
+async function checkOnboarding(
+  clients: Record<'outsider' | 'anonymous' | 'neighbor', SupabaseClient>,
+  users: TempUser[],
+  householdIds: string[],
+) {
+  const founder = await createTempUser('onboarding', true)
+  users.push(founder)
+  const [hid] = await householdsOf(founder, householdIds)
+  if (!hid) throw new Error('The invite trigger did not create the onboarding household')
+  const asFounder = await signInAs(founder)
+
+  const flags = async () =>
+    (await admin.from('households').select('onboarding_done, onboarding_skipped, income_profile').eq('id', hid).single()).data
+  check('onboarding: a new household starts not set up', (await flags())?.onboarding_done === false, await flags())
+
+  const MONTH = '2026-12-01'
+  const income = { p_salary_cents: 400000, p_revenue_cents: 1000000, p_costs_cents: 100000, p_withdrawal_cents: 900000 }
+  const plan = { fixed: 650000, cards: 100000, daily: 290000, savings: 260000, other: 0 }
+  const full = (overrides: Record<string, unknown> = {}) => ({
+    p_household_id: hid,
+    p_display_name: 'RLS check',
+    p_month: MONTH,
+    p_profile: 'both',
+    ...income,
+    p_plan: plan,
+    ...overrides,
+  })
+  const skip = { p_household_id: hid, p_display_name: null, p_month: null, p_profile: null, p_salary_cents: null, p_revenue_cents: null, p_costs_cents: null, p_withdrawal_cents: null, p_plan: null }
+
+  for (const [who, client] of Object.entries(clients)) {
+    const res = await client.rpc('finish_onboarding', full())
+    check(`finish_onboarding: refused for ${who}`, Boolean(res.error), res)
+    const skipped = await client.rpc('finish_onboarding', skip)
+    check(`finish_onboarding ("Fazer depois"): refused for ${who}`, Boolean(skipped.error), skipped)
+  }
+  check('onboarding: nobody outside changed the flags', (await flags())?.onboarding_done === false, await flags())
+
+  // "Fazer depois": done and skipped, nothing else.
+  const later = await asFounder.rpc('finish_onboarding', skip)
+  check('finish_onboarding ("Fazer depois"): the founder skips', !later.error, later)
+  const afterLater = await flags()
+  check('onboarding: "Fazer depois" marks done and skipped', afterLater?.onboarding_done === true && afterLater.onboarding_skipped === true, afterLater)
+
+  // A checking account that already exists is kept, not doubled.
+  const existing = await asFounder.from('accounts').insert({ household_id: hid, type: 'checking', name: 'RLS check existing' }).select('id').single()
+  check('onboarding: founder creates a checking account first (fixture)', !existing.error, existing)
+
+  const wrongSum = await asFounder.rpc('finish_onboarding', full({ p_plan: { ...plan, other: 1 } }))
+  check('finish_onboarding: a plan that does not total the income is refused', wrongSum.error?.message === 'onboarding_invalid', wrongSum)
+
+  const done = await asFounder.rpc('finish_onboarding', full())
+  check('finish_onboarding: the founder sets the household up', !done.error, done)
+  const afterDone = await flags()
+  check(
+    'onboarding: done, not skipped, profile saved',
+    afterDone?.onboarding_done === true && afterDone.onboarding_skipped === false && afterDone.income_profile === 'both',
+    afterDone,
+  )
+
+  const accounts = await admin.from('accounts').select('id, type').eq('household_id', hid)
+  const ofType = (type: string) => (accounts.data ?? []).filter((row) => row.type === type)
+  check(
+    'onboarding: keeps the existing checking account and adds a Conta PJ',
+    ofType('checking').length === 1 && ofType('checking')[0]?.id === existing.data?.id && ofType('business').length === 1,
+    accounts,
+  )
+
+  const items = async () =>
+    (await admin.from('recurring_items').select('kind, name, default_amount_cents, start_month, is_salary, is_owner_salary').eq('household_id', hid)).data ?? []
+  const created = await items()
+  const has = (kind: string, cents: number, extra: Record<string, unknown> = {}) =>
+    created.some(
+      (row) =>
+        row.kind === kind &&
+        Number(row.default_amount_cents) === cents &&
+        row.start_month === MONTH &&
+        Object.entries(extra).every(([key, value]) => row[key as keyof typeof row] === value),
+    )
+  check(
+    'onboarding: salary, revenue, costs and pró-labore items from the month on',
+    created.length === 4 &&
+      has('personal_income', 400000, { is_salary: true }) &&
+      has('business_revenue', 1000000) &&
+      has('business_cost', 100000, { is_owner_salary: false }) &&
+      has('business_cost', 900000, { is_owner_salary: true }),
+    created,
+  )
+
+  const groups = await admin.from('budget_groups').select('kind, name, default_type, default_value').eq('household_id', hid)
+  const total = (groups.data ?? []).reduce((sum, row) => sum + Number(row.default_value), 0)
+  check(
+    'onboarding: the plan is saved as amount defaults totaling the personal income',
+    (groups.data ?? []).every((row) => row.default_type === 'amount') && total === 1300000,
+    groups,
+  )
+
+  const name = await admin.from('household_members').select('display_name').eq('household_id', hid).eq('user_id', founder.id).single()
+  check('onboarding: saves the display name', name.data?.display_name === 'RLS check', name)
+
+  // Idempotent: a second run is refused and changes nothing; "Fazer depois" no longer flips it.
+  const again = await asFounder.rpc('finish_onboarding', full())
+  check('finish_onboarding: a second full set-up is refused', again.error?.message === 'onboarding_already_done', again)
+  const laterAgain = await asFounder.rpc('finish_onboarding', skip)
+  check('finish_onboarding: "Fazer depois" after the set-up changes nothing', !laterAgain.error && (await flags())?.onboarding_skipped === false, laterAgain)
+  const accountsAfter = await admin.from('accounts').select('id').eq('household_id', hid)
+  check('onboarding: no account was doubled', accountsAfter.data?.length === 2, accountsAfter)
+  check('onboarding: no item was doubled', (await items()).length === 4)
+}
+
 async function run() {
   const users: TempUser[] = []
   const householdIds: string[] = []
@@ -836,6 +951,7 @@ async function run() {
     const asNeighbor = await signInAs(neighbor)
     await checkFinanceTables(hid, asInsider, asOutsider, anon, asNeighbor, neighborHid)
     await checkBusinessAccount(hid, asInsider, asOutsider, asNeighbor, neighborHid)
+    await checkOnboarding({ outsider: asOutsider, anonymous: anon, neighbor: asNeighbor }, users, householdIds)
 
     // Nothing actually changed.
     const after = await admin.from('households').select('name').eq('id', hid).single()

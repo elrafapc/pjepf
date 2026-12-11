@@ -24,6 +24,8 @@ export type ItemFormValues = {
   endMonth: Month | null
   /** Only ever true for a recurring business cost. */
   isOwnerSalary: boolean
+  /** "É salário": only ever true for a recurring personal income (ADR-050). */
+  isSalary?: boolean
   /** Budget group chosen in "Grupo do plano" (ADR-030); null when the form offers no groups. */
   budgetGroupId: string | null
   /** Debt chosen in "Dívida vinculada" (T16); null = none or no debts offered. */
@@ -69,6 +71,8 @@ const text = {
   endMonth: 'Mês final',
   endHelp: 'Último mês em que o item aparece.',
   ownerSalary: 'É o pró-labore',
+  salary: 'É salário',
+  salaryHelp: 'Um salário conta na renda pessoal e no plano. Reembolsos e outras entradas não contam.',
   amountType: 'Tipo de valor',
   fixed: 'Fixo',
   percentOf: '% de…',
@@ -147,6 +151,7 @@ function ItemForm({
   const [noEnd, setNoEnd] = useState(true)
   const [endMonth, setEndMonth] = useState(month)
   const [isOwnerSalary, setIsOwnerSalary] = useState(false)
+  const [isSalary, setIsSalary] = useState(false)
   // Null until the user picks one, so groups that arrive after the form opened still get the default.
   const [pickedGroupId, setGroupId] = useState<string | null>(null)
   const groupId =
@@ -169,6 +174,7 @@ function ItemForm({
 
   const hasEnd = recurring && !noEnd
   const showOwnerSalary = recurring && kind === 'business_cost'
+  const showSalary = recurring && kind === 'personal_income'
   // Only recurring items may be a percent; a one-off is always a fixed amount.
   const canBePercent = recurring && bases.length > 0
   const isPercent = canBePercent && amountType === 'percent'
@@ -200,6 +206,7 @@ function ItemForm({
       startMonth,
       endMonth: hasEnd ? endMonth : null,
       isOwnerSalary: showOwnerSalary && isOwnerSalary,
+      ...(showSalary && isSalary && { isSalary: true }),
       budgetGroupId: showGroups ? groupId : null,
       debtId: showDebts && debts.some((debt) => debt.id === debtId) ? debtId : null,
       ...(typedDay && { dueDay }),
@@ -393,6 +400,16 @@ function ItemForm({
             <input type="checkbox" checked={isOwnerSalary} onChange={(event) => setIsOwnerSalary(event.target.checked)} />
             {text.ownerSalary}
           </label>
+        )}
+
+        {showSalary && (
+          <div className="field">
+            <label className="check">
+              <input type="checkbox" checked={isSalary} onChange={(event) => setIsSalary(event.target.checked)} />
+              {text.salary}
+            </label>
+            <p className="field__help">{text.salaryHelp}</p>
+          </div>
         )}
 
         {error && (

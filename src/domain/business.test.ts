@@ -6,7 +6,9 @@ import {
   otherIncome,
   ownerSalary,
   personalIncome,
+  personalToReceive,
   revenueToReceive,
+  salaryIncome,
   suggestedDistribution,
   type IncomeItem,
 } from './business.ts'
@@ -83,5 +85,29 @@ describe('suggestedDistribution', () => {
     expect(suggestedDistribution(-10_000, 700_000, 0)).toBe(0)
     expect(suggestedDistribution(500_000, 300_000, 400_000)).toBe(0)
     expect(suggestedDistribution(500_000, -100_000, 0)).toBe(0)
+  })
+})
+
+describe('salary (ADR-050)', () => {
+  const clt = [item('personal_income', 500_000, { isSalary: true }), item('personal_income', 30_000)]
+
+  it('a salary counts in personal income; a reimbursement still does not', () => {
+    expect(salaryIncome(clt)).toBe(500_000)
+    expect(personalIncome(clt)).toBe(500_000)
+    expect(otherIncome(clt)).toBe(530_000)
+  })
+
+  it('adds to the business side for someone with both', () => {
+    expect(personalIncome([...clt, ...acceptance])).toBe(1_300_000)
+  })
+
+  it('only counts the flag on personal income', () => {
+    expect(personalIncome([item('business_revenue', 100_000, { isSalary: true })])).toBe(100_000)
+    expect(salaryIncome([item('business_revenue', 100_000, { isSalary: true })])).toBe(0)
+  })
+
+  it('a salary not yet received is still to come to the owner', () => {
+    expect(personalToReceive(clt, 0)).toBe(500_000)
+    expect(personalToReceive([{ ...clt[0]!, status: 'done' }], 0)).toBe(0)
   })
 })

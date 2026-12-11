@@ -31,6 +31,8 @@ export type RecurringItemInput = {
   start_month: Month
   end_month: Month | null
   is_owner_salary: boolean
+  /** Personal income only: a salary counts in renda pessoal (ADR-050). Omitted = false. */
+  is_salary?: boolean
   category_id: string | null
   /** Omitted = fixed. */
   amount_type?: AmountType
@@ -86,6 +88,8 @@ export type MonthItem = {
   status: EntryStatus
   transactionId: string | null
   isOwnerSalary: boolean
+  /** Personal income only: a salary, part of renda pessoal (ADR-050). Absent = false. */
+  isSalary?: boolean
   categoryId: string | null
   amountType: AmountType
   /** Basis points in effect this month; null for fixed items. */
@@ -191,6 +195,7 @@ export function buildMonth(
       status: entry?.status ?? 'pending',
       transactionId: entry?.transaction_id ?? null,
       isOwnerSalary: item.is_owner_salary,
+      ...(item.is_salary && { isSalary: true }),
       categoryId: item.category_id,
       amountType,
       percent: percent?.percent ?? null,

@@ -110,6 +110,19 @@ describe('ItemFormSheet', () => {
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ isOwnerSalary: true }))
   })
 
+  it('offers "É salário" only for recurring personal income (ADR-050)', () => {
+    const { form, onSave } = renderForm('personal_income')
+    fill(form, 'Salário', '500000')
+    fireEvent.click(form.getByLabelText('É salário'))
+    fireEvent.click(form.getByRole('button', { name: 'Salvar' }))
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ isSalary: true }))
+  })
+
+  it('hides "É salário" outside personal income', () => {
+    const { form } = renderForm('business_revenue')
+    expect(form.queryByLabelText('É salário')).not.toBeInTheDocument()
+  })
+
   it('hides "É o pró-labore" outside business costs', () => {
     const { form } = renderForm('business_revenue')
     expect(form.queryByLabelText('É o pró-labore')).not.toBeInTheDocument()

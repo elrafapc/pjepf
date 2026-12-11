@@ -300,3 +300,13 @@ describe('row compatibility', () => {
     expect(amountIn('2026-03-01', [rowItem], [rowAmount], [rowEntry])).toEqual([110000])
   })
 })
+
+describe('salary flag (ADR-050)', () => {
+  it('a salary item carries isSalary into the month; other items do not', () => {
+    const salary = item({ id: 'salary', kind: 'personal_income', name: 'Salário', is_salary: true })
+    const refund = item({ id: 'refund', kind: 'personal_income', name: 'Reembolso' })
+    const [first, second] = buildMonth('2026-03-01', [salary, refund], [], [])
+    expect(first?.isSalary).toBe(true)
+    expect(second?.isSalary).toBeUndefined()
+  })
+})

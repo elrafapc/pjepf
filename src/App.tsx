@@ -2,8 +2,10 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { QuickExpense, type SavedExpense } from './components/QuickExpense.tsx'
 import { useIsAdmin } from './components/useIsAdmin.ts'
+import { OnboardingContext, useOnboardingStatus } from './components/useOnboarding.ts'
 import { WeeklyBackupProvider } from './components/WeeklyBackup.tsx'
 import { onAuthChange, signOut, type AuthUser } from './data/auth.ts'
+import { needsOnboarding } from './domain/onboarding.ts'
 import Accounts from './pages/Accounts.tsx'
 import Admin from './pages/Admin.tsx'
 import BudgetDefaults from './pages/BudgetDefaults.tsx'
@@ -18,6 +20,7 @@ import Month from './pages/Month.tsx'
 import More from './pages/More.tsx'
 import Reports from './pages/Reports.tsx'
 import SignUp from './pages/SignUp.tsx'
+import Welcome from './pages/Welcome.tsx'
 import { AppShell } from './ui/AppShell.tsx'
 import { useMoneyText } from './ui/useMoneyText.ts'
 import { useIdleLogout } from './ui/useIdleLogout.ts'
@@ -63,28 +66,35 @@ function LoginRoute({ user, notice }: { user: AuthUser | null; notice?: string }
 /**
  * Shell of every protected screen. After a "+ Gasto" is saved, the screen behind it is mounted
  * again, so balances and lists show the new expense.
+ *
+ * The founder of a household that was never set up is sent to /boas-vindas (ADR-050). The check
+ * does not hold the screen back: households already set up never wait for it.
  */
-function ProtectedLayout() {
+function ProtectedLayout({ user }: { user: AuthUser }) {
   const [version, setVersion] = useState(0)
   const [saved, setSaved] = useState<{ cents: number; category: string } | null>(null)
+  const onboarding = useOnboardingStatus(user.id)
+  if (needsOnboarding(onboarding ?? null)) return <Navigate to="/boas-vindas" replace />
   return (
-    <WeeklyBackupProvider>
-      <AppShell
-        expenseSheet={({ open, onClose }) => (
-          <QuickExpense
-            open={open}
-            onClose={onClose}
-            onSaved={(expense: SavedExpense) => {
-              setSaved({ cents: expense.amountCents, category: expense.categoryName })
-              setVersion((value) => value + 1)
-            }}
-          />
-        )}
-      >
-        <SavedStatus saved={saved} />
-        <Outlet key={version} />
-      </AppShell>
-    </WeeklyBackupProvider>
+    <OnboardingContext.Provider value={onboarding ?? null}>
+      <WeeklyBackupProvider>
+        <AppShell
+          expenseSheet={({ open, onClose }) => (
+            <QuickExpense
+              open={open}
+              onClose={onClose}
+              onSaved={(expense: SavedExpense) => {
+                setSaved({ cents: expense.amountCents, category: expense.categoryName })
+                setVersion((value) => value + 1)
+              }}
+            />
+          )}
+        >
+          <SavedStatus saved={saved} />
+          <Outlet key={version} />
+        </AppShell>
+      </WeeklyBackupProvider>
+    </OnboardingContext.Provider>
   )
 }
 
@@ -127,11 +137,11 @@ export default function App() {
       <Route path="/cadastro" element={user ? <Navigate to="/" replace /> : <SignUp />} />
       <Route path="/login" element={<LoginRoute user={user ?? null} notice={idleSignedOut ? text.idleSignedOut : undefined} />} />
       <Route
-        element={
-          <RequireAuth user={user ?? null}>
-            <ProtectedLayout />
-          </RequireAuth>
-        }
+        path="/boas-vindas"
+        element={<RequireAuth user={user ?? null}>{user && <Welcome user={user} />}</RequireAuth>}
+      />
+      <Route
+        element={<RequireAuth user={user ?? null}>{user && <ProtectedLayout user={user} />}</RequireAuth>}
       >
         <Route path="/" element={<Dashboard />} />
         <Route path="/mes/:month?" element={<Month />} />

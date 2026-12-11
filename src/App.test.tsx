@@ -32,6 +32,10 @@ vi.mock('./pages/Categories.tsx', () => ({ default: () => <h1>Categorias</h1> })
 vi.mock('./pages/Admin.tsx', () => ({ default: () => <h1>Admin</h1> }))
 const isAdmin = vi.hoisted(() => vi.fn())
 vi.mock('./data/admin.ts', () => ({ isAdmin: () => isAdmin() }))
+// Onboarding (ADR-050): the status the layout reads, and a stand-in for /boas-vindas.
+const onboardingStatus = vi.hoisted(() => vi.fn())
+vi.mock('./data/onboarding.ts', () => ({ getOnboardingStatus: (userId: string) => onboardingStatus(userId) }))
+vi.mock('./pages/Welcome.tsx', () => ({ default: () => <h1>Boas-vindas</h1> }))
 vi.mock('./components/QuickExpense.tsx', () => ({
   QuickExpense: ({ open, onClose, onSaved }: { open: boolean; onClose: () => void; onSaved: (e: { amountCents: number; categoryName: string }) => void }) =>
     open ? (
@@ -65,7 +69,56 @@ beforeEach(() => {
   signOut.mockReset()
   isAdmin.mockReset()
   isAdmin.mockResolvedValue(false)
+  onboardingStatus.mockReset()
+  onboardingStatus.mockResolvedValue(null)
   mounts.home = 0
+})
+
+const status = (over: Record<string, unknown> = {}) => ({
+  householdId: 'h1',
+  done: false,
+  skipped: false,
+  founder: true,
+  displayName: null,
+  ...over,
+})
+
+describe('onboarding redirect (ADR-050)', () => {
+  it('sends the founder of a household not set up yet to /boas-vindas', async () => {
+    onboardingStatus.mockResolvedValue(status())
+    renderAt('/')
+    act(() => emit(user))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Boas-vindas' })).toBeInTheDocument()
+    expect(onboardingStatus).toHaveBeenCalledWith('u1')
+  })
+
+  it.each([
+    ['a household already set up', status({ done: true })],
+    ['a household that chose "Fazer depois"', status({ done: true, skipped: true })],
+    ['a member who joined an existing household', status({ founder: false })],
+    ['a user without a household (an admin)', null],
+  ])('never redirects %s', async (_, value) => {
+    onboardingStatus.mockResolvedValue(value)
+    renderAt('/mais')
+    act(() => emit(user))
+    await act(async () => {})
+    expect(screen.getByRole('heading', { level: 1, name: 'Mais' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Boas-vindas' })).not.toBeInTheDocument()
+  })
+
+  it('a failed check never locks the user out', async () => {
+    onboardingStatus.mockRejectedValue(new Error('offline'))
+    renderAt('/mais')
+    act(() => emit(user))
+    await act(async () => {})
+    expect(screen.getByRole('heading', { level: 1, name: 'Mais' })).toBeInTheDocument()
+  })
+
+  it('protects /boas-vindas', () => {
+    renderAt('/boas-vindas')
+    act(() => emit(null))
+    expect(screen.getByRole('button', { name: 'Entrar' })).toBeInTheDocument()
+  })
 })
 
 describe('App', () => {

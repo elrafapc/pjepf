@@ -48,7 +48,7 @@ Se o app disser **Código geral inválido ou pedidos fechados no momento**, conf
 6. Abra o seu e-mail e toque no link de confirmação. Se não achar a mensagem, olhe a pasta de spam.
 7. Volte ao app e entre com seu e-mail e sua senha.
 
-A sua conta começa vazia: sem contas, sem saldos e sem itens. Ela já vem com as categorias de gasto e com os grupos do plano, todos em 0% e R$ 0,00: você define quanto vai para cada um. Dá para mudar tudo depois. Siga os **Primeiros passos** para começar.
+A sua conta começa vazia: sem contas, sem saldos e sem itens. Ela já vem com as categorias de gasto e com os grupos do plano, todos em 0% e R$ 0,00. No primeiro acesso, o app faz algumas perguntas para montar o seu plano (ver **Boas-vindas: monte o seu plano**). Dá para mudar tudo depois.
 
 Se algo der errado, o app avisa:
 
@@ -59,19 +59,72 @@ Se algo der errado, o app avisa:
 
 Quem já usa o app com outra pessoa da casa não precisa de convite novo para ela: peça a quem cuida do app para colocar as duas no mesmo lar.
 
-### 1.3 Primeiros passos
+### 1.3 Boas-vindas: monte o seu plano
 
-Faça isso uma vez só:
+No primeiro acesso, o app abre a tela de boas-vindas. São 6 perguntas curtas, uma por tela. As bolinhas no topo mostram em que passo você está, e **Voltar** leva à pergunta anterior.
 
-1. Em **Contas**, toque em **Cadastrar conta corrente** e informe o saldo que o banco mostra hoje.
-2. Em **Contas**, toque em **Cadastrar Conta PJ** e informe o saldo atual da empresa no banco.
+1. **Como quer ser chamado?** O seu nome.
+2. **Como você recebe?** Escolha **Salário (CLT)**, **Empresa (CNPJ)** ou **Os dois**.
+3. **Quanto você recebe?** Use a média de um mês comum.
+   - Salário: o valor líquido, o que cai na conta.
+   - Empresa: o faturamento, os custos e impostos (se souber) e **quanto você tira para você**. Esse valor vira o seu pró-labore.
+4. **Gastos fixos**: aluguel, condomínio, luz, internet, escola e outras contas de todo mês.
+5. **Gastos do dia a dia**: mercado, restaurante, farmácia, transporte. Se quiser, diga também quanto vai para a fatura do cartão.
+6. **Quanto você quer guardar**, em reais ou em porcentagem da renda.
+
+A sua **renda pessoal** é o salário mais o que sobra na empresa depois dos custos. Todo o lucro da empresa conta como seu, mesmo a parte que você ainda não tirou.
+
+**Não sabe um valor?** Toque em **Não sei** ou em **Pular**. O app usa a regra 50-30-20:
+
+| Pergunta | O que o app usa |
+| --- | --- |
+| Gastos fixos | 50% da renda |
+| Dia a dia | 30% da renda (menos o que vai para o cartão) |
+| Guardar | 20% da renda, ou o que sobrar se for menos |
+
+No fim aparece **Seu plano**: quanto vai para Fixos, Cartões, Dia a dia, Poupança e Outros, em reais e em porcentagem. **Outros** recebe o que sobra, para o plano fechar certinho na sua renda. Ao lado, o app compara com a regra 50-30-20 e avisa se os fixos passam de 50% ou se você guarda menos de 20%. É só uma referência. O link **Entenda a regra 50-30-20** explica a ideia.
+
+- **Ajustar** deixa você mudar os valores ali mesmo.
+- **Começar** salva o plano e leva você ao Início.
+
+Ao tocar em **Começar**, o app:
+
+- guarda o plano como o seu **planejamento padrão**, a partir deste mês;
+- cria a **Conta corrente** e, se você tem empresa, a **Conta PJ**, as duas com saldo R$ 0,00 (se você já tinha uma, ela é mantida);
+- cria as suas entradas de todo mês: o salário, o faturamento, os custos e o pró-labore.
+
+Os gastos fixos e o dia a dia entram só como valores do plano. Para acompanhar cada conta, adicione-as em **Mês → Saídas**.
+
+Exemplo:
+
+| Linha | Valor |
+| --- | --- |
+| Faturamento do CNPJ | R$ 20.000,00 |
+| Custos e impostos | R$ 3.000,00 |
+| **Renda pessoal** (20.000 − 3.000) | **R$ 17.000,00** |
+| Fixos (50%) | R$ 8.500,00 |
+| Dia a dia (30%) | R$ 5.100,00 |
+| Poupança (20%) | R$ 3.400,00 |
+
+**Quer fazer depois?** Na primeira tela, toque em **Fazer depois**. O plano fica zerado e o Início mostra **Primeiros passos → Montar meu plano**, para você voltar quando quiser. Se pular a pergunta da renda, acontece o mesmo: sem renda, não dá para montar o plano.
+
+Quem entra numa casa que já existe não vê essas perguntas: o plano da casa já está montado.
+
+### 1.4 Primeiros passos
+
+Depois das boas-vindas, faça isso uma vez só:
+
+1. Em **Contas**, abra a **Conta corrente** e use **Conferir saldo** para informar o saldo que o banco mostra hoje. Se ela ainda não existe, toque em **Cadastrar conta corrente**.
+2. Se você tem empresa, faça o mesmo com a **Conta PJ**.
+
+As contas criadas nas boas-vindas começam com R$ 0,00. Por isso, o saldo que você informa no **Conferir saldo** aparece neste mês como **Não identificado**. Isso acontece só uma vez.
 3. Em **Contas**, cadastre seus cartões de crédito. Você precisa do dia de fechamento e do dia de vencimento de cada um.
 4. Se um cartão já tem parcelas antigas, abra o cartão e registre em **Faturas já existentes**.
 5. Em **Contas**, crie suas caixinhas (reservas de dinheiro).
-6. Em **Mês → Entradas**, adicione o que a empresa recebe e paga, incluindo o seu pró-labore.
+6. Em **Mês → Entradas**, confira o que as boas-vindas criaram e adicione o que faltar.
 7. Em **Mês → Saídas**, adicione suas contas do mês.
 
-### 1.4 O seu mês em 5 passos
+### 1.5 O seu mês em 5 passos
 
 1. **Planeje.** Em **Mês → Plano**, veja quanto vai para cada parte da sua vida. Ajuste se precisar.
 2. **Marque o que a empresa recebeu e pagou.** Faça isso em **Mês → Entradas**.
@@ -108,7 +161,9 @@ Cada conta tem uma cor, para você reconhecer mais rápido. Você pode trocar a 
 
 **Lucro do CNPJ** é o que sobra: receitas menos custos. No app, ele aparece como **Saldo final previsto**.
 
-**Renda pessoal** é o que é seu no mês: pró-labore mais lucro. É com ela que você faz o plano.
+**Salário** é o que você recebe como empregado (CLT), direto na conta corrente.
+
+**Renda pessoal** é o que é seu no mês: salário, pró-labore e lucro. É com ela que você faz o plano.
 
 Exemplo:
 
@@ -121,7 +176,7 @@ Exemplo:
 
 Esses valores são os **previstos**. Eles contam mesmo antes de o dinheiro cair.
 
-**Entrada pessoal** é dinheiro que cai direto na sua conta, sem passar pela empresa, como um reembolso. Ela aumenta o saldo da conta, mas não entra na renda pessoal nem no plano.
+**Entrada pessoal** é dinheiro que cai direto na sua conta, sem passar pela empresa, como um salário ou um reembolso. Ela aumenta o saldo da conta. Só o salário entra na renda pessoal e no plano: marque **É salário** quando cadastrar. Um reembolso não entra.
 
 **Distribuição de lucro** é quando você passa dinheiro da Conta PJ para a sua conta corrente. Você pode fazer várias no mês, até o limite do que há na Conta PJ.
 
@@ -321,18 +376,24 @@ Para ver como está o mês em uma olhada.
 
 #### O que aparece
 
-No topo ficam o mês e o **Saldo econômico**. Abaixo vêm estes blocos:
+No topo ficam o mês e o **Saldo econômico**. Se você deixou o plano para depois, aparece também **Primeiros passos**, com o botão **Montar meu plano**. Abaixo vêm estes blocos:
 
 - **Conta corrente**: o saldo, a projeção do fim do mês, quanto você já gastou do Dia a dia e o ritmo da semana.
 - **Para onde foi o dinheiro**: seus gastos por categoria. Escolha **Dia a dia**, **Cartões** ou **Tudo**. Contas fixas e pagamentos de fatura não entram aqui.
 - **A pagar**: contas e faturas do mês que faltam pagar, na ordem do vencimento. As atrasadas aparecem marcadas.
-- **A receber**: o que ainda falta entrar. **Para você** soma o pró-labore e o lucro que você ainda não retirou.
+- **A receber**: o que ainda falta entrar. **Para você** soma o salário e o pró-labore ainda não recebidos e o lucro que você ainda não retirou.
 - **Cartões**: a fatura que vence no mês, as dos meses seguintes e quanto você já deve nos próximos 6 meses.
 - **Planejamento**: uma barra por grupo. A parte preenchida é o que foi pago, o traço é o previsto e o fim da barra é o destinado.
 - **Caixinhas**: quanto há em cada uma e quanto falta para a meta.
 - **Não identificado no mês**: aparece só quando há diferença com o banco.
 
 #### Como fazer
+
+**Montar o plano que ficou para depois:**
+
+1. Em **Primeiros passos**, toque em **Montar meu plano**.
+2. Responda às perguntas das boas-vindas (ver 1.3).
+3. Toque em **Começar**.
 
 **Entender o seu saldo econômico:**
 
@@ -402,7 +463,7 @@ Para controlar o dinheiro da empresa e o que vem para você.
 - **Saldo final previsto**, **Renda pessoal** e **Já distribuído no mês** (tudo o que já foi da empresa para você).
 - **Receitas do CNPJ** e **Custos do CNPJ**.
 - **Distribuições de lucro**.
-- **Entradas pessoais**.
+- **Entradas pessoais**, como salário e reembolsos. O salário aparece marcado como **Salário**.
 
 Cada linha mostra se é **Recorrente** (volta todo mês) ou **Avulso** (só uma vez).
 
@@ -417,6 +478,8 @@ Cada linha mostra se é **Recorrente** (volta todo mês) ou **Avulso** (só uma 
 5. Toque em **Salvar**.
 
 Se for o seu pró-labore, adicione em **Custos do CNPJ**, escolha **Todo mês** e marque **É o pró-labore**.
+
+Se for o seu salário, adicione em **Entradas pessoais**, escolha **Todo mês** e marque **É salário**. Assim ele entra na renda pessoal e no plano.
 
 **Marcar como recebido ou pago:**
 

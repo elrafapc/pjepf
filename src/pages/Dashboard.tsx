@@ -11,6 +11,7 @@ import { BalanceInsight } from '../components/BalanceInsight.tsx'
 import { formatValue } from '../components/budgetFormat.ts'
 import { DistributionSheet } from '../components/IncomeSection.tsx'
 import { useIsAdmin } from '../components/useIsAdmin.ts'
+import { useOnboarding } from '../components/useOnboarding.ts'
 import { useWeeklyBackup } from '../components/useWeeklyBackup.ts'
 import { WeekPace } from '../components/WeekPace.tsx'
 import { NoBusinessAccountError, NoCheckingAccountError, type Account } from '../data/accounts.ts'
@@ -61,6 +62,9 @@ const text = {
   toAdmin: 'Abrir o Admin',
   backupPending: '● Backup da semana pendente ·',
   backupNow: 'Fazer agora',
+  firstSteps: 'Primeiros passos',
+  buildPlan: 'Montar meu plano',
+  buildPlanHelp: 'Responda algumas perguntas e o app monta o plano do mês com você.',
   economic: 'Saldo econômico',
   noData: 'Sem dados neste mês',
   goToAccounts: 'Cadastrar em Contas',
@@ -98,10 +102,11 @@ const text = {
 
   toReceive: 'A receber',
   forYou: 'Para você',
-  forYouHelp: 'Pró-labore ainda não recebido + saldo final ainda não distribuído. Receita do CNPJ não entra.',
+  forYouHelp: 'Salário e pró-labore ainda não recebidos + saldo final ainda não distribuído. Receita do CNPJ não entra.',
   nothingToReceive: '✓ Nada a receber neste mês.',
   revenue: 'Receita do CNPJ → Conta PJ',
   salary: 'Pró-labore',
+  clt: 'Salário → Conta corrente',
   available: 'Conta PJ · disponível para distribuir',
   distribute: 'Distribuir',
   seeIncome: 'Ver entradas',
@@ -171,6 +176,7 @@ function planOf({ budgetMonth, items, business }: DashboardData): MonthPlan {
 
 export default function Dashboard() {
   const { bannerVisible, openPrompt } = useWeeklyBackup()
+  const onboarding = useOnboarding()
   const slots = useHeaderSlots()
   // The month lives in the URL, so it survives the remount after a "+ Gasto".
   const [searchParams, setSearchParams] = useSearchParams()
@@ -222,6 +228,17 @@ export default function Dashboard() {
             {text.backupNow}
           </Button>
         </div>
+      )}
+      {onboarding?.skipped && (
+        <section className="first-steps" aria-labelledby="first-steps-title">
+          <h2 id="first-steps-title" className="t-heading">
+            {text.firstSteps}
+          </h2>
+          <p className="t-caption tone-neutral">{text.buildPlanHelp}</p>
+          <Link to="/boas-vindas" className="btn btn--secondary first-steps__link">
+            {text.buildPlan}
+          </Link>
+        </section>
       )}
       {/* On a computer the month and the balance live in the top bar. */}
       {slots ? (
@@ -522,7 +539,7 @@ function ReceiveBlock({ month, data, onChanged }: { month: Month; data: Dashboar
     (item) =>
       item.status === 'pending' &&
       item.amountCents > 0 &&
-      (item.kind === 'business_revenue' || item.isOwnerSalary),
+      (item.kind === 'business_revenue' || item.isOwnerSalary || item.isSalary === true),
   )
   const available = suggestedDistribution(business.balanceCents ?? 0, netProfit(items), business.distributedCents)
 
@@ -561,11 +578,13 @@ function ReceiveBlock({ month, data, onChanged }: { month: Month; data: Dashboar
           {pending.map((item) => (
             <li key={item.entryId ?? item.recurringItemId ?? item.name} className="dash-row">
               <span className="pj-mark" aria-hidden="true">
-                PJ
+                {item.isSalary ? 'PF' : 'PJ'}
               </span>
               <span className="dash-row__body">
                 <span className="dash-row__name t-body">{item.name}</span>
-                <span className="t-caption tone-neutral">{item.isOwnerSalary ? text.salary : text.revenue}</span>
+                <span className="t-caption tone-neutral">
+                  {item.isSalary ? text.clt : item.isOwnerSalary ? text.salary : text.revenue}
+                </span>
               </span>
               <Money cents={item.amountCents} />
             </li>

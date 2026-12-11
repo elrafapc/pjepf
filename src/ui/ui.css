@@ -1041,6 +1041,144 @@ a.btn {
   text-decoration: none;
 }
 
+/* ---------- Onboarding, /boas-vindas (ADR-050), outside the AppShell ---------- */
+.welcome {
+  display: grid;
+  gap: var(--space-3);
+  max-width: 480px;
+  margin: 0 auto;
+  padding: var(--space-4);
+}
+
+.welcome__form {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.welcome__progress {
+  display: flex;
+  justify-content: center;
+}
+
+.welcome__dots {
+  display: flex;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.welcome__dot {
+  width: var(--space-2);
+  height: var(--space-2);
+  border: 1px solid var(--pine);
+  border-radius: 50%;
+}
+
+.welcome__dot--done {
+  background: var(--pine);
+}
+
+.welcome__nav {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.welcome__later {
+  display: grid;
+  gap: var(--space-1);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
+}
+
+.welcome__choices {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.welcome__choice {
+  display: grid;
+  gap: var(--space-1);
+  min-height: 44px;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.welcome__choice[aria-checked='true'] {
+  border-color: var(--pine);
+  background: var(--pine-soft);
+}
+
+.welcome__choice:focus-visible {
+  outline: 2px solid var(--pine);
+  outline-offset: 2px;
+}
+
+.welcome__total {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+}
+
+.welcome__plan {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+}
+
+.welcome__plan-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+}
+
+.welcome__plan-row + .welcome__plan-row {
+  border-top: 1px solid var(--line);
+}
+
+.welcome__plan-values {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.welcome__rule {
+  display: grid;
+  gap: var(--space-2);
+}
+
+/* Início: "Montar meu plano" while the household skipped the onboarding. */
+.first-steps {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+}
+
+.first-steps__link {
+  justify-self: start;
+  text-decoration: none;
+}
+
 /* ---------- Card statements (T12) ---------- */
 .statement {
   display: grid;

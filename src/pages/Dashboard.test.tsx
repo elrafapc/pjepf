@@ -18,6 +18,7 @@ vi.mock('../data/profitDistribution.ts', async (original) => ({
 }))
 
 const { default: Dashboard } = await import('./Dashboard.tsx')
+const { OnboardingContext } = await import('../components/useOnboarding.ts')
 
 // Fake values only.
 const MONTH = '2026-12-01'
@@ -188,6 +189,30 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers()
+})
+
+describe('Início: "Montar meu plano" (ADR-050)', () => {
+  const withStatus = (skipped: boolean) =>
+    render(
+      <MemoryRouter initialEntries={['/?mes=2026-12']}>
+        <OnboardingContext.Provider value={{ householdId: 'h1', done: true, skipped, founder: true, displayName: null }}>
+          <Dashboard />
+        </OnboardingContext.Provider>
+      </MemoryRouter>,
+    )
+
+  it('links to /boas-vindas while the household skipped the onboarding', async () => {
+    withStatus(true)
+    await loaded()
+    expect(screen.getByRole('region', { name: 'Primeiros passos' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Montar meu plano' })).toHaveAttribute('href', '/boas-vindas')
+  })
+
+  it('is gone once the plan was built', async () => {
+    withStatus(false)
+    await loaded()
+    expect(screen.queryByRole('link', { name: 'Montar meu plano' })).not.toBeInTheDocument()
+  })
 })
 
 describe('Início without a household (ADR-049)', () => {

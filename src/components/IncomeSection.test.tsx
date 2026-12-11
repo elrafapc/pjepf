@@ -135,7 +135,7 @@ describe('IncomeSection', () => {
       ['Custos do CNPJ', 'Tudo que a empresa paga, incluindo o pró-labore.'],
       [
         'Entradas pessoais',
-        'Dinheiro que cai direto na sua conta, fora da empresa (ex.: reembolsos). Não entra no planejamento nem nos itens em % da renda.',
+        'Dinheiro que cai direto na sua conta, fora da empresa: salário, reembolsos. Só o salário entra no planejamento e nos itens em % da renda.',
       ],
       ['Saldo final previsto', 'Receitas − custos do mês.'],
       ['Conta PJ', 'Dinheiro que está na empresa agora. É o máximo que dá para distribuir.'],
@@ -144,7 +144,7 @@ describe('IncomeSection', () => {
         'Já distribuído no mês',
         'Tudo o que saiu da Conta PJ para a conta corrente neste mês: pró-labore pago e distribuições de lucro.',
       ],
-      ['Renda pessoal', 'Pró-labore + saldo final. Base do planejamento e dos itens em % da renda.'],
+      ['Renda pessoal', 'Salário + pró-labore + saldo final. Base do planejamento e dos itens em % da renda.'],
     ]
     for (const [title, body] of help) {
       fireEvent.click(screen.getByRole('button', { name: `Ajuda: ${title}` }))

@@ -25,6 +25,8 @@ export type RecurringItem = {
   /** Last month the item appears in (inclusive); null = no end. */
   endMonth: Month | null
   isOwnerSalary: boolean
+  /** Personal income only: a salary, part of renda pessoal (ADR-050). */
+  isSalary: boolean
   categoryId: string | null
   amountType: AmountType
   /** Basis points (1000 = 10%); percent items only. */
@@ -52,6 +54,8 @@ export type NewRecurringItem = {
   startMonth: Month
   endMonth?: Month | null
   isOwnerSalary?: boolean
+  /** Personal income only (ADR-050). */
+  isSalary?: boolean
   categoryId?: string | null
   /** Omitted = fixed. A percent item needs percent and base; its default amount is ignored. */
   amountType?: AmountType
@@ -76,7 +80,7 @@ export type RecurringItemEdit = {
 }
 
 export const ITEM_COLUMNS =
-  'id, household_id, kind, name, default_amount_cents, start_month, end_month, is_owner_salary, category_id, amount_type, percent, base, budget_group_id, debt_id, due_day, created_at'
+  'id, household_id, kind, name, default_amount_cents, start_month, end_month, is_owner_salary, is_salary, category_id, amount_type, percent, base, budget_group_id, debt_id, due_day, created_at'
 export const AMOUNT_COLUMNS = 'id, household_id, recurring_item_id, from_month, amount_cents, percent, created_at'
 
 /** Database row → buildMonth input: bigint columns as numbers. */
@@ -84,6 +88,7 @@ export function itemInput(row: RecurringItemRow) {
   return {
     ...row,
     default_amount_cents: Number(row.default_amount_cents),
+    is_salary: row.is_salary ?? false,
     amount_type: row.amount_type ?? 'fixed',
     percent: row.percent ?? null,
     base: row.base ?? null,
@@ -110,6 +115,7 @@ export function toRecurringItem(row: RecurringItemRow): RecurringItem {
     startMonth: row.start_month,
     endMonth: row.end_month,
     isOwnerSalary: row.is_owner_salary,
+    isSalary: row.is_salary ?? false,
     categoryId: row.category_id,
     amountType: row.amount_type ?? 'fixed',
     percent: row.percent ?? null,
@@ -193,6 +199,10 @@ export async function createRecurringItem(householdId: string, input: NewRecurri
   if (isOwnerSalary && input.kind !== 'business_cost') {
     throw new Error("Only a business cost can be the owner's salary")
   }
+  const isSalary = input.isSalary ?? false
+  if (isSalary && input.kind !== 'personal_income') {
+    throw new Error('Only a personal income item can be a salary')
+  }
   const amountType = input.amountType ?? 'fixed'
   let percent: number | null = null
   let base: PercentBase | null = null
@@ -217,6 +227,7 @@ export async function createRecurringItem(householdId: string, input: NewRecurri
       start_month: input.startMonth,
       end_month: input.endMonth ?? null,
       is_owner_salary: isOwnerSalary,
+      ...(isSalary && { is_salary: true }),
       category_id: input.categoryId ?? null,
       amount_type: amountType,
       percent,

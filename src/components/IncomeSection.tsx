@@ -65,7 +65,7 @@ const GROUPS: Record<IncomeKind, Group> = {
     kind: 'personal_income',
     title: 'Entradas pessoais',
     newTitle: 'Nova entrada pessoal',
-    help: 'Dinheiro que cai direto na sua conta, fora da empresa (ex.: reembolsos). Não entra no planejamento nem nos itens em % da renda.',
+    help: 'Dinheiro que cai direto na sua conta, fora da empresa: salário, reembolsos. Só o salário entra no planejamento e nos itens em % da renda.',
     doneLabel: 'Recebido',
   },
 }
@@ -89,13 +89,14 @@ const text = {
   checkingBalanceHelp: 'Saldo atual da sua conta corrente.',
   noCheckingBalance: 'Sem conta corrente',
   personalIncome: 'Renda pessoal',
-  personalIncomeHelp: 'Pró-labore + saldo final. Base do planejamento e dos itens em % da renda.',
+  personalIncomeHelp: 'Salário + pró-labore + saldo final. Base do planejamento e dos itens em % da renda.',
   empty: 'Nenhum item neste mês.',
   add: 'Adicionar',
   addIn: (title: string) => `Adicionar em ${title}`,
   recurring: 'Recorrente',
   oneOff: 'Avulso',
   ownerSalary: 'Pró-labore',
+  salary: 'Salário',
   toReceive: 'A receber',
   toReceiveNote: (amount: string) => `${amount} a receber`,
   ownerSalaryNote: (amount: string) => `Pró-labore ${amount} incluso nos custos`,
@@ -386,6 +387,7 @@ export default function IncomeSection({ month, householdId, items, business = NO
 function metaFor(item: MonthItem) {
   const caption = itemCaption(item)
   if (item.isOwnerSalary) return caption ? `${text.ownerSalary} · ${caption}` : text.ownerSalary
+  if (item.isSalary) return caption ? `${text.salary} · ${caption}` : text.salary
   if (caption) return caption
   if (item.kind === 'business_revenue' && item.status !== 'done') return text.toReceive
   return undefined

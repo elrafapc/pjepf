@@ -32,6 +32,20 @@ async function amountIn(month: string) {
 }
 
 describe('createRecurringItem', () => {
+  it('a salary is a personal income item (ADR-050)', async () => {
+    const salary = await createRecurringItem(HOUSEHOLD, {
+      kind: 'personal_income',
+      name: 'Salário',
+      defaultAmountCents: 500000,
+      startMonth: '2026-01-01',
+      isSalary: true,
+    })
+    expect(salary.isSalary).toBe(true)
+    await expect(
+      createRecurringItem(HOUSEHOLD, { kind: 'fixed', name: 'Aluguel', defaultAmountCents: 1, startMonth: '2026-01-01', isSalary: true }),
+    ).rejects.toThrow('Only a personal income item can be a salary')
+  })
+
   it('inserts the item and returns it in camelCase', async () => {
     const item = await createRent()
     expect(item).toEqual({
@@ -43,6 +57,7 @@ describe('createRecurringItem', () => {
       startMonth: '2026-01-01',
       endMonth: null,
       isOwnerSalary: false,
+      isSalary: false,
       categoryId: null,
       amountType: 'fixed',
       percent: null,

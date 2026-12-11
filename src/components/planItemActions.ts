@@ -96,6 +96,7 @@ export function createPlanItem(householdId: string, kind: ItemKind, values: Item
     startMonth: values.startMonth,
     endMonth: values.endMonth,
     ...(kind === 'business_cost' && { isOwnerSalary: values.isOwnerSalary }),
+    ...(kind === 'personal_income' && values.isSalary && { isSalary: true }),
     ...(values.amountType === 'percent' && { amountType: 'percent', percent: values.percent, base: values.base }),
     ...(budgetGroupId && { budgetGroupId }),
     ...(debtId && { debtId }),

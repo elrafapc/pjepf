@@ -30,3 +30,41 @@ describe('0014_zero_budget_defaults', () => {
     expect(sql).toMatch(/perform public\.seed_budget_groups\(new\.id, 0\);/)
   })
 })
+
+// Migration 0015 (onboarding, ADR-050): new households start not set up; households that already
+// hold data are marked set up, empty ones are left for the onboarding.
+const onboarding = readFileSync(resolve('supabase/migrations/0015_onboarding.sql'), 'utf8')
+const onboardingTop = onboarding
+  .replace(/\$\$[\s\S]*?\$\$/g, '')
+  .replace(/--.*$/gm, '')
+  .replace(/\s+/g, ' ')
+  .toLowerCase()
+
+describe('0015_onboarding', () => {
+  it('new households start not set up and not skipped', () => {
+    expect(onboardingTop).toContain('add column onboarding_done boolean not null default false')
+    expect(onboardingTop).toContain('add column onboarding_skipped boolean not null default false')
+  })
+
+  it('backfill: done only for households with a transaction or an item', () => {
+    const updates = [...onboardingTop.matchAll(/update public\.\w+[^;]*;/g)].map((m) => m[0])
+    expect(updates).toHaveLength(1)
+    const [backfill] = updates
+    expect(backfill).toMatch(/^update public\.households h set onboarding_done = true where /)
+    for (const table of ['transactions', 'recurring_items', 'month_entries']) {
+      expect(backfill).toContain(`exists (select 1 from public.${table} `)
+    }
+    expect(backfill).not.toMatch(/\band\b/)
+  })
+
+  it('deletes nothing from existing rows', () => {
+    expect(onboardingTop).not.toMatch(/\b(delete|truncate|drop)\b/)
+  })
+
+  it('finish_onboarding is for signed-in members only, and refuses a second full set-up', () => {
+    expect(onboardingTop).toMatch(/revoke execute on function public\.finish_onboarding\([^)]*\) from public, anon;/)
+    expect(onboardingTop).toMatch(/grant execute on function public\.finish_onboarding\([^)]*\) to authenticated;/)
+    expect(onboarding).toContain("raise exception 'not_member'")
+    expect(onboarding).toContain("raise exception 'onboarding_already_done'")
+  })
+})
