@@ -69,6 +69,12 @@ describe('AccessExpired', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível enviar o pedido.')
   })
 
+  it('still lets the person send a suggestion (ADR-055)', () => {
+    show()
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar sugestão' }))
+    expect(screen.getByRole('dialog', { name: 'Enviar sugestão' })).toBeInTheDocument()
+  })
+
   it('links an admin to the Admin and lets anyone sign out', async () => {
     api.isAdmin.mockResolvedValue(true)
     show()

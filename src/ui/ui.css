@@ -2778,6 +2778,30 @@ a.btn {
   overflow-wrap: anywhere;
 }
 
+/* Feedback (ADR-055): "Enviar sugestão" in the top bar, Mensagens in the Admin. */
+.top-bar__feedback {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.admin-anchor {
+  /* Clears the sticky top bar. */
+  scroll-margin-top: calc(72px + var(--space-4));
+}
+
+.feedback-filters {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+
+.feedback-text {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
 /* Access periods (ADR-054): the renewal tag beside a request's name, the expired screen. */
 .admin-row__title {
   display: flex;

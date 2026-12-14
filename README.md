@@ -153,6 +153,8 @@ update public.signup_settings
 
 Later changes are made in `/admin` → Código geral.
 
+Since migration 0017 (ADR-055) `/admin` → Mensagens lists what people send through "Enviar sugestão". Apply the migration before deploying the version that has it: the Admin screen does not load without it.
+
 ## Documentation
 
 - [SCOPE.md](SCOPE.md) — MVP scope and success metric

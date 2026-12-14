@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { AccessContext, useAccessStatus } from './components/useAccess.ts'
 import { DismissalsProvider } from './components/DismissalsProvider.tsx'
+import { FeedbackButton } from './components/FeedbackButton.tsx'
 import { NewVersionBanner } from './components/NewVersionBanner.tsx'
 import { NotificationCenter } from './components/NotificationCenter.tsx'
 import { QuickExpense, type SavedExpense } from './components/QuickExpense.tsx'
@@ -32,11 +33,13 @@ import ResetPassword from './pages/ResetPassword.tsx'
 import SignUp from './pages/SignUp.tsx'
 import Welcome from './pages/Welcome.tsx'
 import { AppShell } from './ui/AppShell.tsx'
+import { MessageIcon } from './ui/icons.tsx'
 import { useMoneyText } from './ui/useMoneyText.ts'
 import { useIdleLogout } from './ui/useIdleLogout.ts'
 
 const text = {
   loading: 'Carregando…',
+  feedback: 'Enviar sugestão',
   idleSignedOut: 'Sua sessão foi encerrada por inatividade.',
   expenseSaved: (amount: string, category: string) => `Gasto de ${amount} em ${category} salvo.`,
 }
@@ -100,6 +103,12 @@ function ProtectedLayout({ user }: { user: AuthUser }) {
           <WeeklyBackupProvider>
             <AppShell
               notifications={<NotificationCenter version={version} />}
+              feedback={
+                <FeedbackButton className="top-bar__help top-bar__feedback">
+                  <MessageIcon size={20} />
+                  {text.feedback}
+                </FeedbackButton>
+              }
               expenseSheet={({ open, onClose }) => (
                 <QuickExpense
                   open={open}

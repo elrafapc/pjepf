@@ -17,6 +17,8 @@ const api = vi.hoisted(() => ({
   extendAccess: vi.fn(),
 }))
 vi.mock('../data/admin.ts', () => api)
+const listFeedback = vi.hoisted(() => vi.fn())
+vi.mock('../data/feedback.ts', () => ({ listFeedback, updateFeedback: vi.fn() }))
 
 const { default: Admin } = await import('./Admin.tsx')
 
@@ -60,6 +62,8 @@ const writeText = vi.fn()
 
 beforeEach(() => {
   for (const fn of Object.values(api)) fn.mockReset()
+  listFeedback.mockReset()
+  listFeedback.mockResolvedValue([])
   api.listRequests.mockResolvedValue([request(), request({ id: 'r2', email: 'old@example.com', status: 'approved' })])
   api.listCodes.mockResolvedValue([
     code(),
@@ -243,6 +247,26 @@ describe('Admin', () => {
     const master = await section('Código geral')
     expect(within(master).getByText(/Nenhum código geral definido/)).toBeInTheDocument()
     expect(within(master).getByRole('button', { name: 'Abrir pedidos' })).toBeInTheDocument()
+  })
+
+  it('/admin#mensagens scrolls to Mensagens once loaded, and not again after a change', async () => {
+    const scrolled: string[] = []
+    Element.prototype.scrollIntoView = vi.fn(function (this: Element) {
+      scrolled.push(this.id)
+    })
+    api.setRequestsEnabled.mockResolvedValue(undefined)
+    render(
+      <MemoryRouter initialEntries={['/admin#mensagens']}>
+        <Admin />
+      </MemoryRouter>,
+    )
+    const messages = await section('Mensagens')
+    expect(within(messages).getByText('Nenhuma mensagem ainda.')).toBeInTheDocument()
+    expect(scrolled).toEqual(['mensagens'])
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar pedidos' }))
+    await waitFor(() => expect(listFeedback).toHaveBeenCalledTimes(2))
+    expect(scrolled).toEqual(['mensagens'])
+    delete (Element.prototype as Partial<Element>).scrollIntoView
   })
 
   it('shows an error with retry when loading fails', async () => {

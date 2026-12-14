@@ -140,6 +140,23 @@ describe('AppShell help', () => {
     expect(link).toHaveAttribute('rel', 'noopener noreferrer')
   })
 
+  it.each([
+    [1024, true],
+    [1023, false],
+  ])('puts "Enviar sugestão" right after "Ajuda" only in the top bar (%ipx)', (width, shown) => {
+    viewport(width)
+    render(
+      <MemoryRouter>
+        <AppShell expenseSheet={() => null} feedback={<button type="button">Enviar sugestão</button>}>
+          <p>Conteúdo</p>
+        </AppShell>
+      </MemoryRouter>,
+    )
+    const button = screen.queryByRole('button', { name: 'Enviar sugestão' })
+    if (shown) expect(screen.getByRole('link', { name: 'Ajuda' }).nextElementSibling).toBe(button)
+    else expect(button).not.toBeInTheDocument()
+  })
+
   it('has no "Ajuda" in the header below 1024px', () => {
     viewport(1023)
     renderAt('/')

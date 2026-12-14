@@ -115,3 +115,43 @@ describe('0016_access_periods', () => {
     }
   })
 })
+
+// Migration 0017 (feedback, ADR-055): users only insert and read their own rows, through column
+// grants that leave out the author, the household, the date, the status and the admin's note.
+const feedback = readFileSync(resolve('supabase/migrations/0017_feedback.sql'), 'utf8')
+const feedbackTop = feedback
+  .replace(/\$\$[\s\S]*?\$\$/g, '')
+  .replace(/--.*$/gm, '')
+  .replace(/\s+/g, ' ')
+  .toLowerCase()
+
+describe('0017_feedback', () => {
+  it('lets clients insert only what they wrote and where from, and never read the admin note', () => {
+    expect(feedbackTop).toContain('alter table public.feedback enable row level security;')
+    expect(feedbackTop).toContain('revoke all on public.feedback from anon, authenticated;')
+    const grants = [...feedbackTop.matchAll(/grant (\w+)(?: \(([^)]*)\))? on public\.feedback to (\w+);/g)].map((m) => [m[1], m[2], m[3]])
+    expect(grants).toHaveLength(2)
+    expect(grants[0]).toEqual(['insert', 'type, message, route, app_version, user_agent, viewport', 'authenticated'])
+    expect(grants[1][0]).toBe('select')
+    expect(grants[1][1]).not.toContain('admin_note')
+  })
+
+  it('does not depend on the household, so an expired one can still send', () => {
+    expect(feedbackTop).not.toContain('is_household_active')
+    expect(feedbackTop).not.toContain('is_member')
+  })
+
+  it('the message limits match the app', async () => {
+    const { MAX_FEEDBACK_MESSAGE, MAX_FEEDBACK_PER_DAY } = await import('../src/domain/feedback.ts')
+    expect(feedback).toContain(`char_length(message) between 1 and ${MAX_FEEDBACK_MESSAGE}`)
+    expect(feedback).toContain(`>= ${MAX_FEEDBACK_PER_DAY} then`)
+  })
+
+  it('admin RPCs check the admin first and are closed to anon', () => {
+    for (const fn of ['list_feedback', 'update_feedback', 'count_new_feedback']) {
+      const body = new RegExp(`create function public\\.${fn}\\([\\s\\S]*?\\$\\$([\\s\\S]*?)\\$\\$`).exec(feedback)?.[1] ?? ''
+      expect(body, fn).toMatch(/^\s*begin\s+perform public\.assert_admin\(\);/)
+      expect(feedbackTop).toMatch(new RegExp(`revoke execute on function public\\.${fn}\\([^)]*\\) from public, anon;`))
+    }
+  })
+})

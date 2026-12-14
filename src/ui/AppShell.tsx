@@ -24,18 +24,20 @@ type AppShellProps = {
   expenseSheet: (state: ExpenseSheetState) => ReactNode
   /** The bell of both headers; passed in for the same reason. */
   notifications?: ReactNode
+  /** "Enviar sugestão", beside "Ajuda" in the top bar (Mais has it on every width). */
+  feedback?: ReactNode
 }
 
 const text = { expense: 'Gasto', help: 'Ajuda' }
 
 /**
  * Around every protected screen. Below 1024px: header (bell, hide-values toggle) + scroll area +
- * BottomNav + FabGasto. From 1024px: a top bar with the logo, nav, "Ajuda", bell, toggle, "+ Gasto" and two slots
+ * BottomNav + FabGasto. From 1024px: a top bar with the logo, nav, "Ajuda", "Enviar sugestão", bell, toggle, "+ Gasto" and two slots
  * a screen may fill (month picker, balance pill).
  *
  * Every screen starts with its breadcrumb, which sheets repeat. "?abrir=gasto" opens "+ Gasto".
  */
-export function AppShell({ children, expenseSheet, notifications }: AppShellProps) {
+export function AppShell({ children, expenseSheet, notifications, feedback }: AppShellProps) {
   const { pathname, search, state } = useLocation()
   const [params, setParams] = useSearchParams()
   const [adding, setAdding] = useState(false)
@@ -81,6 +83,7 @@ export function AppShell({ children, expenseSheet, notifications }: AppShellProp
                       <HelpIcon size={20} />
                       {text.help}
                     </a>
+                    {feedback}
                     {notifications}
                     <HideValuesToggle />
                     <button type="button" className="btn btn--primary top-bar__expense" onClick={() => setAdding(true)}>

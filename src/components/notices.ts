@@ -2,12 +2,15 @@
 // a new one (new version, …) is another hook added to useNotices. Snoozing and
 // "Não mostrar mais" are handled by the panel, the same way for every source.
 
+import { useEffect, useState } from 'react'
+import { countNewFeedback } from '../data/feedback.ts'
 import { accessState, daysLabel } from '../domain/access.ts'
 import { currentMonth } from '../domain/month.ts'
 import { firstSteps, stepTarget, type StepId } from '../domain/setup.ts'
 import { useAccess } from './useAccess.ts'
 import { useDismissals } from './dismissals.ts'
 import { introVideoUrl } from './introVideo.ts'
+import { useIsAdmin } from './useIsAdmin.ts'
 import { useOnboarding } from './useOnboarding.ts'
 import { useSetup } from './useSetup.ts'
 import { useWeeklyBackup } from './useWeeklyBackup.ts'
@@ -64,6 +67,32 @@ function useAccessNotices(): Notice[] {
   ]
 }
 
+/** For admins: messages nobody has looked at yet (ADR-055). A failed count lists nothing. */
+function useFeedbackNotices(refreshKey: string): Notice[] {
+  const admin = useIsAdmin()
+  const [count, setCount] = useState(0)
+  useEffect(() => {
+    if (!admin) return
+    let active = true
+    countNewFeedback().then(
+      (value) => active && setCount(value),
+      () => active && setCount(0),
+    )
+    return () => {
+      active = false
+    }
+  }, [admin, refreshKey])
+  if (!admin || count === 0) return []
+  return [
+    {
+      id: 'feedback',
+      title: count === 1 ? '1 mensagem nova' : `${count} mensagens novas`,
+      text: 'Sugestões e problemas enviados pelo app.',
+      action: { label: 'Ver mensagens', to: '/admin#mensagens' },
+    },
+  ]
+}
+
 function useBackupNotices(): Notice[] {
   const { due, openPrompt } = useWeeklyBackup()
   if (!due) return []
@@ -102,7 +131,8 @@ function useFirstStepNotices(refreshKey: string): Notice[] {
 /** Every source, in the order the panel lists them. `refreshKey` changes when data may have. */
 export function useNotices(refreshKey: string): Notice[] {
   const accessNotices = useAccessNotices()
+  const feedbackNotices = useFeedbackNotices(refreshKey)
   const backupNotices = useBackupNotices()
   const stepNotices = useFirstStepNotices(refreshKey)
-  return [...accessNotices, ...backupNotices, ...stepNotices]
+  return [...accessNotices, ...feedbackNotices, ...backupNotices, ...stepNotices]
 }

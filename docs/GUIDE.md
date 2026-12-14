@@ -26,6 +26,8 @@ Se você divide as contas de casa com outra pessoa, cada uma entra com o própri
 
 **Versão nova.** Quando o app é atualizado, aparece o aviso **Nova versão disponível**. Toque em **Recarregar** quando quiser. O app nunca recarrega sozinho, então você não perde o que está digitando.
 
+**Quer sugerir algo ou avisar de um problema?** Toque em **Enviar sugestão**: no computador, fica no topo, ao lado de **Ajuda**; no celular, em **Mais** (ver 3.11).
+
 ### 1.2 Criar sua conta
 
 O PJ&PF só aceita cadastro com convite. Cada **código de convite** serve para uma conta só e, quase sempre, só para o e-mail que foi informado a quem cuida do app.
@@ -79,7 +81,7 @@ O link vale por pouco tempo e só uma vez. Se o app disser **Link inválido ou e
 Cada casa nova tem um **prazo de acesso**, em geral de 60 dias a partir do cadastro. Quem cuida do app pode dar mais tempo, uma data certa ou nenhum prazo. Quem entra numa casa que já existe segue o prazo dessa casa.
 
 - **Na última semana**, o sino mostra **Seu acesso termina em N dias**. Toque em **Solicitar renovação**, escreva uma mensagem se quiser e envie. Quando o pedido for aprovado, o novo prazo conta a partir do fim do prazo atual: você não perde os dias que faltavam.
-- **Quando o prazo acaba**, o app mostra a tela **Seu acesso terminou em dd/mm**. Nada é apagado. Você pode tocar em **Baixar meus dados** para salvar uma cópia de tudo no aparelho, e em **Solicitar renovação** para pedir mais tempo. Até o pedido ser aprovado, não dá para lançar, editar nem apagar nada. Depois da aprovação, tudo volta a funcionar como antes.
+- **Quando o prazo acaba**, o app mostra a tela **Seu acesso terminou em dd/mm**. Nada é apagado. Você pode tocar em **Baixar meus dados** para salvar uma cópia de tudo no aparelho, e em **Solicitar renovação** para pedir mais tempo. Também dá para **Enviar sugestão**. Até o pedido ser aprovado, não dá para lançar, editar nem apagar nada. Depois da aprovação, tudo volta a funcionar como antes.
 
 ### 1.3 Boas-vindas: monte o seu plano
 
@@ -153,6 +155,8 @@ No começo, as pendências são os primeiros passos para o app ficar com a sua c
 No computador, aparece também **Fazer o backup da semana** (ver 3.15).
 
 Na última semana do seu prazo de acesso, aparece **Seu acesso termina em N dias**, sempre em primeiro lugar, com o botão **Solicitar renovação** (ver **Prazo de acesso**, em 1.2).
+
+Quem é administrador vê também **N mensagens novas** quando alguém envia uma sugestão ou um problema (ver 3.16).
 
 Em cada pendência você pode:
 
@@ -854,12 +858,27 @@ Para chegar aos ajustes do app.
 
 #### O que aparece
 
-**Dívidas**, **Categorias**, **Planejamento padrão**, **Perfil de renda**, **Backup** e **Sair**. No celular, também há a **Ajuda**, com este guia. Quem cuida dos convites do app vê também o **Admin** (veja **Admin: convites e pedidos de acesso**).
+**Dívidas**, **Categorias**, **Planejamento padrão**, **Perfil de renda**, **Enviar sugestão**, **Backup** e **Sair**. No celular, também há a **Ajuda**, com este guia. Quem cuida dos convites do app vê também o **Admin** (veja **Admin: convites e pedidos de acesso**).
 
 #### Como fazer
 
 1. Toque em **Mais**.
 2. Escolha o que quer abrir.
+
+#### Enviar sugestão
+
+Para contar o que falta no app ou o que não funcionou. Vale para todo mundo, mesmo com o prazo de acesso vencido.
+
+1. Toque em **Enviar sugestão**. No computador, o botão também fica no topo de todas as telas.
+2. Escolha **Sugestão** ou **Problema**.
+3. Escreva a mensagem, com até 2000 caracteres. Se for um problema, conte o que você fez e o que apareceu.
+4. Toque em **Enviar**. Aparece **Obrigado! Recebemos sua mensagem.**
+
+Junto com o texto vão a tela em que você estava, a versão do app, o navegador e o tamanho da janela. Isso ajuda a encontrar o problema. Seus valores e lançamentos **não** vão junto, então não precisa escrevê-los na mensagem.
+
+Se puder, envie pela tela onde o problema aconteceu. No celular, o botão fica em **Mais**: diga na mensagem em que tela você estava.
+
+Cada pessoa pode enviar até 10 mensagens por dia. O app não mostra respostas: quem cuida dele lê as mensagens e, se precisar, fala com você por fora.
 
 #### Perfil de renda
 
@@ -1001,7 +1020,7 @@ Ainda não há um botão para recuperar os dados de uma cópia. Se precisar, pe�
 
 #### Para que serve
 
-Para quem cuida do app decidir quem entra e por quanto tempo: aprovar pedidos de acesso e de renovação, gerar convites, mudar o prazo de cada casa e trocar o código geral. Só aparece para quem é administrador. Quem não é não vê o link e não consegue abrir a tela.
+Para quem cuida do app decidir quem entra e por quanto tempo: aprovar pedidos de acesso e de renovação, gerar convites, mudar o prazo de cada casa, trocar o código geral e ler as mensagens que as pessoas enviam. Só aparece para quem é administrador. Quem não é não vê o link e não consegue abrir a tela.
 
 #### O que aparece
 
@@ -1010,6 +1029,7 @@ Para quem cuida do app decidir quem entra e por quanto tempo: aprovar pedidos de
 - **Casas**: cada casa com os e-mails de quem faz parte dela, a data em que foi criada e a situação do prazo: **Sem prazo**, **Até dd/mm/aaaa**, **Termina em N dias** ou **Expirou em dd/mm/aaaa**.
 - **Códigos**: todos os códigos de convite, com o e-mail de cada um e a situação: **Sem uso**, **Usado** ou **Revogado**.
 - **Código geral**: se os pedidos estão abertos ou fechados e quando o código geral foi trocado pela última vez. O código geral em si não aparece: o app guarda só uma versão protegida dele.
+- **Mensagens**: as sugestões e os problemas enviados pelo app, das mais novas para as mais antigas. Cada uma mostra o tipo, a situação (**Nova**, **Em análise** ou **Resolvida**), o texto, parte do e-mail de quem enviou (como a\*\*\*@exemplo.com), a casa, a data, a tela, a versão do app e o navegador.
 
 #### Como fazer
 
@@ -1039,6 +1059,13 @@ O **Prazo de acesso** vem em **60 dias**. Dá para escolher 30 dias, 90 dias, 1 
 **Trocar o código geral:** em **Código geral**, digite o novo código (pelo menos 8 caracteres; espaços e maiúsculas não importam) e toque em **Salvar código geral**. O código antigo para de funcionar na hora. Envie o novo para quem você quiser que possa pedir acesso.
 
 **Abrir ou fechar os pedidos:** toque em **Abrir pedidos** ou **Fechar pedidos**. Fechados, ninguém consegue pedir acesso, mesmo com o código geral certo.
+
+**Cuidar das mensagens:**
+
+1. Abra **Mensagens**, no fim da tela, ou toque em **Ver mensagens** nas **Pendências**.
+2. Para achar uma mensagem, filtre por **Tipo** e por **Situação**.
+3. Toque em **Alterar situação**, escolha a nova situação e, se quiser, escreva uma **Nota**. Só administradores veem a nota.
+4. Toque em **Salvar**. O aviso nas **Pendências** some quando nenhuma mensagem está como **Nova**.
 
 Se houver 20 pedidos esperando resposta, o app não aceita novos até você aprovar ou recusar alguns.
 
@@ -1077,6 +1104,10 @@ Na tela de entrada, toque em **Esqueci minha senha** e siga o link que chega no 
 **Meu acesso terminou. Perdi meus dados?**
 
 Não. Eles continuam guardados. Toque em **Baixar meus dados** para salvar uma cópia e em **Solicitar renovação** para voltar a usar o app.
+
+**Encontrei um erro no app. Como aviso?**
+
+Toque em **Enviar sugestão**, escolha **Problema** e conte o que aconteceu (ver 3.11).
 
 **Comprei no cartão e a compra foi para outro mês. Está certo?**
 

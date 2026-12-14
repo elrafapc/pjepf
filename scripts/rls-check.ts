@@ -1,4 +1,4 @@
-// RLS check (T04, T05, T14b, T09b, T16c, T16d, T16f, T16e): proves a signed-in user outside a household can neither read nor change
+// RLS check (T04, T05, T14b, T09b, T16c, T16d, T16f, T16e, T16h): proves a signed-in user outside a household can neither read nor change
 // it or any of its finance rows, while members can.
 // Run: npm run rls-check   (needs VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY and
 // SUPABASE_SECRET_KEY in .env.local; migrations already pushed).
@@ -147,6 +147,9 @@ const ADMIN_RPCS: [string, Record<string, unknown>][] = [
   ['set_requests_enabled', { p_enabled: true }],
   ['list_households', {}],
   ['extend_access', { p_household_id: crypto.randomUUID(), p_access_days: 30 }],
+  ['list_feedback', {}],
+  ['update_feedback', { p_id: crypto.randomUUID(), p_status: 'resolved' }],
+  ['count_new_feedback', {}],
 ]
 
 /**
@@ -322,6 +325,7 @@ async function checkAccessRequests(
 const RLS_DENIED = '42501' // row-level security violation / permission denied
 const FK_VIOLATION = '23503'
 const UNIQUE_VIOLATION = '23505'
+const CHECK_VIOLATION = '23514'
 
 type FinanceTable = {
   table: string
@@ -1040,6 +1044,115 @@ async function checkAccessPeriods(
   }
 }
 
+/**
+ * T16h (ADR-055): feedback. Anyone signed in sends and reads only their own messages, a member of an
+ * expired household and an admin without a household included; nobody changes or deletes one; only
+ * admins read them all and set the status and note; length limits and 10 messages a day. The
+ * messages go away with their temporary authors. The admin RPCs' refusals are in ADMIN_RPCS.
+ */
+async function checkFeedback(clients: Record<'outsider' | 'anonymous', SupabaseClient>, users: TempUser[], householdIds: string[]) {
+  // `select *` is refused: admin_note is not readable by clients.
+  const COLUMNS = 'id, user_id, household_id, type, message, status'
+  const row = (message: string, extra: Record<string, unknown> = {}) => ({ type: 'bug', message, route: '/mais', app_version: 'rls-check', ...extra })
+
+  const sender = await createTempUser('feedback', true)
+  users.push(sender)
+  const [hid] = await householdsOf(sender, householdIds)
+  if (!hid) throw new Error('The invite trigger did not create the feedback household')
+  const expire = await admin.from('households').update({ access_expires_at: new Date(Date.now() - 60_000).toISOString() }).eq('id', hid)
+  check('feedback: the household is expired (fixture)', !expire.error, expire)
+  const asSender = await signInAs(sender)
+
+  const sent = await asSender.from('feedback').insert(row('RLS check'))
+  check('feedback: a member of an expired household sends', !sent.error, sent)
+  const own = await asSender.from('feedback').select(COLUMNS)
+  const mine = own.data?.[0]
+  check(
+    'feedback: the sender reads it, stamped with author, household and status "new"',
+    own.data?.length === 1 && mine?.user_id === sender.id && mine.household_id === hid && mine.status === 'new',
+    own,
+  )
+  const note = await asSender.from('feedback').select('admin_note')
+  check('feedback: the sender cannot read the admin note', note.error?.code === RLS_DENIED, note)
+
+  // Others.
+  const other = await clients.outsider.from('feedback').insert(row('RLS check outsider'))
+  check('feedback: a user without a household sends', !other.error, other)
+  const otherReads = await clients.outsider.from('feedback').select(COLUMNS)
+  check('feedback: another user reads only their own', otherReads.data?.length === 1 && otherReads.data[0]?.household_id === null, otherReads)
+  const anonReads = await clients.anonymous.from('feedback').select(COLUMNS)
+  check('feedback: anonymous reads nothing', Boolean(anonReads.error) || anonReads.data?.length === 0, anonReads)
+  const anonSends = await clients.anonymous.from('feedback').insert(row('RLS check anonymous'))
+  check('feedback: anonymous cannot send', anonSends.error?.code === RLS_DENIED, anonSends)
+
+  // What a user can't choose, change or delete.
+  for (const [what, extra] of [
+    ['as someone else', { user_id: sender.id }],
+    ['with a household of their choice', { household_id: hid }],
+    ['with a status', { status: 'resolved' }],
+    ['with an admin note', { admin_note: 'RLS check' }],
+    ['with another date', { created_at: '2020-01-01T00:00:00Z' }],
+  ] as const) {
+    const forged = await clients.outsider.from('feedback').insert(row('RLS check forged', extra))
+    check(`feedback: cannot be sent ${what}`, forged.error?.code === RLS_DENIED, forged)
+  }
+  const upd = await asSender.from('feedback').update({ message: 'RLS check changed' }).eq('id', mine?.id)
+  check('feedback: the sender cannot change it', upd.error?.code === RLS_DENIED, upd)
+  const del = await asSender.from('feedback').delete().eq('id', mine?.id)
+  check('feedback: the sender cannot delete it', del.error?.code === RLS_DENIED, del)
+
+  // Limits. Refused messages don't count for the day: 1 sent so far, then 2000 characters and 8 more.
+  for (const [what, message] of [
+    ['an empty message', ''],
+    ['a blank message', ' \n '],
+    ['2001 characters', 'x'.repeat(2001)],
+  ] as const) {
+    const bad = await asSender.from('feedback').insert(row(message))
+    check(`feedback: ${what} is refused`, bad.error?.code === CHECK_VIOLATION, bad)
+  }
+  const badType = await asSender.from('feedback').insert(row('RLS check', { type: 'other' }))
+  check('feedback: an unknown type is refused', badType.error?.code === CHECK_VIOLATION, badType)
+  const longest = await asSender.from('feedback').insert(row('x'.repeat(2000)))
+  check('feedback: 2000 characters are accepted', !longest.error, longest)
+  const rest = await Promise.all(Array.from({ length: 12 }, (_, i) => asSender.from('feedback').insert(row(`RLS check ${i}`))))
+  check(
+    'feedback: 10 messages a day, even when sent at once',
+    rest.filter((res) => !res.error).length === 8 && rest.every((res) => !res.error || res.error.message === 'feedback_limit'),
+    rest.map((res) => res.error?.message ?? 'ok'),
+  )
+
+  // The admin, who has no household.
+  const adminUser = await createTempUser('feedback-admin', false)
+  users.push(adminUser)
+  const made = await admin.from('admins').insert({ user_id: adminUser.id })
+  check('admins: the secret key adds an admin (fixture)', !made.error, made)
+  const asAdmin = await signInAs(adminUser)
+  const byAdmin = await asAdmin.from('feedback').insert(row('RLS check admin', { type: 'suggestion' }))
+  check('feedback: an admin without a household sends', !byAdmin.error, byAdmin)
+
+  const listed = await asAdmin.rpc('list_feedback')
+  const all = (listed.data ?? []) as { id: string; user_email: string; household_name: string | null; status: string; admin_note: string | null; created_at: string }[]
+  const target = all.find((item) => item.id === mine?.id)
+  check('list_feedback: the admin sees messages from others, with the household', Boolean(target?.household_name), listed.error ?? target)
+  check('list_feedback: emails come masked', all.length > 0 && all.every((item) => /^.\*\*\*@[^@]+$/.test(item.user_email)))
+  check('list_feedback: newest first', all.every((item, i) => i === 0 || new Date(all[i - 1]!.created_at) >= new Date(item.created_at)))
+
+  const before = await asAdmin.rpc('count_new_feedback')
+  const answered = await asAdmin.rpc('update_feedback', { p_id: mine?.id, p_status: 'in_review', p_admin_note: ' RLS check note ' })
+  const stored = await admin.from('feedback').select('status, admin_note').eq('id', mine?.id).single()
+  check(
+    'update_feedback: the admin sets status and note',
+    !answered.error && stored.data?.status === 'in_review' && stored.data.admin_note === 'RLS check note',
+    { answered, stored },
+  )
+  const after = await asAdmin.rpc('count_new_feedback')
+  check('count_new_feedback: one less once it is in review', Number(before.data) - Number(after.data) === 1, { before, after })
+  const badStatus = await asAdmin.rpc('update_feedback', { p_id: mine?.id, p_status: 'other' })
+  check('update_feedback: an unknown status is refused', badStatus.error?.code === CHECK_VIOLATION, badStatus)
+  const missing = await asAdmin.rpc('update_feedback', { p_id: crypto.randomUUID(), p_status: 'new' })
+  check('update_feedback: an unknown message is refused', missing.error?.message === 'feedback_not_found', missing)
+}
+
 async function run() {
   const users: TempUser[] = []
   const householdIds: string[] = []
@@ -1123,6 +1236,7 @@ async function run() {
     await checkBusinessAccount(hid, asInsider, asOutsider, asNeighbor, neighborHid)
     await checkOnboarding({ outsider: asOutsider, anonymous: anon, neighbor: asNeighbor }, users, householdIds)
     await checkAccessPeriods({ outsider: asOutsider, anonymous: anon }, users, householdIds)
+    await checkFeedback({ outsider: asOutsider, anonymous: anon }, users, householdIds)
 
     // Nothing actually changed.
     const after = await admin.from('households').select('name').eq('id', hid).single()

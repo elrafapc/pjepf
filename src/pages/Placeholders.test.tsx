@@ -70,6 +70,16 @@ describe('placeholder pages', () => {
     vi.unstubAllGlobals()
   })
 
+  it('Mais has "Enviar sugestão", which opens the sheet (ADR-055)', () => {
+    render(
+      <MemoryRouter>
+        <More />
+      </MemoryRouter>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar sugestão' }))
+    expect(screen.getByRole('dialog', { name: 'Enviar sugestão' })).toBeInTheDocument()
+  })
+
   it('Mais has the Sair button', () => {
     render(
       <MemoryRouter>

@@ -2,6 +2,7 @@
 // there and can be downloaded, but nothing can be recorded until the access is renewed (the database
 // refuses every write anyway).
 import { Link } from 'react-router-dom'
+import { FeedbackButton } from '../components/FeedbackButton.tsx'
 import { RenewalRequest } from '../components/RenewalRequest.tsx'
 import { useBackup } from '../components/useBackup.ts'
 import { useIsAdmin } from '../components/useIsAdmin.ts'
@@ -54,6 +55,8 @@ export default function AccessExpired({ expiresAt }: { expiresAt: string }) {
           </Link>
         </p>
       )}
+      {/* Feedback is not household data: it can be sent after the access ends (ADR-055). */}
+      <FeedbackButton className="btn btn--ghost btn--block" />
       <Button variant="ghost" block onClick={() => void signOut().catch(() => {})}>
         {text.signOut}
       </Button>

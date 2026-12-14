@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useLocation } from 'react-router-dom'
+import { FeedbackSection } from '../components/FeedbackSection.tsx'
+import { listFeedback, type Feedback } from '../data/feedback.ts'
 import {
   approveRequest,
   createInvite,
@@ -663,7 +666,16 @@ function MasterSection({ settings, onChanged }: { settings: SignupSettings; onCh
   )
 }
 
-type Loaded = { requests: AccessRequest[]; codes: InviteCode[]; settings: SignupSettings; households: AdminHousehold[] }
+type Loaded = {
+  requests: AccessRequest[]
+  codes: InviteCode[]
+  settings: SignupSettings
+  households: AdminHousehold[]
+  feedback: Feedback[]
+}
+
+/** /admin#mensagens, where the "N mensagens novas" item of "Pendências" leads. */
+const MESSAGES_ID = 'mensagens'
 
 /** /admin (ADR-049): only routed for admins; every call is refused by the database for anyone else. */
 export default function Admin() {
@@ -671,17 +683,25 @@ export default function Admin() {
   const [loaded, setLoaded] = useState<Loaded | null | undefined>(undefined)
   const [version, setVersion] = useState(0)
   const reload = useCallback(() => setVersion((value) => value + 1), [])
+  // The key changes on every navigation, so following the item again reads and scrolls again.
+  const { hash, key } = useLocation()
+  const ready = Boolean(loaded)
 
   useEffect(() => {
     let active = true
-    Promise.all([listRequests(), listCodes(), getSignupSettings(), listHouseholds()]).then(
-      ([requests, codes, settings, households]) => active && setLoaded({ requests, codes, settings, households }),
+    Promise.all([listRequests(), listCodes(), getSignupSettings(), listHouseholds(), listFeedback()]).then(
+      ([requests, codes, settings, households, feedback]) =>
+        active && setLoaded({ requests, codes, settings, households, feedback }),
       () => active && setLoaded(null),
     )
     return () => {
       active = false
     }
-  }, [version])
+  }, [version, key])
+
+  useEffect(() => {
+    if (ready && hash === `#${MESSAGES_ID}`) document.getElementById(MESSAGES_ID)?.scrollIntoView?.()
+  }, [ready, hash, key])
 
   return (
     <div className="month-screen">
@@ -708,6 +728,9 @@ export default function Admin() {
           <HouseholdsSection households={loaded.households} onChanged={reload} />
           <CodesSection codes={loaded.codes} onChanged={reload} />
           <MasterSection settings={loaded.settings} onChanged={reload} />
+          <div id={MESSAGES_ID} className="admin-anchor">
+            <FeedbackSection feedback={loaded.feedback} onChanged={reload} />
+          </div>
         </>
       )}
     </div>

@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { BackupCard } from '../components/BackupCard.tsx'
+import { FeedbackButton } from '../components/FeedbackButton.tsx'
 import { useIsAdmin } from '../components/useIsAdmin.ts'
 import { signOut } from '../data/auth.ts'
 import { Button } from '../ui/Button.tsx'
@@ -14,6 +15,7 @@ const text = {
   budget: 'Planejamento padrão',
   profile: 'Perfil de renda',
   help: 'Ajuda',
+  feedback: 'Enviar sugestão',
   admin: 'Admin',
   signOut: 'Sair',
 }
@@ -68,6 +70,12 @@ export default function More() {
               </Link>
             </li>
           )}
+          <li>
+            <FeedbackButton className="category-row">
+              <span className="category-row__name">{text.feedback}</span>
+              <ChevronRightIcon size={20} />
+            </FeedbackButton>
+          </li>
         </ul>
       </nav>
       <BackupCard />

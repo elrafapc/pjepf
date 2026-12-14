@@ -4,6 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SetupFacts } from '../domain/setup.ts'
 
 const api = vi.hoisted(() => ({ getSetupFacts: vi.fn(), getBackupState: vi.fn(), saved: [] as string[] }))
+const adminApi = vi.hoisted(() => ({ isAdmin: vi.fn(), countNewFeedback: vi.fn() }))
+vi.mock('../data/admin.ts', () => ({ isAdmin: adminApi.isAdmin }))
+vi.mock('../data/feedback.ts', () => ({ countNewFeedback: adminApi.countNewFeedback }))
 vi.mock('../data/setup.ts', () => ({ getSetupFacts: api.getSetupFacts }))
 vi.mock('../data/preferences.ts', () => ({
   getDismissed: async () => api.saved,
@@ -92,6 +95,10 @@ const counted = (name: string) => screen.findByRole('button', { name })
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'], now: today(11) })
   api.saved = []
+  adminApi.isAdmin.mockReset()
+  adminApi.isAdmin.mockResolvedValue(false)
+  adminApi.countNewFeedback.mockReset()
+  adminApi.countNewFeedback.mockResolvedValue(0)
   api.getSetupFacts.mockReset()
   api.getSetupFacts.mockResolvedValue(OPEN)
   api.getBackupState.mockReset()
@@ -107,6 +114,47 @@ afterEach(() => {
 })
 
 describe('"Pendências"', () => {
+  describe('new messages (ADR-055)', () => {
+    beforeEach(() => {
+      api.getSetupFacts.mockResolvedValue(DONE)
+      viewport(390)
+    })
+
+    it.each([
+      [1, '1 mensagem nova'],
+      [3, '3 mensagens novas'],
+    ])('tells an admin, even without a household, about %i', async (count, title) => {
+      adminApi.isAdmin.mockResolvedValue(true)
+      adminApi.countNewFeedback.mockResolvedValue(count)
+      renderCenter({ household: false })
+      await counted('Pendências: 1 item')
+      fireEvent.click(bell())
+      expect(entry(title).getByRole('link', { name: 'Ver mensagens' })).toHaveAttribute('href', '/admin#mensagens')
+    })
+
+    it('lists nothing at zero or when the count fails', async () => {
+      adminApi.isAdmin.mockResolvedValue(true)
+      const first = renderCenter()
+      await waitFor(() => expect(adminApi.countNewFeedback).toHaveBeenCalled())
+      await act(async () => {})
+      expect(badge()).toBeNull()
+      first.unmount()
+      adminApi.countNewFeedback.mockRejectedValue(new Error('offline'))
+      renderCenter()
+      await act(async () => {})
+      expect(badge()).toBeNull()
+    })
+
+    it('never asks for someone who is not an admin', async () => {
+      adminApi.countNewFeedback.mockResolvedValue(3)
+      renderCenter()
+      await waitFor(() => expect(adminApi.isAdmin).toHaveBeenCalled())
+      await act(async () => {})
+      expect(adminApi.countNewFeedback).not.toHaveBeenCalled()
+      expect(badge()).toBeNull()
+    })
+  })
+
   it('lists the end of the access in its last week, first, linking to the renewal (ADR-054)', async () => {
     api.getSetupFacts.mockResolvedValue(DONE)
     viewport(390)
