@@ -3,19 +3,18 @@
 
 import { useEffect, useState, type FormEvent } from 'react'
 import type { Account } from '../data/accounts.ts'
-import { listTransactions, type Transaction } from '../data/transactions.ts'
+import { listTransactions, localDate, type Transaction } from '../data/transactions.ts'
 import { accountColor, type AccountColor } from '../domain/accountColor.ts'
-import { goalProgress, reconciliationAdjustment } from '../domain/balances.ts'
+import { balanceOn, goalProgress, reconciliationAdjustment } from '../domain/balances.ts'
 import { AmountInput } from '../ui/AmountInput.tsx'
 import { BottomSheet } from '../ui/BottomSheet.tsx'
 import { Button } from '../ui/Button.tsx'
 import { ColorPicker } from '../ui/ColorPicker.tsx'
 import { PencilIcon } from '../ui/icons.tsx'
 import { Field } from '../ui/Field.tsx'
-import { Money } from '../ui/Money.tsx'
 import { useMoneyText } from '../ui/useMoneyText.ts'
 import { ProgressBar } from '../ui/ProgressBar.tsx'
-import { TransactionList } from './TransactionList.tsx'
+import { Tabs } from '../ui/Tabs.tsx'
 
 const text = {
   cancel: 'Cancelar',
@@ -31,6 +30,12 @@ const text = {
   newChecking: 'Nova conta corrente',
   newSavings: 'Nova caixinha',
   newBusiness: 'Nova Conta PJ',
+  emergency: 'Esta caixinha é a minha reserva de emergência',
+  emergencyHelp: 'A meta acompanha a sugestão. Se você mudar o valor da meta, ela fica fixa.',
+  follow: 'Meta acompanha a sugestão',
+  followHelp: 'Quando a sugestão do fundo de emergência muda, a meta muda junto.',
+  noYield: 'Esta caixinha não rende',
+  noYieldHelp: 'Ela sai do lembrete semanal de saldo.',
   checkingName: 'Conta corrente',
   edit: 'Editar',
   editNamed: (name: string) => `Editar ${name}`,
@@ -47,31 +52,37 @@ const text = {
   amount: 'Valor',
   reason: 'Motivo',
   reasonHelp: 'Obrigatório. Fica visível no extrato.',
-  titles: {
-    deposit: (name: string) => `Depositar em ${name}`,
-    yield: (name: string) => `Rendimento de ${name}`,
-    withdraw: (name: string) => `Resgatar de ${name}`,
-  },
-  helps: {
-    deposit: 'Sai da conta corrente e entra na caixinha.',
-    yield: 'Rendimento creditado pelo banco.',
-    withdraw: 'O resgate tira dinheiro da caixinha, vai para a conta corrente e fica destacado no extrato.',
-  },
-  submit: { deposit: 'Depositar', yield: 'Registrar rendimento', withdraw: 'Resgatar' },
-  actionLabels: { deposit: 'Depositar', yield: 'Rendimento', withdraw: 'Resgatar' },
+  recordTitle: (name: string) => `Registrar valor em ${name}`,
+  recordTabs: 'O que registrar',
+  deposit: 'Depositar',
+  updateBalance: 'Atualizar saldo',
+  depositHelp: 'Sai da conta corrente e entra na caixinha.',
+  date: 'Data',
+  currentBalance: 'Saldo atual (como aparece no banco ou na corretora)',
+  appBalance: (amount: string) => `Saldo no app: ${amount}`,
+  yield: (amount: string) => `Rendimento: ${amount}`,
+  loss: (amount: string) => `Ajuste negativo: ${amount}`,
+  nothing: 'Nada a registrar',
+  lower: '▲ O saldo informado é menor que o do app',
+  lowerHelp: 'A diferença será salva como ajuste negativo (perda ou taxa).',
+  confirmLoss: 'Confirmar ajuste negativo',
+  back: 'Voltar',
+  withdrawTitle: (name: string) => `Resgatar de ${name}`,
+  withdrawHelp: 'O resgate tira dinheiro da caixinha, vai para a conta corrente e fica destacado no extrato.',
+  withdraw: 'Resgatar',
   balance: 'Saldo',
   goalOf: (amount: string) => `Meta ${amount}`,
   missing: (amount: string) => `Faltam ${amount}`,
   reached: 'Meta alcançada',
-  movements: 'Movimentações',
-  noMovements: 'Nenhuma movimentação ainda.',
   loading: 'Carregando…',
-  loadError: 'Não foi possível carregar as movimentações.',
-  actions: 'Movimentar caixinha',
+  loadError: 'Não foi possível carregar o saldo.',
   errors: {
     name: 'Informe o nome.',
     amount: 'Informe o valor.',
     reason: 'Informe o motivo do resgate.',
+    date: 'Informe a data.',
+    future: 'A data não pode ser no futuro.',
+    beforeOpening: 'A data não pode ser anterior à criação da caixinha.',
     overBalance: (amount: string) => `O resgate não pode passar do saldo da caixinha (${amount}).`,
   },
 }
@@ -111,10 +122,16 @@ export type AccountFormValues = {
   openingBalanceCents: number
   /** Savings only; null = no goal. */
   goalCents: number | null
+  /** Only when the form was opened for the emergency fund (ADR-056). */
+  isEmergencyFund?: boolean
+  /** With it: the goal is the suggested one, so it keeps following it. */
+  followSuggestion?: boolean
 }
 
 type AccountFormSheetProps = {
   type: 'checking' | 'savings' | 'business'
+  /** A savings box for the emergency fund: starts with this name and goal, marked as the reserve. */
+  emergency?: { name: string; goalCents: number }
   busy?: boolean
   error?: string | null
   onSave: (values: AccountFormValues) => void
@@ -122,15 +139,16 @@ type AccountFormSheetProps = {
 }
 
 /** New checking account, Conta PJ or savings box. The opening balance is set once, here. */
-export function AccountFormSheet({ type, busy = false, error, onSave, onClose }: AccountFormSheetProps) {
+export function AccountFormSheet({ type, emergency, busy = false, error, onSave, onClose }: AccountFormSheetProps) {
   const savings = type === 'savings'
   const business = type === 'business'
   const title = savings ? text.newSavings : business ? text.newBusiness : text.newChecking
-  const [name, setName] = useState(savings ? '' : business ? text.businessName : text.checkingName)
+  const [name, setName] = useState(savings ? (emergency?.name ?? '') : business ? text.businessName : text.checkingName)
   const [bank, setBank] = useState('')
   const [opening, setOpening] = useState(0)
   const [negative, setNegative] = useState(false)
-  const [goal, setGoal] = useState(0)
+  const [goal, setGoal] = useState(emergency?.goalCents ?? 0)
+  const [isEmergencyFund, setIsEmergencyFund] = useState(true)
   const [nameError, setNameError] = useState<string>()
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -145,6 +163,7 @@ export function AccountFormSheet({ type, busy = false, error, onSave, onClose }:
       bank: bank.trim(),
       openingBalanceCents: negative && !savings ? -opening : opening,
       goalCents: savings && goal > 0 ? goal : null,
+      ...(emergency && { isEmergencyFund, followSuggestion: isEmergencyFund && goal === emergency.goalCents }),
     })
   }
 
@@ -172,6 +191,15 @@ export function AccountFormSheet({ type, busy = false, error, onSave, onClose }:
             <p className="field__help">{text.goalHelp}</p>
           </div>
         )}
+        {emergency && (
+          <div>
+            <label className="check">
+              <input type="checkbox" checked={isEmergencyFund} onChange={(event) => setIsEmergencyFund(event.target.checked)} />
+              {text.emergency}
+            </label>
+            {isEmergencyFund && <p className="field__help">{text.emergencyHelp}</p>}
+          </div>
+        )}
         <SaveError error={error} />
         <Button type="submit" block disabled={busy}>
           {text.save}
@@ -197,7 +225,7 @@ type AccountEditSheetProps = {
   account: Account
   busy?: boolean
   error?: string | null
-  onSave: (values: { name: string; bank: string; color: AccountColor }) => void
+  onSave: (values: { name: string; bank: string; color: AccountColor; followSuggestion?: boolean; noYield?: boolean }) => void
   onClose: () => void
 }
 
@@ -206,13 +234,22 @@ export function AccountEditSheet({ account, busy = false, error, onSave, onClose
   const [name, setName] = useState(account.name)
   const [bank, setBank] = useState(account.bank ?? '')
   const [color, setColor] = useState(accountColor(account, account.type))
+  const [follow, setFollow] = useState(Boolean(account.followSuggestion))
+  const [noYield, setNoYield] = useState(Boolean(account.noYield))
   const [nameError, setNameError] = useState<string>()
   const title = text.editTitles[account.type]
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setNameError(name.trim() ? undefined : text.errors.name)
-    if (name.trim()) onSave({ name: name.trim(), bank: bank.trim(), color })
+    if (!name.trim()) return
+    onSave({
+      name: name.trim(),
+      bank: bank.trim(),
+      color,
+      ...(account.isEmergencyFund && { followSuggestion: follow }),
+      ...(account.type === 'savings' && { noYield }),
+    })
   }
 
   return (
@@ -229,6 +266,24 @@ export function AccountEditSheet({ account, busy = false, error, onSave, onClose
           )}
         </Field>
         <ColorPicker value={color} onChange={setColor} />
+        {account.isEmergencyFund && (
+          <div>
+            <label className="check">
+              <input type="checkbox" checked={follow} onChange={(event) => setFollow(event.target.checked)} />
+              {text.follow}
+            </label>
+            <p className="field__help">{text.followHelp}</p>
+          </div>
+        )}
+        {account.type === 'savings' && (
+          <div>
+            <label className="check">
+              <input type="checkbox" checked={noYield} onChange={(event) => setNoYield(event.target.checked)} />
+              {text.noYield}
+            </label>
+            <p className="field__help">{text.noYieldHelp}</p>
+          </div>
+        )}
         <SaveError error={error} />
         <Button type="submit" block disabled={busy}>
           {text.save}
@@ -282,40 +337,214 @@ export function ReconcileSheet({ recordedCents, busy = false, error, onSave, onC
 
 // ---------------------------------------------------------------------------
 
-export type MovementAction = 'deposit' | 'yield' | 'withdraw'
+type RecordMode = 'deposit' | 'balance'
+export type { RecordMode }
 
-export type MovementValues = { amountCents: number; reason: string }
+export type DepositValues = { amountCents: number; date: string }
+export type BalanceValues = { balanceCents: number; date: string; allowLoss: boolean }
 
-type MovementSheetProps = {
-  action: MovementAction
+type RecordValueSheetProps = {
+  account: Account
+  /** The tab it opens on. */
+  mode: RecordMode
+  /** A deposit leaves the checking account, so it needs one. */
+  needsChecking?: string | null
+  busy?: boolean
+  error?: string | null
+  onDeposit: (values: DepositValues) => void
+  onUpdate: (values: BalanceValues) => void
+  onClose: () => void
+}
+
+/** "Registrar valor" of a savings box: "Depositar" or "Atualizar saldo". */
+export function RecordValueSheet({ account, mode: initial, needsChecking, busy = false, error, onDeposit, onUpdate, onClose }: RecordValueSheetProps) {
+  const [mode, setMode] = useState<RecordMode>(initial)
+  const title = text.recordTitle(account.name)
+  return (
+    <BottomSheet open title={title} onClose={onClose} action={<CancelButton onClose={onClose} />}>
+      <Tabs
+        label={text.recordTabs}
+        tabs={[
+          { value: 'deposit', label: text.deposit },
+          { value: 'balance', label: text.updateBalance },
+        ]}
+        value={mode}
+        onChange={setMode}
+      >
+        {mode === 'deposit' ? (
+          <DepositForm busy={busy} error={needsChecking ?? error} blocked={Boolean(needsChecking)} onSave={onDeposit} />
+        ) : (
+          <BalanceForm account={account} busy={busy} error={error} onSave={onUpdate} />
+        )}
+      </Tabs>
+    </BottomSheet>
+  )
+}
+
+function dateError(date: string, min?: string): string | undefined {
+  if (!date) return text.errors.date
+  if (date > localDate()) return text.errors.future
+  if (min && date < min) return text.errors.beforeOpening
+  return undefined
+}
+
+function DateField({ value, error, onChange }: { value: string; error?: string; onChange: (value: string) => void }) {
+  return (
+    <Field label={text.date} error={error}>
+      {(control) => (
+        <input {...control} className="input" type="date" max={localDate()} value={value} onChange={(event) => onChange(event.target.value)} />
+      )}
+    </Field>
+  )
+}
+
+type DepositFormProps = { busy: boolean; error?: string | null; blocked: boolean; onSave: (values: DepositValues) => void }
+
+function DepositForm({ busy, error, blocked, onSave }: DepositFormProps) {
+  const [amount, setAmount] = useState(0)
+  const [date, setDate] = useState(localDate)
+  const [errors, setErrors] = useState<{ amount?: string; date?: string }>({})
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const next = { amount: amount <= 0 ? text.errors.amount : undefined, date: dateError(date) }
+    setErrors(next)
+    if (!next.amount && !next.date && !blocked) onSave({ amountCents: amount, date })
+  }
+
+  return (
+    <form className="item-form" aria-label={text.deposit} noValidate onSubmit={handleSubmit}>
+      <p className="movement-note">{text.depositHelp}</p>
+      <div>
+        <AmountInput label={text.amount} value={amount} onChange={setAmount} autoFocus />
+        {errors.amount && (
+          <p className="field__error" role="alert">
+            {errors.amount}
+          </p>
+        )}
+      </div>
+      <DateField value={date} error={errors.date} onChange={setDate} />
+      <SaveError error={error} />
+      <Button type="submit" block disabled={busy}>
+        {text.deposit}
+      </Button>
+    </form>
+  )
+}
+
+type BalanceFormProps = { account: Account; busy: boolean; error?: string | null; onSave: (values: BalanceValues) => void }
+
+function BalanceForm({ account, busy, error, onSave }: BalanceFormProps) {
+  const money = useMoneyText()
+  // undefined = loading; null = failed
+  const [transactions, setTransactions] = useState<Transaction[] | null | undefined>(undefined)
+  // Null until typed: R$ 0,00 is a balance, an untouched field is not.
+  const [real, setReal] = useState<number | null>(null)
+  const [date, setDate] = useState(localDate)
+  const [confirming, setConfirming] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    listTransactions({ accountId: account.id }).then(
+      (loaded) => active && setTransactions(loaded),
+      () => active && setTransactions(null),
+    )
+    return () => {
+      active = false
+    }
+  }, [account.id])
+
+  const invalidDate = dateError(date, account.openingDate)
+  const recorded = transactions && !invalidDate ? balanceOn(account.openingBalanceCents, transactions, date) : null
+  const difference = recorded !== null && real !== null ? real - recorded : null
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (real === null || difference === null || difference === 0) return
+    if (difference < 0 && !confirming) {
+      setConfirming(true)
+      return
+    }
+    onSave({ balanceCents: real, date, allowLoss: difference < 0 })
+  }
+
+  return (
+    <form className="item-form" aria-label={text.updateBalance} noValidate onSubmit={handleSubmit}>
+      <AmountInput
+        label={text.currentBalance}
+        value={real ?? 0}
+        onChange={(cents) => {
+          setReal(cents)
+          setConfirming(false)
+        }}
+        autoFocus
+      />
+      <DateField
+        value={date}
+        error={invalidDate}
+        onChange={(value) => {
+          setDate(value)
+          setConfirming(false)
+        }}
+      />
+      {transactions === undefined && <p className="t-body tone-neutral">{text.loading}</p>}
+      {transactions === null && <SaveError error={text.loadError} />}
+      {recorded !== null && (
+        <p className="t-body num" aria-live="polite">
+          {text.appBalance(money(recorded))}
+          {difference !== null &&
+            ` · ${difference > 0 ? text.yield(money(difference, true)) : difference < 0 ? text.loss(money(difference)) : text.nothing}`}
+        </p>
+      )}
+      {difference !== null && difference < 0 && (
+        <div role="alert">
+          <p className="t-body tone-alert">{text.lower}</p>
+          <p className="field__help">{text.lowerHelp}</p>
+        </div>
+      )}
+      <SaveError error={error} />
+      <Button type="submit" block disabled={busy || difference === null || difference === 0}>
+        {confirming ? text.confirmLoss : text.save}
+      </Button>
+      {confirming && (
+        <Button variant="ghost" block onClick={() => setConfirming(false)}>
+          {text.back}
+        </Button>
+      )}
+    </form>
+  )
+}
+
+// ---------------------------------------------------------------------------
+
+type WithdrawSheetProps = {
   account: Account
   /** The box's current balance (a withdrawal cannot exceed it). */
   balanceCents: number
   busy?: boolean
   error?: string | null
-  onSave: (values: MovementValues) => void
+  onSave: (values: { amountCents: number; reason: string }) => void
   onClose: () => void
 }
 
-/** Depositar · Rendimento · Resgatar. A withdrawal needs a reason and is shown in clay. */
-export function MovementSheet({ action, account, balanceCents, busy = false, error, onSave, onClose }: MovementSheetProps) {
+/** "Resgatar": needs a reason and is shown in clay. */
+export function WithdrawSheet({ account, balanceCents, busy = false, error, onSave, onClose }: WithdrawSheetProps) {
   const money = useMoneyText()
   const [amount, setAmount] = useState(0)
   const [reason, setReason] = useState('')
   const [amountError, setAmountError] = useState<string>()
   const [reasonError, setReasonError] = useState<string>()
-  const withdraw = action === 'withdraw'
-  const title = text.titles[action](account.name)
+  const title = text.withdrawTitle(account.name)
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const badAmount =
       amount <= 0
         ? text.errors.amount
-        : withdraw && amount > balanceCents
+        : amount > balanceCents
           ? text.errors.overBalance(money(Math.max(balanceCents, 0)))
           : undefined
-    const badReason = withdraw && !reason.trim() ? text.errors.reason : undefined
+    const badReason = !reason.trim() ? text.errors.reason : undefined
     setAmountError(badAmount)
     setReasonError(badReason)
     if (badAmount || badReason) return
@@ -325,7 +554,7 @@ export function MovementSheet({ action, account, balanceCents, busy = false, err
   return (
     <BottomSheet open title={title} onClose={onClose} action={<CancelButton onClose={onClose} />}>
       <form className="item-form" aria-label={title} noValidate onSubmit={handleSubmit}>
-        <p className={withdraw ? 'movement-note movement-note--alert' : 'movement-note'}>{text.helps[action]}</p>
+        <p className="movement-note movement-note--alert">{text.withdrawHelp}</p>
         <div>
           <AmountInput label={text.amount} value={amount} onChange={setAmount} autoFocus />
           {amountError && (
@@ -334,16 +563,14 @@ export function MovementSheet({ action, account, balanceCents, busy = false, err
             </p>
           )}
         </div>
-        {withdraw && (
-          <Field label={text.reason} help={text.reasonHelp} error={reasonError}>
-            {(control) => (
-              <input {...control} className="input" autoComplete="off" value={reason} onChange={(event) => setReason(event.target.value)} />
-            )}
-          </Field>
-        )}
+        <Field label={text.reason} help={text.reasonHelp} error={reasonError}>
+          {(control) => (
+            <input {...control} className="input" autoComplete="off" value={reason} onChange={(event) => setReason(event.target.value)} />
+          )}
+        </Field>
         <SaveError error={error} />
         <Button type="submit" block disabled={busy}>
-          {text.submit[action]}
+          {text.withdraw}
         </Button>
       </form>
     </BottomSheet>
@@ -351,69 +578,6 @@ export function MovementSheet({ action, account, balanceCents, busy = false, err
 }
 
 // ---------------------------------------------------------------------------
-
-type SavingsDetailSheetProps = {
-  account: Account
-  balanceCents: number
-  onAction: (action: MovementAction) => void
-  onClose: () => void
-}
-
-type Movements = { accountId: string; transactions: Transaction[] | null }
-
-/** A savings box: balance, goal, Depositar · Rendimento · Resgatar and its movements. */
-export function SavingsDetailSheet({ account, balanceCents, onAction, onClose }: SavingsDetailSheetProps) {
-  const [loaded, setLoaded] = useState<Movements | null>(null)
-
-  useEffect(() => {
-    let active = true
-    listTransactions({ accountId: account.id }).then(
-      (transactions) => active && setLoaded({ accountId: account.id, transactions }),
-      () => active && setLoaded({ accountId: account.id, transactions: null }),
-    )
-    return () => {
-      active = false
-    }
-  }, [account.id])
-
-  const movements = loaded?.accountId === account.id ? loaded.transactions : undefined
-
-  return (
-    <BottomSheet open title={account.name} onClose={onClose} action={<CancelButton onClose={onClose} />}>
-      <div className="item-form">
-        <div>
-          <p className="stat__label">{account.bank ? `${text.balance} · ${account.bank}` : text.balance}</p>
-          <p className={balanceCents < 0 ? 'stat__amount stat__amount--negative' : 'stat__amount'}><Money cents={balanceCents} /></p>
-        </div>
-        {account.goalCents !== null && <GoalBar balanceCents={balanceCents} goalCents={account.goalCents} />}
-        <div className="account-actions" role="group" aria-label={text.actions}>
-          {(['deposit', 'yield', 'withdraw'] as const).map((action) => (
-            <Button
-              key={action}
-              variant="secondary"
-              className={action === 'withdraw' ? 'btn--danger' : undefined}
-              onClick={() => onAction(action)}
-            >
-              {text.actionLabels[action]}
-            </Button>
-          ))}
-        </div>
-        <h3 className="block__title">{text.movements}</h3>
-        {movements === undefined ? (
-          <p className="t-body tone-neutral">{text.loading}</p>
-        ) : movements === null ? (
-          <p className="field__error" role="alert">
-            {text.loadError}
-          </p>
-        ) : movements.length === 0 ? (
-          <p className="card__empty">{text.noMovements}</p>
-        ) : (
-          <TransactionList transactions={movements} accountType="savings" label={`${text.movements}: ${account.name}`} />
-        )}
-      </div>
-    </BottomSheet>
-  )
-}
 
 /** Goal progress of a savings box: bar + what is missing (or "Meta alcançada"). */
 export function GoalBar({ balanceCents, goalCents }: { balanceCents: number; goalCents: number }) {

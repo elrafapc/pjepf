@@ -1,4 +1,4 @@
-// RLS check (T04, T05, T14b, T09b, T16c, T16d, T16f, T16e, T16h): proves a signed-in user outside a household can neither read nor change
+// RLS check (T04, T05, T14b, T09b, T16c, T16d, T16f, T16e, T16h, P-9): proves a signed-in user outside a household can neither read nor change
 // it or any of its finance rows, while members can.
 // Run: npm run rls-check   (needs VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY and
 // SUPABASE_SECRET_KEY in .env.local; migrations already pushed).
@@ -762,6 +762,74 @@ async function checkBusinessAccount(
 }
 
 /**
+ * P-9 (ADR-056): one emergency fund per household, on a savings box only, and the months to cover;
+ * nobody outside the household marks a box or changes the months.
+ */
+async function checkEmergencyFund(
+  hid: string,
+  asInsider: SupabaseClient,
+  asOutsider: SupabaseClient,
+  asNeighbor: SupabaseClient,
+  neighborHid: string,
+) {
+  const CHECK_VIOLATION = '23514'
+  const box = (household: string, marked: boolean) => ({
+    household_id: household,
+    type: 'savings',
+    name: 'RLS check reserve',
+    is_emergency_fund: marked,
+  })
+  const plain = await asInsider.from('accounts').insert(box(hid, false)).select('id').single()
+  check('emergency fund: insider creates a savings box (fixture)', !plain.error, plain)
+  if (plain.error) throw new Error('Cannot continue without the savings box fixture')
+  const boxId = plain.data.id as string
+
+  for (const [who, client] of [['outsider', asOutsider], ['neighbor', asNeighbor]] as const) {
+    const mark = await client.from('accounts').update({ is_emergency_fund: true }).eq('id', boxId).select('id')
+    check(`emergency fund: ${who} cannot mark the insider's box`, Boolean(mark.error) || mark.data?.length === 0, mark)
+    const months = await client.from('households').update({ emergency_fund_months: 3 }).eq('id', hid).select('id')
+    check(`emergency fund: ${who} cannot change the household's months`, Boolean(months.error) || months.data?.length === 0, months)
+  }
+
+  const mark = await asInsider.from('accounts').update({ is_emergency_fund: true }).eq('id', boxId).select('id')
+  check('emergency fund: insider marks the box', !mark.error && mark.data?.length === 1, mark)
+  const second = await asInsider.from('accounts').insert(box(hid, true))
+  check('emergency fund: a second one in the household is refused', second.error?.code === UNIQUE_VIOLATION, second)
+  const another = await asNeighbor.from('accounts').insert(box(neighborHid, true))
+  check("emergency fund: the neighbor's household may have its own", !another.error, another)
+  const wrongType = await asInsider
+    .from('accounts')
+    .update({ is_emergency_fund: true })
+    .eq('household_id', hid)
+    .eq('type', 'checking')
+    .select('id')
+  check('emergency fund: only a savings box can be one', wrongType.error?.code === CHECK_VIOLATION, wrongType)
+
+  const months = await asInsider.from('households').update({ emergency_fund_months: 6 }).eq('id', hid).select('emergency_fund_months')
+  check('emergency fund: insider picks the months to cover', !months.error && months.data?.[0]?.emergency_fund_months === 6, months)
+  const invalid = await asInsider.from('households').update({ emergency_fund_months: 4 }).eq('id', hid)
+  check('emergency fund: months other than 3, 6 or 12 are refused', invalid.error?.code === CHECK_VIOLATION, invalid)
+
+  // 0019: follow_suggestion, no_yield and the suggestion last seen.
+  for (const [who, client] of [['outsider', asOutsider], ['neighbor', asNeighbor]] as const) {
+    const flags = await client.from('accounts').update({ follow_suggestion: true, no_yield: true }).eq('id', boxId).select('id')
+    check(`emergency fund: ${who} cannot change the box's flags`, Boolean(flags.error) || flags.data?.length === 0, flags)
+    const seen = await client.from('households').update({ last_notified_suggestion: 1 }).eq('id', hid).select('id')
+    check(`emergency fund: ${who} cannot change what the household saw`, Boolean(seen.error) || seen.data?.length === 0, seen)
+  }
+  const flags = await asInsider.from('accounts').update({ follow_suggestion: true, no_yield: true }).eq('id', boxId).select('id')
+  check('emergency fund: insider sets both flags', !flags.error && flags.data?.length === 1, flags)
+  const seen = await asInsider
+    .from('households')
+    .update({ last_notified_suggestion: 100_000, last_notified_at: new Date().toISOString(), last_notified_months: 6 })
+    .eq('id', hid)
+    .select('id')
+  check('emergency fund: insider records the suggestion seen', !seen.error && seen.data?.length === 1, seen)
+  const following = await asInsider.from('accounts').update({ follow_suggestion: true }).eq('household_id', hid).eq('type', 'checking')
+  check('emergency fund: only the reserve follows the suggestion', following.error?.code === CHECK_VIOLATION, following)
+}
+
+/**
  * T16f (ADR-050): onboarding. A fresh household starts not set up; finish_onboarding is refused to
  * anyone outside it; "Fazer depois" only flags it; the full set-up writes the plan, the missing
  * accounts and the income items once, keeps an account that already existed, and refuses a second
@@ -1234,6 +1302,7 @@ async function run() {
     const asNeighbor = await signInAs(neighbor)
     await checkFinanceTables(hid, asInsider, asOutsider, anon, asNeighbor, neighborHid)
     await checkBusinessAccount(hid, asInsider, asOutsider, asNeighbor, neighborHid)
+    await checkEmergencyFund(hid, asInsider, asOutsider, asNeighbor, neighborHid)
     await checkOnboarding({ outsider: asOutsider, anonymous: anon, neighbor: asNeighbor }, users, householdIds)
     await checkAccessPeriods({ outsider: asOutsider, anonymous: anon }, users, householdIds)
     await checkFeedback({ outsider: asOutsider, anonymous: anon }, users, householdIds)

@@ -90,6 +90,7 @@ data/          spreadsheet and CSVs (not in Git)
 |---|---|
 | checking account | conta corrente |
 | savings box | caixinha |
+| emergency fund | fundo de emergência / reserva de emergência |
 | business (CNPJ) | CNPJ |
 | owner's salary | pró-labore |
 | net profit | saldo final |

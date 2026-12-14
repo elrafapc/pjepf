@@ -155,3 +155,44 @@ describe('0017_feedback', () => {
     }
   })
 })
+
+// Migration 0018 (emergency fund, ADR-056): one marked savings box per household; no existing row
+// is changed.
+const emergency = readFileSync(resolve('supabase/migrations/0018_emergency_fund.sql'), 'utf8')
+  .replace(/--.*$/gm, '')
+  .replace(/\s+/g, ' ')
+  .toLowerCase()
+
+describe('0018_emergency_fund', () => {
+  it('allows one emergency fund per household, on a savings box only', () => {
+    expect(emergency).toContain('add column is_emergency_fund boolean not null default false')
+    expect(emergency).toContain("check (not is_emergency_fund or type = 'savings')")
+    expect(emergency).toMatch(/create unique index \w+ on public\.accounts \(household_id\) where is_emergency_fund;/)
+  })
+
+  it('accepts the same months as the app and changes no row', async () => {
+    const { COVERAGE_OPTIONS } = await import('../src/domain/emergencyFund.ts')
+    expect(emergency).toContain(`emergency_fund_months in (${COVERAGE_OPTIONS.join(', ')})`)
+    expect(emergency).not.toMatch(/\b(update|insert|delete|drop|truncate)\b/)
+  })
+})
+
+// Migration 0019 (P-9 additions): columns only, each limited to the accounts it makes sense on.
+const reminders = readFileSync(resolve('supabase/migrations/0019_fund_follow_and_reminders.sql'), 'utf8')
+  .replace(/--.*$/gm, '')
+  .replace(/\s+/g, ' ')
+  .toLowerCase()
+
+describe('0019_fund_follow_and_reminders', () => {
+  it('only an emergency fund follows the suggestion, only a savings box "não rende"', () => {
+    expect(reminders).toContain('check (not follow_suggestion or is_emergency_fund)')
+    expect(reminders).toContain("check (not no_yield or type = 'savings')")
+  })
+
+  it('adds the baseline of the notice and changes no row', () => {
+    for (const column of ['last_notified_suggestion', 'last_notified_at', 'last_notified_months']) {
+      expect(reminders).toContain(`add column ${column} `)
+    }
+    expect(reminders).not.toMatch(/\b(update|insert|delete|drop|truncate)\b/)
+  })
+})

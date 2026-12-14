@@ -12,6 +12,7 @@ const text = {
   transferOut: 'Transferência enviada',
   transferIn: 'Transferência recebida',
   yield: 'Rendimento',
+  loss: 'Ajuste negativo (perda ou taxa)',
   withdrawal: 'Resgate',
   unidentified: 'Não identificado',
   statement: 'Parcelas anteriores',
@@ -39,7 +40,7 @@ function labelFor(transaction: Transaction, accountType: AccountType): string {
       if (accountType === 'savings' && transaction.amountCents > 0) return text.deposit
       return transaction.amountCents < 0 ? text.transferOut : text.transferIn
     case 'yield':
-      return text.yield
+      return transaction.amountCents < 0 ? text.loss : text.yield
     case 'withdrawal':
       return text.withdrawal
     case 'adjustment':

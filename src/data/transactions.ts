@@ -4,13 +4,13 @@
 //
 // Savings-box movements (SCREENS.md §4):
 //   deposit     checking −X (transfer) → savings +X (transfer)
-//   yield       savings +X (yield)
+//   yield       savings ±X (yield): "Atualizar saldo", the difference to the balance the bank shows
 //   withdrawal  savings −X (withdrawal, reason required) → checking +X (transfer, same reason)
 // Reconciliation (ADR-009): an adjustment for the difference, shown as "não identificado".
 // Plan items settled from the month (ADR-017, ADR-018, ADR-031) are income or expenses on checking
 // or the business account, or, for the owner's salary, a transfer business → checking.
 
-import { balance, reconciliationAdjustment, transactionOrigin } from '../domain/balances.ts'
+import { balance, balanceOn, reconciliationAdjustment, transactionOrigin } from '../domain/balances.ts'
 import { monthOf, type Month } from '../domain/month.ts'
 import { getAccount, type Account } from './accounts.ts'
 import { getClient } from './client.ts'
@@ -287,17 +287,29 @@ export async function deposit(
   ])
 }
 
-/** Savings-box yield. */
-export async function recordYield(savings: Account, { amountCents, date = localDate() }: Movement): Promise<Transaction> {
+/**
+ * "Atualizar saldo" of a savings box: records what is missing to reach the balance the bank shows on
+ * `date` as a yield, never income, spending or a deposit. A lower balance is a negative one (a loss
+ * or fee) and needs `allowLoss`. Returns null when they already match.
+ */
+export async function updateSavingsBalance(
+  savings: Account,
+  { balanceCents, date = localDate(), allowLoss = false }: { balanceCents: number; date?: string; allowLoss?: boolean },
+): Promise<Transaction | null> {
   requireType(savings, 'savings', 'Account')
-  assertPositiveCents(amountCents)
+  if (!Number.isSafeInteger(balanceCents) || balanceCents < 0) throw new Error(`Invalid balance: ${balanceCents}`)
   assertDate(date)
+  if (date > localDate() || date < savings.openingDate) throw new Error(`Invalid balance date: ${date}`)
+  const transactions = await listTransactions({ accountId: savings.id })
+  const difference = balanceCents - balanceOn(savings.openingBalanceCents, transactions, date)
+  if (difference === 0) return null
+  if (difference < 0 && !allowLoss) throw new Error('A lower balance needs to be confirmed')
   return insertOne({
     household_id: savings.householdId,
     account_id: savings.id,
     date,
     competence_month: monthOf(date),
-    amount_cents: amountCents,
+    amount_cents: difference,
     type: 'yield',
   })
 }

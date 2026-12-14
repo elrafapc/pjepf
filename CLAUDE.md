@@ -54,5 +54,6 @@ Household finance manager (2 users, same view): business income, checking accoun
 ## Workflow
 - Backlog: @TASKS.md · Decisions: @DECISIONS.md (record new ones there)
 - When done: `npm run validate` and check the task in TASKS.md.
+- Every task must state whether the feature creates notification items (what, when, interval, snooze, registry source) or explicitly "none". Never notify without an interval and a snooze. The registry is `NOTICE_SOURCES` in `src/components/notices.ts`.
 - Any change to a business rule or screen must update docs/GUIDE.md in the same commit, written for non-technical users (no code references).
 - No PR or commit checklist exists in the repo; if one is added, include this line in it.

@@ -24,7 +24,7 @@ export function NotificationCenter({ version = 0 }: { version?: number }) {
   const [open, setOpen] = useState(false)
   // Opening the panel reads again: something may have been done on the screen without leaving it.
   const [opened, setOpened] = useState(0)
-  const notices = useNotices(`${key}:${version}:${opened}`)
+  const notices = useNotices(`${key}:${version}:${opened}`, opened)
   // Until the user's dismissals load, nothing counts, so a snoozed item never flashes.
   const visible = dismissals
     ? notices.filter((notice) => !dismissals.has(dismissedId(notice)) && !dismissals.isSnoozed(notice.id))

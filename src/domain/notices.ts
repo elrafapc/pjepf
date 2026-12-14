@@ -6,7 +6,7 @@ export const SNOOZE_DAYS = 7
 const prefix = (noticeId: string) => `snooze:${noticeId}@`
 
 /** `day` ('YYYY-MM-DD') plus a number of calendar days. */
-function addDays(day: string, days: number): string {
+export function addDays(day: string, days: number): string {
   const [year, month, date] = day.split('-').map(Number)
   return new Date(Date.UTC(year!, month! - 1, date! + days)).toISOString().slice(0, 10)
 }

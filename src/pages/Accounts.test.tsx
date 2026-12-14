@@ -4,13 +4,29 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Account } from '../data/accounts.ts'
 import type { Transaction } from '../data/transactions.ts'
 import { addMonths, currentMonth, monthLabel } from '../domain/month.ts'
+import { HideValuesProvider, HideValuesToggle } from '../ui/HideValues.tsx'
 
-const accountsApi = vi.hoisted(() => ({ listAccounts: vi.fn(), createAccount: vi.fn(), updateAccount: vi.fn() }))
+const accountsApi = vi.hoisted(() => ({
+  listAccounts: vi.fn(),
+  createAccount: vi.fn(),
+  updateAccount: vi.fn(),
+  markEmergencyFund: vi.fn(),
+  updateGoal: vi.fn(),
+}))
+const emergencyApi = vi.hoisted(() => ({
+  syncEmergencyFund: vi.fn(),
+  markSuggestionSeen: vi.fn(),
+  saveCoverage: vi.fn(),
+  withFollowedGoal: async <T,>(accounts: T) => accounts,
+}))
+vi.mock('../data/emergencyFund.ts', () => emergencyApi)
+const yieldsApi = vi.hoisted(() => ({ listLastYieldDates: vi.fn() }))
+vi.mock('../data/yields.ts', () => yieldsApi)
 const txApi = vi.hoisted(() => ({
   listMovements: vi.fn(),
   listTransactions: vi.fn(),
   deposit: vi.fn(),
-  recordYield: vi.fn(),
+  updateSavingsBalance: vi.fn(),
   withdraw: vi.fn(),
   reconcile: vi.fn(),
   updateManualTransaction: vi.fn(),
@@ -106,6 +122,7 @@ async function expand(name: string) {
 beforeEach(() => {
   vi.clearAllMocks()
   sessionStorage.clear()
+  yieldsApi.listLastYieldDates.mockResolvedValue(new Map())
   accountsApi.updateAccount.mockResolvedValue({})
   getCurrentHousehold.mockResolvedValue(household)
   getIncomeProfile.mockResolvedValue(null)
@@ -117,7 +134,7 @@ beforeEach(() => {
     accountsApi.createAccount,
     cardsApi.createCard,
     txApi.deposit,
-    txApi.recordYield,
+    txApi.updateSavingsBalance,
     txApi.withdraw,
     txApi.reconcile,
     txApi.updateManualTransaction,
@@ -294,49 +311,123 @@ describe('Accounts', () => {
     })
   })
 
-  it('opens a savings box, lists its movements and deposits from checking', async () => {
+  const record = async () => {
+    fireEvent.click(await screen.findByRole('button', { name: 'Registrar valor em Reserva' }))
+    return within(screen.getByRole('dialog', { name: 'Registrar valor em Reserva' }))
+  }
+
+  it('the box card offers "Registrar valor" and "Resgatar", and its statement shows yields and losses', async () => {
     txApi.listTransactions.mockImplementation(async (filter: { accountId: string; from?: string }) =>
       filter.accountId === 'box-1'
         ? [
             transaction({ id: 'w', accountId: 'box-1', type: 'withdrawal', amountCents: -1_000, description: 'Conserto' }),
+            transaction({ id: 'y', accountId: 'box-1', type: 'yield', amountCents: 300, description: null }),
+            transaction({ id: 'l', accountId: 'box-1', type: 'yield', amountCents: -200, description: null }),
             transaction({ id: 'd', accountId: 'box-1', type: 'transfer', amountCents: 6_000, description: null }),
           ]
         : [],
     )
     renderAccounts()
-    fireEvent.click(await screen.findByRole('button', { name: 'Ver movimentos de Reserva' }))
-    const detail = within(screen.getByRole('dialog', { name: 'Reserva' }))
-    const movements = within(await detail.findByRole('list', { name: 'Movimentações: Reserva' }))
-    const [withdrawal, depositRow] = movements.getAllByRole('listitem')
-    // A withdrawal is highlighted: clay row, "Resgate" badge and its reason
+    expect(await screen.findByRole('button', { name: 'Registrar valor em Reserva' })).toHaveTextContent('Registrar valor')
+    expect(screen.getByRole('button', { name: 'Resgatar de Reserva' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Ver movimentos/ })).not.toBeInTheDocument()
+    await expand('Reserva')
+    const list = within(screen.getByRole('list', { name: `Reserva · Extrato de ${monthLabel(currentMonth())}` }))
+    const [withdrawal, yielded, loss, depositRow] = list.getAllByRole('listitem')
     expect(withdrawal).toHaveClass('tx-row--alert')
-    expect(within(withdrawal!).getAllByText('Resgate')).toHaveLength(2)
-    expect(within(withdrawal!).getByText('· Conserto')).toBeInTheDocument()
+    expect(within(yielded!).getByText('Rendimento')).toBeInTheDocument()
+    expect(within(loss!).getByText('Ajuste negativo (perda ou taxa)')).toBeInTheDocument()
     expect(within(depositRow!).getByText('Depósito')).toBeInTheDocument()
-
-    fireEvent.click(detail.getByRole('button', { name: 'Depositar' }))
-    const sheet = within(screen.getByRole('dialog', { name: 'Depositar em Reserva' }))
-    fireEvent.click(sheet.getByRole('button', { name: 'Depositar' }))
-    expect(sheet.getByText('Informe o valor.')).toBeInTheDocument()
-    fireEvent.change(sheet.getByLabelText('Valor'), { target: { value: '10000' } })
-    fireEvent.click(sheet.getByRole('button', { name: 'Depositar' }))
-    await waitFor(() => expect(txApi.deposit).toHaveBeenCalledWith(checking, box, { amountCents: 10_000 }))
   })
 
-  it('records a yield', async () => {
+  it('shows "Saldo conferido em" only for a box already checked', async () => {
+    yieldsApi.listLastYieldDates.mockResolvedValue(new Map([['box-1', '2026-12-08']]))
+    setData([checking, box, account({ id: 'box-2', type: 'savings', name: 'Viagem' })])
     renderAccounts()
-    fireEvent.click(await screen.findByRole('button', { name: 'Ver movimentos de Reserva' }))
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Rendimento' }))
-    const sheet = within(screen.getByRole('dialog', { name: 'Rendimento de Reserva' }))
-    fireEvent.change(sheet.getByLabelText('Valor'), { target: { value: '123' } })
-    fireEvent.click(sheet.getByRole('button', { name: 'Registrar rendimento' }))
-    await waitFor(() => expect(txApi.recordYield).toHaveBeenCalledWith(box, { amountCents: 123 }))
+    expect(within(await screen.findByRole('region', { name: 'Reserva' })).getByText('Saldo conferido em 08/12')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Viagem' })).queryByText(/Saldo conferido/)).not.toBeInTheDocument()
+  })
+
+  it('deposits from checking on the date chosen', async () => {
+    renderAccounts()
+    const sheet = await record()
+    expect(sheet.getByRole('tab', { name: 'Depositar' })).toHaveAttribute('aria-selected', 'true')
+    fireEvent.click(sheet.getByRole('button', { name: 'Depositar' }))
+    expect(sheet.getByText('Informe o valor.')).toBeInTheDocument()
+    expect(sheet.getByLabelText('Data')).toHaveValue('2026-12-09')
+    fireEvent.change(sheet.getByLabelText('Valor'), { target: { value: '10000' } })
+    fireEvent.change(sheet.getByLabelText('Data'), { target: { value: '2026-12-10' } })
+    fireEvent.click(sheet.getByRole('button', { name: 'Depositar' }))
+    expect(sheet.getByText('A data não pode ser no futuro.')).toBeInTheDocument()
+    fireEvent.change(sheet.getByLabelText('Data'), { target: { value: '2026-12-08' } })
+    fireEvent.click(sheet.getByRole('button', { name: 'Depositar' }))
+    await waitFor(() => expect(txApi.deposit).toHaveBeenCalledWith(checking, box, { amountCents: 10_000, date: '2026-12-08' }))
+  })
+
+  describe('"Atualizar saldo" (the box holds R$ 250,00)', () => {
+    const balanceField = 'Saldo atual (como aparece no banco ou na corretora)'
+    async function open() {
+      // The box's history: what the page's balance is made of.
+      txApi.listTransactions.mockImplementation(async (filter: { accountId: string; from?: string }) =>
+        filter.accountId === 'box-1' && !filter.from
+          ? [transaction({ id: 'd', accountId: 'box-1', type: 'transfer', amountCents: 5_000, date: '2026-12-02' })]
+          : [],
+      )
+      renderAccounts()
+      const sheet = await record()
+      fireEvent.click(sheet.getByRole('tab', { name: 'Atualizar saldo' }))
+      await sheet.findByText('Saldo no app: R$ 250,00')
+      return sheet
+    }
+    const type = (sheet: Awaited<ReturnType<typeof open>>, value: string) =>
+      fireEvent.change(sheet.getByLabelText(balanceField), { target: { value } })
+
+    it('previews and saves a yield, in cents', async () => {
+      const sheet = await open()
+      expect(sheet.getByRole('button', { name: 'Salvar' })).toBeDisabled()
+      type(sheet, '25001')
+      expect(sheet.getByText('Saldo no app: R$ 250,00 · Rendimento: +R$ 0,01')).toBeInTheDocument()
+      fireEvent.click(sheet.getByRole('button', { name: 'Salvar' }))
+      await waitFor(() =>
+        expect(txApi.updateSavingsBalance).toHaveBeenCalledWith(box, { balanceCents: 25_001, date: '2026-12-09', allowLoss: false }),
+      )
+    })
+
+    it('compares with the balance on the date chosen', async () => {
+      const sheet = await open()
+      fireEvent.change(sheet.getByLabelText('Data'), { target: { value: '2026-12-01' } })
+      type(sheet, '20500')
+      expect(sheet.getByText('Saldo no app: R$ 200,00 · Rendimento: +R$ 5,00')).toBeInTheDocument()
+    })
+
+    it('saves nothing when they match', async () => {
+      const sheet = await open()
+      type(sheet, '25000')
+      expect(sheet.getByText('Saldo no app: R$ 250,00 · Nada a registrar')).toBeInTheDocument()
+      expect(sheet.getByRole('button', { name: 'Salvar' })).toBeDisabled()
+      fireEvent.submit(sheet.getByRole('form', { name: 'Atualizar saldo' }))
+      expect(txApi.updateSavingsBalance).not.toHaveBeenCalled()
+    })
+
+    it('warns about a lower balance and saves only after confirming', async () => {
+      const sheet = await open()
+      type(sheet, '24000')
+      expect(sheet.getByText('Saldo no app: R$ 250,00 · Ajuste negativo: −R$ 10,00')).toBeInTheDocument()
+      expect(sheet.getByRole('alert')).toHaveTextContent('O saldo informado é menor que o do app')
+      fireEvent.click(sheet.getByRole('button', { name: 'Salvar' }))
+      expect(txApi.updateSavingsBalance).not.toHaveBeenCalled()
+      fireEvent.click(sheet.getByRole('button', { name: 'Voltar' }))
+      fireEvent.click(sheet.getByRole('button', { name: 'Salvar' }))
+      fireEvent.click(sheet.getByRole('button', { name: 'Confirmar ajuste negativo' }))
+      await waitFor(() =>
+        expect(txApi.updateSavingsBalance).toHaveBeenCalledWith(box, { balanceCents: 24_000, date: '2026-12-09', allowLoss: true }),
+      )
+    })
   })
 
   it('a withdrawal requires a reason and cannot exceed the balance', async () => {
     renderAccounts()
-    fireEvent.click(await screen.findByRole('button', { name: 'Ver movimentos de Reserva' }))
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Resgatar' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Resgatar de Reserva' }))
     const sheet = within(screen.getByRole('dialog', { name: 'Resgatar de Reserva' }))
     expect(sheet.getByText(/fica destacado no extrato/)).toHaveClass('movement-note--alert')
 
@@ -368,8 +459,7 @@ describe('Accounts', () => {
   it('asks for the checking account before a deposit when there is none', async () => {
     setData([box])
     renderAccounts()
-    fireEvent.click(await screen.findByRole('button', { name: 'Ver movimentos de Reserva' }))
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Depositar' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Registrar valor em Reserva' }))
     expect(within(screen.getByRole('dialog')).getByRole('alert')).toHaveTextContent('Cadastre a conta corrente antes')
   })
 
@@ -668,3 +758,186 @@ describe('salary-only profile (ADR-051)', () => {
     expect(await screen.findByRole('region', { name: 'Conta PJ' })).toBeInTheDocument()
   })
 })
+
+describe('Fundo de emergência (P-9)', () => {
+  const fund = (extra: object) => ({
+    pastCost: { cents: 0, months: 0 },
+    profile: null,
+    coverage: null,
+    lastNotified: null,
+    months: 6,
+    suggestionCents: 3_020_000,
+    box: null,
+    goalUpdated: false,
+    ...extra,
+  })
+  const reserve = { ...box, isEmergencyFund: true }
+
+  beforeEach(() => {
+    emergencyApi.syncEmergencyFund.mockReset()
+    emergencyApi.syncEmergencyFund.mockResolvedValue(fund({ cost: { cents: 502_501, months: 4 }, profile: 'clt' }))
+    emergencyApi.markSuggestionSeen.mockReset()
+    emergencyApi.markSuggestionSeen.mockResolvedValue(undefined)
+    emergencyApi.saveCoverage.mockResolvedValue(undefined)
+    accountsApi.markEmergencyFund.mockResolvedValue({})
+    accountsApi.updateGoal.mockResolvedValue({})
+  })
+
+  async function openSheet() {
+    fireEvent.click(await screen.findByRole('button', { name: 'Fundo de emergência' }))
+    const sheet = within(screen.getByRole('dialog', { name: 'Fundo de emergência' }))
+    await sheet.findByRole('radiogroup', { name: 'Meses para cobrir' })
+    return sheet
+  }
+
+  it('without boxes: explains, suggests, and opens the new box form prefilled and editable', async () => {
+    setData([checking])
+    renderAccounts()
+    const sheet = await openSheet()
+    expect(sheet.getByText(/perda de renda.*não no que você ganha/)).toBeInTheDocument()
+    expect(sheet.getByText('Seu custo mensal: R$ 5.025,01 (mediana de 4 meses)')).toBeInTheDocument()
+    expect(sheet.getByRole('radio', { name: '6 meses' })).toBeChecked()
+    expect(sheet.getByText('Recomendado: 6 meses, porque você é CLT.')).toBeInTheDocument()
+    expect(sheet.getByText('Sugestão: R$ 30.200,00')).toBeInTheDocument()
+    expect(sheet.queryByRole('button', { name: 'Usar uma caixinha que já tenho' })).not.toBeInTheDocument()
+
+    fireEvent.click(sheet.getByRole('button', { name: 'Criar caixinha de reserva' }))
+    const form = within(screen.getByRole('dialog', { name: 'Nova caixinha' }))
+    expect(form.getByLabelText('Nome')).toHaveValue('Reserva de emergência')
+    expect(form.getByLabelText('Meta')).toHaveValue('R$ 30.200,00')
+    expect(form.getByRole('checkbox', { name: /reserva de emergência/ })).toBeChecked()
+    fireEvent.change(form.getByLabelText('Nome'), { target: { value: 'Imprevistos' } })
+    fireEvent.click(form.getByRole('button', { name: 'Salvar' }))
+    await waitFor(() =>
+      expect(accountsApi.createAccount).toHaveBeenCalledWith(household.id, {
+        type: 'savings',
+        name: 'Imprevistos',
+        bank: '',
+        openingBalanceCents: 0,
+        goalCents: 3_020_000,
+        isEmergencyFund: true,
+        followSuggestion: true,
+      }),
+    )
+  })
+
+  it('saves the months picked and updates the suggestion', async () => {
+    emergencyApi.syncEmergencyFund.mockResolvedValue(fund({ cost: { cents: 100_000, months: 0 }, profile: 'both' }))
+    renderAccounts()
+    const sheet = await openSheet()
+    expect(sheet.getByText('Seu custo mensal: R$ 1.000,00 (baseado no plano deste mês)')).toBeInTheDocument()
+    expect(sheet.getByText('Recomendado: 12 meses, porque sua renda vem do CNPJ.')).toBeInTheDocument()
+    fireEvent.click(sheet.getByRole('radio', { name: '3 meses' }))
+    expect(sheet.getByText('Sugestão: R$ 3.000,00')).toBeInTheDocument()
+    await waitFor(() => expect(emergencyApi.saveCoverage).toHaveBeenCalledWith(household.id, 3))
+  })
+
+  it('goes back to the saved months when saving fails', async () => {
+    emergencyApi.saveCoverage.mockRejectedValue(new Error('boom'))
+    renderAccounts()
+    const sheet = await openSheet()
+    fireEvent.click(sheet.getByRole('radio', { name: '12 meses' }))
+    expect(await sheet.findByRole('alert')).toHaveTextContent('Não foi possível salvar os meses')
+    expect(sheet.getByRole('radio', { name: '6 meses' })).toBeChecked()
+  })
+
+  it('marks a box the household already has', async () => {
+    const trip = account({ id: 'box-2', type: 'savings', name: 'Viagem' })
+    setData([checking, box, trip])
+    renderAccounts()
+    const sheet = await openSheet()
+    fireEvent.click(sheet.getByRole('button', { name: 'Usar uma caixinha que já tenho' }))
+    fireEvent.change(sheet.getByLabelText('Qual caixinha é a sua reserva?'), { target: { value: 'box-2' } })
+    fireEvent.click(sheet.getByRole('button', { name: 'Usar esta caixinha' }))
+    await waitFor(() => expect(accountsApi.markEmergencyFund).toHaveBeenCalledWith(trip))
+  })
+
+  it('with a marked box: shows what is saved and adjusts its goal, offering no second one', async () => {
+    setData([checking, reserve], [{ accountId: 'box-1', amountCents: 735_000 }])
+    renderAccounts()
+    expect(within(await screen.findByRole('region', { name: 'Reserva' })).getByText('Reserva de emergência')).toBeInTheDocument()
+    const sheet = await openSheet()
+    expect(sheet.getByText('Você tem R$ 7.550,00 guardados (25% da sugestão)')).toBeInTheDocument()
+    expect(sheet.queryByRole('button', { name: 'Criar caixinha de reserva' })).not.toBeInTheDocument()
+    expect(sheet.queryByRole('button', { name: 'Usar uma caixinha que já tenho' })).not.toBeInTheDocument()
+    fireEvent.click(sheet.getByRole('button', { name: 'Ajustar meta da reserva' }))
+    const goal = within(screen.getByRole('dialog', { name: 'Ajustar meta da reserva' }))
+    expect(goal.getByLabelText('Meta')).toHaveValue('R$ 30.200,00')
+    fireEvent.click(goal.getByRole('button', { name: 'Salvar' }))
+    await waitFor(() => expect(accountsApi.updateGoal).toHaveBeenCalledWith(reserve, 3_020_000))
+  })
+
+  it('says so when there is nothing to base a suggestion on, and retries a failed load', async () => {
+    emergencyApi.syncEmergencyFund
+      .mockRejectedValueOnce(new Error('boom'))
+      .mockResolvedValue(fund({ cost: { cents: 0, months: 0 }, suggestionCents: 0 }))
+    renderAccounts()
+    fireEvent.click(await screen.findByRole('button', { name: 'Fundo de emergência' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Tentar de novo' }))
+    expect(await screen.findByText(/Ainda não dá para sugerir um valor/)).toBeInTheDocument()
+    expect(screen.queryByText(/^Sugestão:/)).not.toBeInTheDocument()
+  })
+
+  it('hides every amount with "ocultar valores"', async () => {
+    setData([checking, reserve])
+    render(
+      <MemoryRouter>
+        <HideValuesProvider>
+          <HideValuesToggle />
+          <Accounts />
+        </HideValuesProvider>
+      </MemoryRouter>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Ocultar valores' }))
+    const sheet = await openSheet()
+    expect(sheet.getByText('Seu custo mensal: R$ ••••• (mediana de 4 meses)')).toBeInTheDocument()
+    expect(sheet.getByText('Sugestão: R$ •••••')).toBeInTheDocument()
+    expect(sheet.getByText(/Você tem R\$ ••••• guardados/)).toBeInTheDocument()
+    localStorage.clear()
+  })
+
+  it('shows how the suggestion moved and why, and counts it as seen', async () => {
+    emergencyApi.syncEmergencyFund.mockResolvedValue(
+      fund({ cost: { cents: 600_000, months: 6 }, pastCost: { cents: 500_000, months: 3 }, profile: 'clt', suggestionCents: 3_600_000 }),
+    )
+    renderAccounts('/contas?abrir=fundo')
+    const sheet = within(await screen.findByRole('dialog', { name: 'Fundo de emergência' }))
+    expect(await sheet.findByText('há 3 meses: R$ 30.000,00 · agora: R$ 36.000,00 (+20%)')).toBeInTheDocument()
+    expect(sheet.getByText('Seu custo mensal subiu 20%.')).toBeInTheDocument()
+    await waitFor(() => expect(emergencyApi.markSuggestionSeen).toHaveBeenCalledWith(household.id, 3_600_000, 6))
+  })
+
+  it('a goal typed by hand stops following the suggestion', async () => {
+    const following = { ...reserve, followSuggestion: true }
+    setData([checking, following])
+    renderAccounts()
+    const sheet = await openSheet()
+    expect(sheet.getByText(/acompanha a sugestão/)).toBeInTheDocument()
+    fireEvent.click(sheet.getByRole('button', { name: 'Ajustar meta da reserva' }))
+    const goal = within(screen.getByRole('dialog', { name: 'Ajustar meta da reserva' }))
+    fireEvent.change(goal.getByLabelText('Meta'), { target: { value: '100000' } })
+    fireEvent.click(goal.getByRole('button', { name: 'Salvar' }))
+    await waitFor(() => expect(accountsApi.updateGoal).toHaveBeenCalledWith(following, 100_000, false))
+  })
+
+  it('the box edit sheet has both switches; a box that is not the reserve only "não rende"', async () => {
+    setData([checking, { ...reserve, followSuggestion: true }])
+    renderAccounts()
+    fireEvent.click(await screen.findByRole('button', { name: 'Editar Reserva' }))
+    const form = within(screen.getByRole('dialog', { name: 'Editar caixinha' }))
+    expect(form.getByRole('checkbox', { name: 'Meta acompanha a sugestão' })).toBeChecked()
+    fireEvent.click(form.getByRole('checkbox', { name: 'Meta acompanha a sugestão' }))
+    fireEvent.click(form.getByRole('checkbox', { name: 'Esta caixinha não rende' }))
+    fireEvent.click(form.getByRole('button', { name: 'Salvar' }))
+    await waitFor(() =>
+      expect(accountsApi.updateAccount).toHaveBeenCalledWith('box-1', expect.objectContaining({ followSuggestion: false, noYield: true })),
+    )
+  })
+
+  it('the reminder opens the box on "Atualizar saldo"', async () => {
+    renderAccounts('/contas?abrir=saldo-caixinha:box-1')
+    const sheet = within(await screen.findByRole('dialog', { name: 'Registrar valor em Reserva' }))
+    expect(sheet.getByRole('tab', { name: 'Atualizar saldo' })).toHaveAttribute('aria-selected', 'true')
+  })
+})
+

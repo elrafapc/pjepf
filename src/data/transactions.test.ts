@@ -5,7 +5,7 @@ const db = vi.hoisted(() => ({ fake: undefined as unknown as FakeSupabase }))
 vi.mock('./client.ts', () => ({ getClient: () => db.fake.client }))
 
 const { createAccount } = await import('./accounts.ts')
-const { createBusinessTransfer, createDailyExpense, createPlanExpense, deletePlanTransaction, createPlanIncome, deleteManualTransaction, deleteTransaction, updateManualTransaction, deposit, getBalance, listMovements, listTransactions, localDate, recordYield, reconcile, withdraw } =
+const { createBusinessTransfer, createDailyExpense, createPlanExpense, deletePlanTransaction, createPlanIncome, deleteManualTransaction, deleteTransaction, updateManualTransaction, deposit, getBalance, listMovements, listTransactions, localDate, reconcile, updateSavingsBalance, withdraw } =
   await import('./transactions.ts')
 const { balancesByAccount } = await import('../domain/balances.ts')
 
@@ -58,12 +58,42 @@ describe('deposit', () => {
   })
 })
 
-describe('recordYield', () => {
-  it('adds a yield to the savings box only', async () => {
+describe('updateSavingsBalance', () => {
+  it('records the difference in cents as a yield on the box only', async () => {
     const { checking, box } = await setup()
-    await recordYield(box, { amountCents: 123, date: DATE })
+    const entry = await updateSavingsBalance(box, { balanceCents: 20_123, date: DATE })
+    expect(entry).toMatchObject({ accountId: box.id, amountCents: 123, type: 'yield', categoryId: null, monthEntryId: null })
     expect(await balances()).toEqual({ [checking.id]: 100_000, [box.id]: 20_123 })
-    await expect(recordYield(checking, { amountCents: 1 })).rejects.toThrow('Account must be a savings account')
+  })
+
+  it('records nothing when the balances match', async () => {
+    const { box } = await setup()
+    expect(await updateSavingsBalance(box, { balanceCents: 20_000, date: DATE })).toBeNull()
+    expect(await listTransactions({ accountId: box.id })).toEqual([])
+  })
+
+  it('records a lower balance only once confirmed', async () => {
+    const { box } = await setup()
+    await expect(updateSavingsBalance(box, { balanceCents: 19_999, date: DATE })).rejects.toThrow('needs to be confirmed')
+    expect(await updateSavingsBalance(box, { balanceCents: 19_999, date: DATE, allowLoss: true })).toMatchObject({
+      amountCents: -1,
+      type: 'yield',
+    })
+  })
+
+  it('compares with what the box held on the date', async () => {
+    const { checking, box } = await setup()
+    await deposit(checking, box, { amountCents: 5_000, date: DATE })
+    const before = { ...box, openingDate: '2020-01-01' }
+    expect(await updateSavingsBalance(before, { balanceCents: 20_010, date: '2020-01-02' })).toMatchObject({ amountCents: 10 })
+  })
+
+  it('refuses another account, a negative balance and dates outside the box', async () => {
+    const { checking, box } = await setup()
+    await expect(updateSavingsBalance(checking, { balanceCents: 1 })).rejects.toThrow('Account must be a savings account')
+    await expect(updateSavingsBalance(box, { balanceCents: -1 })).rejects.toThrow('Invalid balance')
+    await expect(updateSavingsBalance(box, { balanceCents: 1, date: '2999-01-01' })).rejects.toThrow('Invalid balance date')
+    await expect(updateSavingsBalance(box, { balanceCents: 1, date: '1999-01-01' })).rejects.toThrow('Invalid balance date')
   })
 })
 
@@ -200,7 +230,7 @@ describe('createPlanIncome / listTransactions / deleteTransaction', () => {
 
   it('lists an account in a date range, newest first, and deletes', async () => {
     const { checking, box } = await setup()
-    await recordYield(box, { amountCents: 1, date: '2026-12-02' })
+    await updateSavingsBalance({ ...box, openingDate: '2020-01-01' }, { balanceCents: box.openingBalanceCents + 1, date: '2026-12-02' })
     const first = await createPlanIncome({ account: checking, amountCents: 1, month: '2026-12-01', description: 'a', date: '2026-12-03' })
     await createPlanIncome({ account: checking, amountCents: 2, month: '2026-12-01', description: 'b', date: '2026-12-20' })
     await createPlanIncome({ account: checking, amountCents: 4, month: '2027-01-01', description: 'd', date: '2027-01-01' })

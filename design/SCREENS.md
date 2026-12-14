@@ -17,6 +17,8 @@ One row per open item: title, a short text, secondary primary action ("Fazer ago
 | "Seu acesso termina em N dias" (ADR-054) | the household's access ends within 7 days | "Solicitar renovação" → `/renovacao` |
 | "N mensagens novas" (admins only, ADR-055) | there are messages with status Nova | "Ver mensagens" → `/admin#mensagens` |
 | "Fazer o backup da semana" (≥ 1024px only) | the household is at least 7 days old and this week has no backup | "Fazer agora" → full-screen "Backup semanal": "Fazer backup no Google Drive" · "Baixar no aparelho" · "Cancelar" |
+| "A sugestão da reserva subiu/caiu x%" (ADR-056) | the suggestion differs ≥ 10% from the last one seen, 30 days or more ago; text: "De R$ A para R$ B, porque seu custo mensal subiu x%" (or "porque os meses para cobrir passaram de N para M") + whether the goal was updated | "Ver sugestão" → Contas → sheet "Fundo de emergência" (opening it clears the item) |
+| "Atualize o saldo das suas caixinhas" (ADR-056) | a savings box without "não rende" has no balance update or yield in the last 7 days; one item naming them all, stalest first | "Atualizar saldo" → Contas → "Registrar valor" of the stalest box, on "Atualizar saldo" |
 | "Montar meu plano" | the onboarding was skipped | "Ir para as boas-vindas" → `/boas-vindas` |
 | "Informar o saldo da conta corrente" | balance never informed | "Ir para Contas" → "Conferir saldo" |
 | "Cadastrar seus cartões" | no card | "Ir para Contas" → "Novo cartão" |
@@ -25,7 +27,7 @@ One row per open item: title, a short text, secondary primary action ("Fazer ago
 | "Lançar o primeiro gasto" | no Dia a dia expense | "Fazer agora" → "+ Gasto" |
 | "Assistir ao vídeo de 2 minutos" | only with `VITE_INTRO_VIDEO_URL`, until opened | "Fazer agora" (new tab) |
 
-A user without a household has no first steps.
+A user without a household has no first steps, suggestion or yield item. Each source declares its interval, dedupe key, snooze and actions in `NOTICE_SOURCES`; a new item needs an interval and a snooze.
 
 ## New version (every screen, ADR-052)
 When a newer deploy exists (checked every 5 min and when the window gets focus), a floating `pine-soft` banner "Nova versão disponível · Recarregar" sits above the bottom nav and "+ Gasto" (bottom center from 1024px). The page reloads only when "Recarregar" is tapped; an open sheet covers the banner.
@@ -162,8 +164,27 @@ From 1024px there is no keypad: the amount is a field, focused when the sheet op
 In this order:
 - Conta corrente: balance, "Conferir saldo" (enter real balance → adjustment "não identificado"), statement
 - Cartões: card each (the statement due in the selected month: "Fatura do mês · vence dd/mm", total, closing date, badge "Sem registro" when nothing is recorded on it, ADR-045); detail: "+ Lançar compra" (opens "+ Gasto" with this card chosen; hidden on an archived card), upcoming statements timeline with committed installments, purchases (tap → edit or delete the whole purchase), "Informar fatura real", "Pagar fatura"; "Editar cartão" (name, bank, days, color; "Excluir" archives a card with history); "Faturas já existentes": one pre-loaded amount per month (month picker + amount), shown in the statement as "Parcelas anteriores" and summed into it
-- Caixinhas: card each (name, bank, balance, goal `ProgressBar`, "Resgatar" in `clay`: amount up to the box balance + short reason → transfer to the conta corrente); detail: movements, Depositar · Rendimento · Resgatar (reason required, shown in `clay`)
+- Caixinhas: card each (name, bank, balance, goal `ProgressBar`, caption "Saldo conferido em dd/mm" once it has a balance update or yield; "Resgatar" in `clay`: amount up to the box balance + short reason → transfer to the conta corrente; "Registrar valor": the sheet below; movements are under "Ver extrato"). Under the section title, always visible (with or without boxes), a ghost "ⓘ Fundo de emergência" opens the sheet below; the marked box has the `Badge` "Reserva de emergência"
 - Conta PJ (last card, ADR-031): balance, "Conferir saldo" (enter real balance → adjustment "não identificado"), month statement (receitas, custos, pró-labore and distribuições as "Transferência enviada"); without one: "Nenhuma Conta PJ ainda." + "Cadastrar Conta PJ", whose sheet asks for name, bank and "Saldo atual no banco"
+
+### Registrar valor (sheet, ADR-056)
+Title "Registrar valor em <caixinha>"; segmented "Depositar" (default) · "Atualizar saldo".
+- **Depositar**: "Sai da conta corrente e entra na caixinha.", Valor, Data (today; no future date), primary "Depositar". Without a conta corrente: "Cadastre a conta corrente antes de movimentar a caixinha."
+- **Atualizar saldo**: "Saldo atual (como aparece no banco ou na corretora)", Data (today; not in the future, not before the box was created). Live: "Saldo no app: R$ A" (on that date) + "· Rendimento: +R$ B" / "· Ajuste negativo: −R$ B" / "· Nada a registrar". "Salvar" is disabled until a balance is typed and while there is nothing to record. Lower than the app: `clay` "▲ O saldo informado é menor que o do app" + "A diferença será salva como ajuste negativo (perda ou taxa)."; "Salvar" turns into "Confirmar ajuste negativo" with a ghost "Voltar". In the statement the entry reads "Rendimento" or "Ajuste negativo (perda ou taxa)".
+
+### Fundo de emergência (sheet, ADR-056)
+From top to bottom:
+- What it is: "É uma reserva para imprevistos: perda de renda, problemas de saúde ou consertos urgentes. O valor se baseia no que você gasta, não no que você ganha."
+- "Seu custo mensal: R$ X (mediana de N meses)" or, with no closed month, "(baseado no plano deste mês)". Nothing to go by: "Ainda não dá para sugerir um valor. …" and no suggestion
+- "Meses para cobrir": segmented 3 · 6 · 12 meses, saved on tap for the household; under it "Recomendado: 12 meses, porque sua renda vem do CNPJ." / "… 6 meses, porque você é CLT." / "… 12 meses, porque você ainda não informou como recebe."
+- Trend, with closed months both now and 3 months ago: "há 3 meses: R$ A · agora: R$ B (+x%)" and "Seu custo mensal subiu x%." / "… caiu x%." / "… não mudou."
+- With a following box: "✓ A meta da sua reserva acompanha a sugestão."
+- "Sugestão: R$ Y" (`.t-title`) and, with a marked box, "Você tem R$ Z guardados (N% da sugestão)"
+- Actions. No marked box: primary "Criar caixinha de reserva" → "Nova caixinha" prefilled (name "Reserva de emergência", goal = suggestion, checkbox "Esta caixinha é a minha reserva de emergência" on), all editable; when there are boxes, also secondary "Usar uma caixinha que já tenho" → select "Qual caixinha é a sua reserva?" + "Usar esta caixinha". Marked box: primary "Ajustar meta da reserva" → sheet with "Meta" prefilled with the suggestion (on a following box: "Ao salvar um valor diferente da sugestão, a meta deixa de acompanhá-la.")
+
+The new box form created from here says "A meta acompanha a sugestão. Se você mudar o valor da meta, ela fica fixa.". "Editar caixinha" has the checkbox "Esta caixinha não rende" and, on the reserve, "Meta acompanha a sugestão"
+
+Loading: "Carregando…"; failure: "Não foi possível calcular a sugestão." + "Tentar de novo". Amounts follow the eye toggle; the goal being edited stays visible.
 
 ## 5. Relatórios (`/relatorios`)
 Tabs: Ano (months × groups table, expandable rows, total, average; table scrolls horizontally inside its box) · Categorias (bars per category, top 5, vs previous month and average) · Onde economizar · Metas (evolution since the Jul–Dec/2026 baseline).

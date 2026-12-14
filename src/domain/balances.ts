@@ -127,3 +127,15 @@ export function transactionOrigin(transaction: {
   if (['expense', 'adjustment', 'preloaded_statement'].includes(transaction.type)) return 'manual'
   return 'other'
 }
+
+/** What the account held at the end of `date` ('YYYY-MM-DD'): the opening balance and everything up to it. */
+export function balanceOn(
+  openingBalanceCents: number,
+  transactions: readonly { date: string; amountCents: number }[],
+  date: string,
+): number {
+  return balance(
+    openingBalanceCents,
+    transactions.filter((transaction) => transaction.date <= date),
+  )
+}

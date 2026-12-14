@@ -9,10 +9,12 @@ const {
   getBusinessAccount,
   getCheckingAccount,
   listAccounts,
+  markEmergencyFund,
   NoBusinessAccountError,
   NoCheckingAccountError,
   requireBusinessAccount,
   requireCheckingAccount,
+  updateGoal,
 } = await import('./accounts.ts')
 
 // Fake values only.
@@ -120,5 +122,48 @@ describe('account colors (ADR-041)', () => {
     const updated = await updateAccount(created.id, { name: ' PJ ', bank: ' ', color: 'teal' })
     expect(updated).toMatchObject({ name: 'PJ', bank: null, color: 'teal', openingBalanceCents: 1_000 })
     await expect(updateAccount(created.id, { name: 'PJ', bank: null, color: 'beige' as never })).rejects.toThrow('Invalid color')
+  })
+})
+
+describe('emergency fund (ADR-056)', () => {
+  const reserve = { type: 'savings', name: 'Reserva', openingBalanceCents: 0, isEmergencyFund: true } as const
+
+  it('creates a marked box, and only one per household', async () => {
+    expect(await createAccount(HOUSEHOLD, { ...reserve, goalCents: 500_000 })).toMatchObject({ isEmergencyFund: true, goalCents: 500_000 })
+    await expect(createAccount(HOUSEHOLD, reserve)).rejects.toThrow('already has an emergency fund')
+    const other = await createAccount(HOUSEHOLD, { type: 'savings', name: 'Viagem', openingBalanceCents: 0 })
+    expect(other.isEmergencyFund).toBeUndefined()
+    await expect(markEmergencyFund(other)).rejects.toThrow('already has an emergency fund')
+  })
+
+  it('marks an existing box and changes its goal, never its balance', async () => {
+    const box = await createAccount(HOUSEHOLD, { type: 'savings', name: 'Sobra', openingBalanceCents: 1_000 })
+    expect(await markEmergencyFund(box)).toMatchObject({ isEmergencyFund: true, openingBalanceCents: 1_000 })
+    expect(await updateGoal(box, 700_000)).toMatchObject({ goalCents: 700_000, isEmergencyFund: true, openingBalanceCents: 1_000 })
+    await expect(updateGoal(box, 0)).rejects.toThrow('Goal is required')
+  })
+
+  it('is only for savings boxes', async () => {
+    await expect(createAccount(HOUSEHOLD, { ...reserve, type: 'checking' })).rejects.toThrow('Only a savings box')
+    const checking = await createAccount(HOUSEHOLD, { type: 'checking', name: 'Conta', openingBalanceCents: 0 })
+    await expect(markEmergencyFund(checking)).rejects.toThrow('Only a savings box')
+    await expect(updateGoal(checking, 100)).rejects.toThrow('Only a savings box')
+  })
+})
+
+describe('a reserve that follows the suggestion', () => {
+  const reserve = { type: 'savings', name: 'Reserva', openingBalanceCents: 0, isEmergencyFund: true } as const
+
+  it('follows when created from the suggestion, unless told otherwise', async () => {
+    const box = await createAccount(HOUSEHOLD, reserve)
+    expect(box.followSuggestion).toBe(true)
+    expect((await updateGoal(box, 100_000, false)).followSuggestion).toBeUndefined()
+  })
+
+  it('does not follow with a goal typed at creation, nor when an existing box is marked', async () => {
+    expect((await createAccount(HOUSEHOLD, { ...reserve, followSuggestion: false })).followSuggestion).toBeUndefined()
+    db.fake.tables.accounts = []
+    const box = await createAccount(HOUSEHOLD, { type: 'savings', name: 'Sobra', openingBalanceCents: 0 })
+    expect((await markEmergencyFund(box)).followSuggestion).toBeUndefined()
   })
 })

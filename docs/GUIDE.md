@@ -156,6 +156,11 @@ No computador, aparece também **Fazer o backup da semana** (ver 3.15).
 
 Na última semana do seu prazo de acesso, aparece **Seu acesso termina em N dias**, sempre em primeiro lugar, com o botão **Solicitar renovação** (ver **Prazo de acesso**, em 1.2).
 
+Duas pendências cuidam das suas caixinhas:
+
+- **A sugestão da reserva subiu** (ou **caiu**): aparece quando o valor sugerido para a reserva de emergência muda 10% ou mais desde a última vez que você viu, e no máximo uma vez a cada 30 dias. Ela diz o motivo e se a meta mudou sozinha. Toque em **Ver sugestão**. Só de abrir a janela do fundo de emergência, o aviso some.
+- **Atualize o saldo das suas caixinhas**: aparece quando alguma caixinha está há 7 dias sem o saldo conferido. Toque em **Atualizar saldo** e digite o saldo que o banco ou a corretora mostra. Se houver mais de uma, o app abre primeiro a que está há mais tempo sem conferir. Se uma caixinha não rende, marque **Esta caixinha não rende** em **Editar** (ver 3.8).
+
 Quem é administrador vê também **N mensagens novas** quando alguém envia uma sugestão ou um problema (ver 3.16).
 
 Em cada pendência você pode:
@@ -425,6 +430,41 @@ Para acertar, use **Conferir saldo** (nas contas) ou **Informar fatura real** (n
 Exemplo: o app mostra R$ 3.500,00 e o banco mostra R$ 3.420,00. O app registra R$ 80,00 como não identificado, e o saldo fica igual ao do banco.
 
 O Início mostra o total do mês, somando a conta corrente e os cartões. A Conta PJ não entra nessa soma. O quadro fica destacado quando o total passa de 5% do envelope do dia a dia.
+
+### 2.9 Fundo de emergência
+
+É uma reserva para imprevistos: perda de renda, problemas de saúde ou consertos urgentes. O app sugere um valor com base no que você **gasta**, não no que você ganha.
+
+**1. Seu custo mensal.** O app olha os seus últimos 6 meses fechados e soma, em cada um:
+
+- as despesas fixas que você pagou;
+- os gastos do dia a dia;
+- as compras no cartão, no mês em que a fatura vence. Os valores de **Faturas já existentes** também contam.
+
+Não entram: o que você guardou em caixinhas, o pagamento das faturas (as compras já contaram), os custos da empresa, o dinheiro que passou da Conta PJ para você, as **Outras saídas** e o que ficou como **Não identificado**.
+
+Desses meses, o app usa a **mediana**: o valor do meio, quando você coloca os meses em ordem. Assim, um mês fora do comum não muda o resultado.
+
+Exemplo com 5 meses: R$ 4.800,00, R$ 4.900,00, **R$ 5.000,00**, R$ 5.100,00 e R$ 12.000,00 (mês de uma viagem). O custo mensal é R$ 5.000,00.
+
+Só contam os meses em que você tocou em **Fechar mês**. Com menos de 6, o app usa os que existem. Sem nenhum, ele usa o plano deste mês: Fixos, Dia a dia e Cartões. Em cada um, vale o maior valor entre o destinado e o previsto.
+
+**2. Quantos meses cobrir.** Você escolhe 3, 6 ou 12. O app recomenda:
+
+| Como você recebe | Meses |
+| --- | --- |
+| Salário (CLT) | 6 |
+| Empresa (CNPJ) ou Os dois | 12, porque a renda varia mais |
+
+Se você ainda não informou como recebe, o app recomenda 12. Para informar, vá em **Mais → Perfil de renda**.
+
+**3. A sugestão.** É o custo mensal vezes os meses, arredondado para cima, de R$ 100 em R$ 100. Exemplo: R$ 5.025,00 × 6 = R$ 30.150,00, e o app sugere **R$ 30.200,00**.
+
+**4. Como mudou.** O app compara a sugestão de agora com a de 3 meses atrás, por exemplo: **há 3 meses: R$ 30.000,00 · agora: R$ 33.000,00 (+10%)**, porque o seu custo mensal subiu 10%. A comparação só aparece quando há meses fechados nos dois momentos.
+
+**A meta pode acompanhar a sugestão.** Na caixinha criada a partir da sugestão, a meta muda junto com ela. Se você digitar outro valor de meta, ela fica fixa. Dá para ligar e desligar em **Editar**, na opção **Meta acompanha a sugestão**.
+
+Fora isso, a sugestão é só uma referência: você decide. Veja como usar em 3.8.
 
 ---
 
@@ -741,7 +781,7 @@ Para ver quanto há em cada lugar e o histórico de cada conta.
 
 - **Conta corrente**: saldo e **Conferir saldo**.
 - **Cartões**: a fatura que vence no mês escolhido.
-- **Caixinhas**: saldo e meta.
+- **Caixinhas**: saldo e meta. O botão **ⓘ Fundo de emergência** mostra quanto vale a pena ter de reserva. A caixinha escolhida como reserva vem marcada com **Reserva de emergência**.
 - **Conta PJ**: saldo e **Conferir saldo**.
 
 Os saldos são sempre os de agora. O seletor de mês muda só os extratos e as faturas. **Extrato** é a lista de tudo o que entrou e saiu.
@@ -771,15 +811,44 @@ Se o lançamento veio de um item da tela **Mês**, desfaça por lá.
 3. Se quiser, defina uma meta.
 4. Toque em **Salvar**.
 
+**Montar a sua reserva de emergência:**
+
+1. Em **Caixinhas**, toque em **Fundo de emergência**.
+2. Veja o seu custo mensal e escolha quantos meses quer cobrir: 3, 6 ou 12. A escolha vale para todos da casa.
+3. Toque em **Criar caixinha de reserva**. O nome e a meta já vêm preenchidos, e você pode mudar tudo.
+4. Informe quanto já há nela e toque em **Salvar**.
+
+Já tem uma caixinha para isso? Toque em **Usar uma caixinha que já tenho**, escolha qual é e toque em **Usar esta caixinha**. Confira antes: só uma caixinha pode ser a reserva, e ainda não dá para trocar depois.
+
+Com a reserva escolhida, a mesma janela mostra quanto você já guardou e quanto isso representa da sugestão. Para mudar a meta, toque em **Ajustar meta da reserva**: o valor sugerido já vem preenchido. Se você salvar um valor diferente, a meta deixa de acompanhar a sugestão.
+
+Uma caixinha criada pela sugestão acompanha a sugestão: a meta muda sozinha quando os seus gastos mudam. Uma caixinha que você já tinha não acompanha, a não ser que você ligue a opção em **Editar**.
+
+Para entender a conta, veja 2.9.
+
 **Guardar dinheiro:**
 
-1. Na caixinha, toque em **Ver movimentos**.
-2. Toque em **Depositar**.
-3. Digite o valor e confirme.
+1. Na caixinha, toque em **Registrar valor**.
+2. Em **Depositar**, digite o valor e, se não foi hoje, mude a data.
+3. Toque em **Depositar**.
 
 O dinheiro sai da conta corrente e entra na caixinha.
 
-**Registrar um rendimento** (os juros que o banco pagou): em **Ver movimentos**, toque em **Rendimento**.
+**Atualizar o saldo** (para registrar o que a caixinha rendeu):
+
+1. Na caixinha, toque em **Registrar valor**.
+2. Escolha **Atualizar saldo**.
+3. Digite o saldo atual, como aparece no banco ou na corretora. Se o saldo que você está vendo é de outro dia, mude a data.
+4. Confira a frase, por exemplo **Saldo no app: R$ 5.000,00 · Rendimento: +R$ 42,00**.
+5. Toque em **Salvar**.
+
+Você não precisa fazer conta: o app registra a diferença como **Rendimento**. Se o saldo informado for **menor** que o do app, ele avisa e pede para você confirmar. A diferença fica no extrato como **Ajuste negativo (perda ou taxa)**. Se os dois forem iguais, aparece **Nada a registrar** e nada é salvo.
+
+Nenhum dos dois conta como renda, gasto ou dinheiro que você guardou no mês. Embaixo do saldo, a caixinha mostra **Saldo conferido em** com a data do último rendimento ou ajuste.
+
+Para ver tudo o que entrou e saiu da caixinha, toque em **Ver extrato**.
+
+**Caixinha que não rende:** toque em **Editar**, marque **Esta caixinha não rende** e toque em **Salvar**. Ela sai do lembrete semanal.
 
 **Tirar dinheiro:**
 
@@ -790,7 +859,7 @@ O dinheiro sai da conta corrente e entra na caixinha.
 
 O dinheiro volta para a conta corrente. O motivo é obrigatório, para você lembrar por que mexeu na reserva.
 
-Depósitos, rendimentos e resgates ainda não podem ser editados nem apagados.
+Depósitos, rendimentos, ajustes e resgates ainda não podem ser editados nem apagados. Se digitou um saldo errado, use **Atualizar saldo** de novo com o valor certo.
 
 **Cadastrar um cartão:**
 

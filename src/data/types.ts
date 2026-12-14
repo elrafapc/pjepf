@@ -67,6 +67,10 @@ export type AccountRow = {
   due_day: number | null
   /** A name from the account palette (ADR-041); null = the type's default. */
   color: string | null
+  /** Savings boxes only, at most one per household (0018, ADR-056). */
+  is_emergency_fund?: boolean
+  follow_suggestion?: boolean
+  no_yield?: boolean
   archived: boolean
   created_at: Timestamp
 }

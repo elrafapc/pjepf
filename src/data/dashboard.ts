@@ -5,6 +5,7 @@ import { balancesByAccount } from '../domain/balances.ts'
 import { addMonths, compareMonths, type Month } from '../domain/month.ts'
 import type { MonthItem } from '../domain/recurrence.ts'
 import { listAccounts, type Account } from './accounts.ts'
+import { withFollowedGoal } from './emergencyFund.ts'
 import { getBudgetMonth, type BudgetMonth } from './budget.ts'
 import { isCard, listStatementTransactions } from './cards.ts'
 import { getClient } from './client.ts'
@@ -72,7 +73,7 @@ export async function getDashboard(month: Month): Promise<DashboardData> {
       getMonth(month),
       getBusinessMonth(month),
       getBudgetMonth(month),
-      listAccounts(),
+      listAccounts().then(withFollowedGoal),
       listMovements(),
       listTransactions({ from: month, before: addMonths(month, 1) }),
       listStatementTransactions(month),

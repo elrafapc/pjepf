@@ -25,6 +25,12 @@ export type Account = {
   archived: boolean
   /** Absent or null = the type's default (ADR-041). */
   color?: AccountColor | null
+  /** The savings box that holds the emergency fund, at most one per household (ADR-056). */
+  isEmergencyFund?: boolean
+  /** The emergency fund's goal is kept equal to the suggestion. */
+  followSuggestion?: boolean
+  /** "Esta caixinha não rende": left out of the yield reminder. */
+  noYield?: boolean
 }
 
 export type NewAccount = {
@@ -37,6 +43,10 @@ export type NewAccount = {
   openingDate?: string
   /** Savings boxes only; null or 0 = no goal. */
   goalCents?: number | null
+  /** Savings boxes only. */
+  isEmergencyFund?: boolean
+  /** Emergency fund only; on unless said otherwise (it is created from the suggestion). */
+  followSuggestion?: boolean
 }
 
 /** Thrown when something needs the household's checking account and there is none yet. */
@@ -56,7 +66,7 @@ export class NoBusinessAccountError extends Error {
 }
 
 export const ACCOUNT_COLUMNS =
-  'id, household_id, type, name, bank, opening_balance_cents, opening_date, goal_cents, closing_day, due_day, color, archived, created_at'
+  'id, household_id, type, name, bank, opening_balance_cents, opening_date, goal_cents, closing_day, due_day, color, is_emergency_fund, follow_suggestion, no_yield, archived, created_at'
 
 export function toAccount(row: AccountRow): Account {
   return {
@@ -72,6 +82,9 @@ export function toAccount(row: AccountRow): Account {
     dueDay: row.due_day ?? null,
     archived: row.archived,
     color: isAccountColor(row.color) ? row.color : null,
+    ...(row.is_emergency_fund && { isEmergencyFund: true }),
+    ...(row.follow_suggestion && { followSuggestion: true }),
+    ...(row.no_yield && { noYield: true }),
   }
 }
 
@@ -130,6 +143,12 @@ export async function requireCheckingAccount(): Promise<Account> {
   return account
 }
 
+async function assertNoEmergencyFund(): Promise<void> {
+  if ((await listAccounts()).some((account) => account.isEmergencyFund)) {
+    throw new Error('The household already has an emergency fund')
+  }
+}
+
 /** Creates the checking account or the business account (one each per household) or a savings box. */
 export async function createAccount(householdId: string, input: NewAccount): Promise<Account> {
   const name = input.name.trim()
@@ -148,6 +167,10 @@ export async function createAccount(householdId: string, input: NewAccount): Pro
   if (input.type === 'business' && (await getBusinessAccount())) {
     throw new Error('The household already has a business account')
   }
+  if (input.isEmergencyFund) {
+    if (input.type !== 'savings') throw new Error('Only a savings box can be the emergency fund')
+    await assertNoEmergencyFund()
+  }
   const { data, error } = await getClient()
     .from('accounts')
     .insert({
@@ -159,6 +182,7 @@ export async function createAccount(householdId: string, input: NewAccount): Pro
       ...(input.openingDate && { opening_date: input.openingDate }),
       goal_cents: goal,
       color: defaultAccountColor(input.type),
+      ...(input.isEmergencyFund && { is_emergency_fund: true, follow_suggestion: input.followSuggestion ?? true }),
     })
     .select(ACCOUNT_COLUMNS)
     .single<AccountRow>()
@@ -166,7 +190,15 @@ export async function createAccount(householdId: string, input: NewAccount): Pro
   return toAccount(data)
 }
 
-export type AccountEdit = { name: string; bank: string | null; color: AccountColor }
+export type AccountEdit = {
+  name: string
+  bank: string | null
+  color: AccountColor
+  /** The emergency fund's box only. */
+  followSuggestion?: boolean
+  /** Savings boxes only. */
+  noYield?: boolean
+}
 
 /** "Editar" of the checking account, the Conta PJ or a savings box. Balances are never edited. */
 export async function updateAccount(id: string, edit: AccountEdit): Promise<Account> {
@@ -175,10 +207,48 @@ export async function updateAccount(id: string, edit: AccountEdit): Promise<Acco
   if (!isAccountColor(edit.color)) throw new Error(`Invalid color: ${edit.color}`)
   const { data, error } = await getClient()
     .from('accounts')
-    .update({ name, bank: edit.bank?.trim() || null, color: edit.color })
+    .update({
+      name,
+      bank: edit.bank?.trim() || null,
+      color: edit.color,
+      ...(edit.followSuggestion !== undefined && { follow_suggestion: edit.followSuggestion }),
+      ...(edit.noYield !== undefined && { no_yield: edit.noYield }),
+    })
     .eq('id', id)
     .select(ACCOUNT_COLUMNS)
     .single<AccountRow>()
   if (error) throw new Error(`Failed to update account: ${error.message}`)
+  return toAccount(data)
+}
+
+/** "Usar uma caixinha que já tenho": marks the box as the household's emergency fund (ADR-056). */
+export async function markEmergencyFund(account: Account): Promise<Account> {
+  if (account.type !== 'savings') throw new Error('Only a savings box can be the emergency fund')
+  await assertNoEmergencyFund()
+  return updateSavings(account, { is_emergency_fund: true })
+}
+
+/**
+ * Changes a savings box's goal (positive cents). `followSuggestion` false stops an emergency fund
+ * from following the suggestion (a goal typed by hand).
+ */
+export async function updateGoal(account: Account, goalCents: number, followSuggestion?: boolean): Promise<Account> {
+  if (account.type !== 'savings') throw new Error('Only a savings box has a goal')
+  assertCents(goalCents)
+  if (goalCents === 0) throw new Error('Goal is required')
+  return updateSavings(account, {
+    goal_cents: goalCents,
+    ...(followSuggestion !== undefined && { follow_suggestion: followSuggestion }),
+  })
+}
+
+async function updateSavings(account: Account, values: Partial<AccountRow>): Promise<Account> {
+  const { data, error } = await getClient()
+    .from('accounts')
+    .update(values)
+    .eq('id', account.id)
+    .select(ACCOUNT_COLUMNS)
+    .single<AccountRow>()
+  if (error) throw new Error(`Failed to update savings box: ${error.message}`)
   return toAccount(data)
 }

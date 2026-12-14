@@ -5,6 +5,16 @@ import type { SetupFacts } from '../domain/setup.ts'
 
 const api = vi.hoisted(() => ({ getSetupFacts: vi.fn(), getBackupState: vi.fn(), saved: [] as string[] }))
 const adminApi = vi.hoisted(() => ({ isAdmin: vi.fn(), countNewFeedback: vi.fn() }))
+const fundApi = vi.hoisted(() => ({ syncEmergencyFund: vi.fn(), seen: new Set<() => void>() }))
+const yieldApi = vi.hoisted(() => ({ listBoxesDueForYield: vi.fn() }))
+vi.mock('../data/emergencyFund.ts', () => ({
+  syncEmergencyFund: fundApi.syncEmergencyFund,
+  onSuggestionSeen: (listener: () => void) => {
+    fundApi.seen.add(listener)
+    return () => fundApi.seen.delete(listener)
+  },
+}))
+vi.mock('../data/yields.ts', () => yieldApi)
 vi.mock('../data/admin.ts', () => ({ isAdmin: adminApi.isAdmin }))
 vi.mock('../data/feedback.ts', () => ({ countNewFeedback: adminApi.countNewFeedback }))
 vi.mock('../data/setup.ts', () => ({ getSetupFacts: api.getSetupFacts }))
@@ -25,6 +35,7 @@ const { DismissalsProvider } = await import('./DismissalsProvider.tsx')
 const { WeeklyBackupProvider } = await import('./WeeklyBackup.tsx')
 const { OnboardingContext } = await import('./useOnboarding.ts')
 const { AccessContext } = await import('./useAccess.ts')
+const { NOTICE_SOURCES } = await import('./notices.ts')
 
 const DONE: SetupFacts = {
   checkingBalanceSet: true,
@@ -101,6 +112,10 @@ beforeEach(() => {
   adminApi.countNewFeedback.mockResolvedValue(0)
   api.getSetupFacts.mockReset()
   api.getSetupFacts.mockResolvedValue(OPEN)
+  fundApi.syncEmergencyFund.mockReset()
+  fundApi.syncEmergencyFund.mockResolvedValue({ lastNotified: null, suggestionCents: 0, months: 6, box: null })
+  yieldApi.listBoxesDueForYield.mockReset()
+  yieldApi.listBoxesDueForYield.mockResolvedValue([])
   api.getBackupState.mockReset()
   backupState(new Date(2026, 0, 1))
   viewport(1280)
@@ -320,5 +335,130 @@ describe('"Pendências"', () => {
     api.getSetupFacts.mockResolvedValue(DONE)
     fireEvent.click(bell())
     await counted('Pendências: 1 item')
+  })
+
+  describe('emergency fund suggestion (P-9)', () => {
+    const state = (extra: object = {}) => ({
+      lastNotified: { suggestionCents: 1_000_000, at: today(11).toISOString().replace('2026-12', '2026-10'), months: 6 },
+      suggestionCents: 1_200_000,
+      months: 6,
+      box: { goalCents: 1_200_000, followSuggestion: true },
+      ...extra,
+    })
+    const TITLE = 'A sugestão da reserva subiu 20%'
+
+    beforeEach(() => {
+      api.getSetupFacts.mockResolvedValue(DONE)
+      viewport(390)
+      fundApi.syncEmergencyFund.mockResolvedValue(state())
+    })
+
+    it('says direction, percent, reason and that the goal was updated, and leads to the sheet', async () => {
+      renderCenter()
+      await counted('Pendências: 1 item')
+      fireEvent.click(bell())
+      const item = entry(TITLE)
+      expect(item.getByText(/porque seu custo mensal subiu 20%\. A meta da sua reserva foi atualizada/)).toHaveTextContent(
+        'De R$ 10.000,00 para R$ 12.000,00',
+      )
+      expect(item.getByRole('button', { name: 'Lembrar em 1 semana' })).toBeInTheDocument()
+      expect(item.queryByRole('button', { name: 'Não mostrar mais' })).not.toBeInTheDocument()
+      fireEvent.click(item.getByRole('link', { name: 'Ver sugestão' }))
+      expect(screen.getByTestId('where')).toHaveTextContent('/contas?abrir=fundo')
+    })
+
+    it('says when the goal did not change, or there is no box', async () => {
+      fundApi.syncEmergencyFund.mockResolvedValue(state({ box: { goalCents: 500, followSuggestion: false } }))
+      const first = renderCenter()
+      await counted('Pendências: 1 item')
+      fireEvent.click(bell())
+      expect(entry(TITLE).getByText(/A meta da sua reserva não mudou/)).toBeInTheDocument()
+      first.unmount()
+      fundApi.syncEmergencyFund.mockResolvedValue(state({ box: null }))
+      renderCenter()
+      await counted('Pendências: 1 item')
+      fireEvent.click(bell())
+      expect(entry(TITLE).getByText(/ainda não tem uma caixinha de reserva/)).toBeInTheDocument()
+    })
+
+    it('stays quiet under 10% or before 30 days', async () => {
+      fundApi.syncEmergencyFund.mockResolvedValue(state({ suggestionCents: 1_090_000 }))
+      const first = renderCenter()
+      await waitFor(() => expect(fundApi.syncEmergencyFund).toHaveBeenCalled())
+      await act(async () => {})
+      expect(badge()).toBeNull()
+      first.unmount()
+      fundApi.syncEmergencyFund.mockResolvedValue(
+        state({ lastNotified: { suggestionCents: 1_000_000, at: today(1).toISOString(), months: 6 } }),
+      )
+      renderCenter()
+      await act(async () => {})
+      expect(badge()).toBeNull()
+    })
+
+    it('leaves once the sheet counted it as seen', async () => {
+      renderCenter()
+      await counted('Pendências: 1 item')
+      fundApi.syncEmergencyFund.mockResolvedValue(
+        state({ lastNotified: { suggestionCents: 1_200_000, at: today(11).toISOString(), months: 6 } }),
+      )
+      act(() => fundApi.seen.forEach((listener) => listener()))
+      await counted('Pendências')
+    })
+
+    it('snoozes for 7 days', async () => {
+      const first = renderCenter()
+      await counted('Pendências: 1 item')
+      fireEvent.click(bell())
+      fireEvent.click(entry(TITLE).getByRole('button', { name: 'Lembrar em 1 semana' }))
+      expect(api.saved).toEqual(['snooze:emergency-fund@2026-12-18'])
+      first.unmount()
+      vi.setSystemTime(today(18))
+      renderCenter()
+      await counted('Pendências: 1 item')
+    })
+  })
+
+  describe('yield reminder (P-9)', () => {
+    beforeEach(() => {
+      api.getSetupFacts.mockResolvedValue(DONE)
+      viewport(390)
+      yieldApi.listBoxesDueForYield.mockResolvedValue([
+        { id: 'box-1', name: 'Reserva' },
+        { id: 'box-2', name: 'Viagem' },
+      ])
+    })
+
+    it('is one item naming the boxes, opening the first (stalest) one', async () => {
+      renderCenter()
+      await counted('Pendências: 1 item')
+      fireEvent.click(bell())
+      const item = entry('Atualize o saldo das suas caixinhas')
+      expect(item.getByText(/Reserva, Viagem/)).toBeInTheDocument()
+      fireEvent.click(item.getByRole('link', { name: 'Atualizar saldo' }))
+      expect(screen.getByTestId('where')).toHaveTextContent('/contas?abrir=saldo-caixinha:box-1')
+    })
+
+    it('snoozes for 7 days', async () => {
+      const first = renderCenter()
+      await counted('Pendências: 1 item')
+      fireEvent.click(bell())
+      fireEvent.click(entry('Atualize o saldo das suas caixinhas').getByRole('button', { name: 'Lembrar em 1 semana' }))
+      expect(bell()).toHaveAccessibleName('Pendências')
+      first.unmount()
+      vi.setSystemTime(today(18))
+      renderCenter()
+      await counted('Pendências: 1 item')
+    })
+  })
+
+  it('every source declares how often it comes back, its key, snooze and actions', () => {
+    for (const source of NOTICE_SOURCES) {
+      expect(source.dedupeKey).toBeTruthy()
+      expect(source.snoozeDays).toBeGreaterThan(0)
+      expect(source.actions.length).toBeGreaterThan(0)
+    }
+    const interval = Object.fromEntries(NOTICE_SOURCES.map((source) => [source.id, source.intervalDays]))
+    expect(interval).toMatchObject({ 'emergency-fund': 30, 'yield-reminder': 7 })
   })
 })
