@@ -49,6 +49,7 @@ import { hasBusiness } from '../domain/profile.ts'
 import type { SetupFacts } from '../domain/setup.ts'
 import { Badge } from '../ui/Badge.tsx'
 import { Button } from '../ui/Button.tsx'
+import { ButtonGroup } from '../ui/ButtonGroup.tsx'
 import { Card } from '../ui/Card.tsx'
 import { shortDate } from '../ui/format.ts'
 import { Money } from '../ui/Money.tsx'
@@ -355,11 +356,11 @@ function AccountsBody({ household, data, setup, sheet, busy, error, open, close,
             <Money cents={balanceOf(checking)} />
           </p>
           <SetupHint block="checking" facts={setup} />
-          <div className="account-card__actions">
+          <ButtonGroup className="account-card__actions">
             <Button variant="secondary" onClick={() => open({ kind: 'reconcile', accountId: checking.id })}>
               {text.reconcile}
             </Button>
-          </div>
+          </ButtonGroup>
           {statement(checking, text.statement(monthLabel(month)))}
         </Card>
       ) : (
@@ -464,7 +465,7 @@ function AccountsBody({ household, data, setup, sheet, busy, error, open, close,
                 {data.lastChecked.has(box.id) && (
                   <p className="card__note tone-neutral">{text.checkedOn(shortDate(data.lastChecked.get(box.id)!))}</p>
                 )}
-                <div className="account-card__actions">
+                <ButtonGroup className="account-card__actions">
                   <Button
                     variant="secondary"
                     className="btn--danger"
@@ -480,7 +481,7 @@ function AccountsBody({ household, data, setup, sheet, busy, error, open, close,
                   >
                     {text.recordLabel}
                   </Button>
-                </div>
+                </ButtonGroup>
                 {statement(box, `${box.name} · ${text.statement(monthLabel(month))}`)}
               </Card>
             ))}
@@ -501,7 +502,7 @@ function AccountsBody({ household, data, setup, sheet, busy, error, open, close,
           >
             <Money cents={balanceOf(business)} />
           </p>
-          <div className="account-card__actions">
+          <ButtonGroup className="account-card__actions">
             <Button
               variant="secondary"
               aria-label={`${text.reconcile} da ${text.business}`}
@@ -509,7 +510,7 @@ function AccountsBody({ household, data, setup, sheet, busy, error, open, close,
             >
               {text.reconcile}
             </Button>
-          </div>
+          </ButtonGroup>
           {statement(business, `${text.business} · ${text.statement(monthLabel(month))}`)}
         </Card>
       ) : (

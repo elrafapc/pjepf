@@ -175,6 +175,27 @@ a {
   width: 100%;
 }
 
+/* ---------- ButtonGroup ---------- */
+/* Action buttons side by side: one gap, also between wrapped lines; a line's buttons share a height. */
+.button-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.button-group > .btn {
+  min-height: 48px;
+}
+
+/* A badge beside the buttons keeps its own height. */
+.button-group > :not(.btn, .button-group) {
+  align-self: center;
+}
+
+.button-group--fill > .btn {
+  flex: 1 1 150px;
+}
+
 .btn:disabled {
   cursor: not-allowed;
   opacity: 0.5;
@@ -960,12 +981,6 @@ a.btn {
   color: var(--clay);
 }
 
-.confirm-delete__actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-3);
-}
-
 .tx-row--alert .tx-row__name,
 .tx-row--alert .tx-row__amount,
 .tx-row--alert .tx-row__note {
@@ -1271,14 +1286,7 @@ a.btn {
 }
 
 .statement__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
   margin-top: var(--space-1);
-}
-
-.statement__actions .btn {
-  flex: 1 1 auto;
 }
 
 /* ---------- Toast ---------- */
@@ -1398,12 +1406,6 @@ a.btn {
   background: none;
   text-decoration: underline;
   cursor: pointer;
-}
-
-.quick-expense__actions {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: var(--space-2);
 }
 
 /* "Entra na fatura de jan/2027 (vence 05/01)" under the purchase date (ADR-042). */
@@ -1790,13 +1792,6 @@ a.btn {
   gap: var(--space-1);
   padding: var(--space-3) 0;
   border-top: 1px solid var(--line);
-}
-
-.notice__actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
 }
 
 /* ---------- Top bar (desktop shell) ---------- */
@@ -2742,14 +2737,6 @@ a.btn {
 .admin-row__message {
   color: var(--ink-muted);
   white-space: pre-wrap;
-}
-
-.admin-row__actions,
-.admin-confirm {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
 }
 
 .issued-invite {

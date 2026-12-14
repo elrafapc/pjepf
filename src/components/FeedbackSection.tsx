@@ -4,6 +4,7 @@ import { updateFeedback, type Feedback } from '../data/feedback.ts'
 import { filterFeedback, shortVersion, type FeedbackFilter, type FeedbackStatus, type FeedbackType } from '../domain/feedback.ts'
 import { Badge, type BadgeTone } from '../ui/Badge.tsx'
 import { Button } from '../ui/Button.tsx'
+import { ButtonGroup } from '../ui/ButtonGroup.tsx'
 import { Card } from '../ui/Card.tsx'
 import { Field } from '../ui/Field.tsx'
 import { InfoTip } from '../ui/InfoTip.tsx'
@@ -169,21 +170,21 @@ function FeedbackRow({ item, onChanged }: { item: Feedback; onChanged: () => voi
               {text.error}
             </p>
           )}
-          <div className="admin-row__actions">
+          <ButtonGroup>
             <Button variant="secondary" disabled={busy} onClick={() => void save()}>
               {text.save}
             </Button>
             <Button variant="ghost" disabled={busy} onClick={() => setEditing(false)}>
               {text.back}
             </Button>
-          </div>
+          </ButtonGroup>
         </div>
       ) : (
-        <div className="admin-row__actions">
+        <ButtonGroup>
           <Button variant="ghost" onClick={edit}>
             {text.edit}
           </Button>
-        </div>
+        </ButtonGroup>
       )}
     </li>
   )

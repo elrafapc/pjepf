@@ -17,6 +17,7 @@ import { monthLabel } from '../domain/month.ts'
 import { AmountInput } from '../ui/AmountInput.tsx'
 import { BottomSheet } from '../ui/BottomSheet.tsx'
 import { Button } from '../ui/Button.tsx'
+import { ButtonGroup } from '../ui/ButtonGroup.tsx'
 import { Chip } from '../ui/Chip.tsx'
 import { Field } from '../ui/Field.tsx'
 import { formatAmount, pressKey, shortDate } from '../ui/format.ts'
@@ -377,14 +378,14 @@ function QuickExpenseForm({ onClose, onSaved, initialCardId }: Omit<QuickExpense
               </button>
             </div>
           )}
-          <div className="quick-expense__actions">
+          <ButtonGroup fill>
             <Button variant="secondary" disabled={busy} onClick={() => void save(true)}>
               {text.saveAndNext}
             </Button>
             <Button disabled={busy} onClick={() => void save(false)}>
               {text.saveAndClose}
             </Button>
-          </div>
+          </ButtonGroup>
         </div>
       </div>
     </BottomSheet>

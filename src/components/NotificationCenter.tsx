@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { originFor } from '../domain/breadcrumbs.ts'
 import { Button } from '../ui/Button.tsx'
+import { ButtonGroup } from '../ui/ButtonGroup.tsx'
 import { NotificationBell } from '../ui/NotificationBell.tsx'
 import { useDismissals } from './dismissals.ts'
 import { useNotices, type Notice } from './notices.ts'
@@ -49,7 +50,7 @@ export function NotificationCenter({ version = 0 }: { version?: number }) {
                 {notice.title}
               </h3>
               <p className="t-caption tone-neutral">{notice.text}</p>
-              <div className="notice__actions">
+              <ButtonGroup>
                 <Action notice={notice} onDone={() => setOpen(false)} />
                 <Button variant="ghost" onClick={() => dismissals?.snooze(notice.id)}>
                   {text.snooze}
@@ -59,7 +60,7 @@ export function NotificationCenter({ version = 0 }: { version?: number }) {
                     {text.never}
                   </Button>
                 )}
-              </div>
+              </ButtonGroup>
             </li>
           ))}
         </ul>

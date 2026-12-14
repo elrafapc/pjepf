@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Button } from './Button.tsx'
+import { ButtonGroup } from './ButtonGroup.tsx'
 
 type ConfirmDeleteProps = {
   /** What happens when confirmed, e.g. "O pagamento também sai da conta corrente." */
@@ -29,14 +30,14 @@ export function ConfirmDelete({ message, onConfirm, busy = false }: ConfirmDelet
   return (
     <div className="confirm-delete" role="group" aria-label={text.confirm}>
       <p className="t-body confirm-delete__message">{message}</p>
-      <div className="confirm-delete__actions">
+      <ButtonGroup fill>
         <Button variant="secondary" disabled={busy} onClick={() => setConfirming(false)}>
           {text.back}
         </Button>
         <Button variant="secondary" className="btn--danger" disabled={busy} onClick={onConfirm}>
           {text.delete}
         </Button>
-      </div>
+      </ButtonGroup>
     </div>
   )
 }

@@ -12,6 +12,7 @@ import { AmountInput } from '../ui/AmountInput.tsx'
 import { Badge } from '../ui/Badge.tsx'
 import { BottomSheet } from '../ui/BottomSheet.tsx'
 import { Button } from '../ui/Button.tsx'
+import { ButtonGroup } from '../ui/ButtonGroup.tsx'
 import { Chip } from '../ui/Chip.tsx'
 import { ColorPicker } from '../ui/ColorPicker.tsx'
 import { ConfirmDelete } from '../ui/ConfirmDelete.tsx'
@@ -289,7 +290,7 @@ export function StatementPanel({ card, summary, today, ofMonth = false, onReconc
           {text.paidOf(money(summary.paidCents), money(summary.remainingCents))}
         </p>
       )}
-      <div className="statement__actions">
+      <ButtonGroup className="statement__actions" fill>
         <Button variant="secondary" onClick={onReconcile}>
           {text.reconcile}
         </Button>
@@ -298,7 +299,7 @@ export function StatementPanel({ card, summary, today, ofMonth = false, onReconc
             {text.pay}
           </Button>
         )}
-      </div>
+      </ButtonGroup>
     </div>
   )
 }

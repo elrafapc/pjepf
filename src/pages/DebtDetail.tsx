@@ -26,6 +26,7 @@ import { debtPace, isPaidOff, latestBalance, outstandingCents, percentPaid, PACE
 import { addMonths, compareMonths, currentMonth, monthLabel, type Month } from '../domain/month.ts'
 import { useCrumbName } from '../ui/breadcrumbContext.ts'
 import { Button } from '../ui/Button.tsx'
+import { ButtonGroup } from '../ui/ButtonGroup.tsx'
 import { Card } from '../ui/Card.tsx'
 import { Money } from '../ui/Money.tsx'
 import { ProgressBar } from '../ui/ProgressBar.tsx'
@@ -256,19 +257,21 @@ function DebtBody({
             {error}
           </p>
         )}
-        {!debt.archived && (
-          <Button disabled={busy} onClick={() => onOpen({ kind: 'balance' })}>
-            {text.updateBalance}
+        <ButtonGroup>
+          {!debt.archived && (
+            <Button disabled={busy} onClick={() => onOpen({ kind: 'balance' })}>
+              {text.updateBalance}
+            </Button>
+          )}
+          <Button variant="secondary" disabled={busy} onClick={() => onOpen({ kind: 'edit' })}>
+            {text.edit}
           </Button>
-        )}
-        <Button variant="secondary" disabled={busy} onClick={() => onOpen({ kind: 'edit' })}>
-          {text.edit}
-        </Button>
-        {(paidOff || debt.archived) && (
-          <Button variant="ghost" disabled={busy} onClick={() => onArchive(!debt.archived)}>
-            {debt.archived ? text.unarchive : text.archive}
-          </Button>
-        )}
+          {(paidOff || debt.archived) && (
+            <Button variant="ghost" disabled={busy} onClick={() => onArchive(!debt.archived)}>
+              {debt.archived ? text.unarchive : text.archive}
+            </Button>
+          )}
+        </ButtonGroup>
       </Card>
 
       <Card title={text.paceTitle}>

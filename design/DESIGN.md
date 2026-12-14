@@ -62,6 +62,7 @@ Use: borders, 4px strips, swatches, the selected tab's tint, a card's color mark
 | `Badge` | `tone: neutral|estimated|alert|ok` | `.t-caption`, `radius-sm`, soft bg + strong text |
 | `ProgressBar` | `value`, `max`, `label?` | 8px; track `pine-soft`; fill `pine`, `brass` > 80%, `clay` > 100%; % also written |
 | `Button` | `variant: primary|secondary|ghost` | primary `pine`/`on-pine`, `radius-md`, height 48 |
+| `ButtonGroup` | `fill?`, `children` | the only way to put action buttons side by side: flex row, gap `space-3` (also between wrapped lines), equal height (≥ 48px); `fill` shares the row width. No per-screen gap or margins between buttons |
 | `Chip` | `selected`, `onClick` | selected `pine-soft` + `pine` border/text |
 | `BottomSheet` | `open`, `title`, `onClose`, `children` | below 600px: from the bottom, top radius `radius-lg`, grab handle; from 600px: centered dialog, max-width 480px, max-height 90vh with internal scroll, `radius-lg` on all corners, no handle. Both: `surface-raised`, dim backdrop, focus trapped, Esc and backdrop close. `className="sheet--fit"` = full `100dvh` that never scrolls itself: its content has one scrolling area ("+ Gasto") |
 | `AmountInput` | `value` (cents), `onChange` | BRL mask from digits; numeric keypad on mobile |

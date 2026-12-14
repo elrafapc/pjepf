@@ -33,6 +33,7 @@ import {
 import { codeState, inviteMessage, isValidEmail, MIN_MASTER_CODE_LENGTH, type CodeState } from '../domain/invites.ts'
 import { Badge, type BadgeTone } from '../ui/Badge.tsx'
 import { Button } from '../ui/Button.tsx'
+import { ButtonGroup } from '../ui/ButtonGroup.tsx'
 import { Card } from '../ui/Card.tsx'
 import { Field } from '../ui/Field.tsx'
 import { InfoTip } from '../ui/InfoTip.tsx'
@@ -235,14 +236,14 @@ function ConfirmButton({ label, confirmLabel, onConfirm, busy }: { label: string
     )
   }
   return (
-    <span className="admin-confirm">
+    <ButtonGroup>
       <Button variant="ghost" className="btn--danger" disabled={busy} onClick={onConfirm}>
         {confirmLabel}
       </Button>
       <Button variant="ghost" disabled={busy} onClick={() => setConfirming(false)}>
         {text.back}
       </Button>
-    </span>
+    </ButtonGroup>
   )
 }
 
@@ -285,7 +286,7 @@ function RequestRow({
         }}
         error={invalid ? text.invalidPeriod : undefined}
       />
-      <div className="admin-row__actions">
+      <ButtonGroup>
         <Button
           variant="secondary"
           disabled={busy}
@@ -294,7 +295,7 @@ function RequestRow({
           {text.approve}
         </Button>
         <ConfirmButton label={text.reject} confirmLabel={text.confirmReject} busy={busy} onConfirm={onReject} />
-      </div>
+      </ButtonGroup>
     </li>
   )
 }
@@ -482,14 +483,14 @@ function HouseholdRow({ household, onChanged }: { household: AdminHousehold; onC
         {household.memberEmails.length > 0 ? household.memberEmails.join(', ') : text.noMembers}
       </p>
       <p className="t-caption tone-neutral">{text.createdOn(formatDay(household.createdAt))}</p>
-      <div className="admin-row__actions">
+      <ButtonGroup>
         <Badge tone={STATUS_TONE[household.status]}>{statusLabel(household, now)}</Badge>
         {!editing && (
           <Button variant="ghost" onClick={() => setEditing(true)}>
             {text.changeAccess}
           </Button>
         )}
-      </div>
+      </ButtonGroup>
       {editing && (
         <div className="item-form">
           <PeriodField
@@ -506,14 +507,14 @@ function HouseholdRow({ household, onChanged }: { household: AdminHousehold; onC
               {error}
             </p>
           )}
-          <div className="admin-row__actions">
+          <ButtonGroup>
             <Button variant="secondary" disabled={busy} onClick={() => void save()}>
               {text.saveAccess}
             </Button>
             <Button variant="ghost" disabled={busy} onClick={() => setEditing(false)}>
               {text.back}
             </Button>
-          </div>
+          </ButtonGroup>
         </div>
       )}
     </li>
@@ -572,12 +573,12 @@ function CodesSection({ codes, onChanged }: { codes: InviteCode[]; onChanged: ()
                   <span className="num">{code.code}</span> · {code.createsHousehold ? text.newHouse : text.existingHouse} ·{' '}
                   {formatDate(code.createdAt)}
                 </p>
-                <div className="admin-row__actions">
+                <ButtonGroup>
                   <Badge tone={STATE_TONE[state]}>{text.state[state]}</Badge>
                   {state === 'unused' && (
                     <ConfirmButton label={text.revoke} confirmLabel={text.confirmRevoke} busy={busy} onConfirm={() => void revoke(code.code)} />
                   )}
-                </div>
+                </ButtonGroup>
               </li>
             )
           })}
