@@ -1,7 +1,7 @@
 do $$
 declare
   household_name text := 'Nossa casa';
-  member_email text := 'elrafapc@gmail.com';
+  member_email text := 'member@example.com';
   member_id uuid;
   target_household uuid;
 begin
