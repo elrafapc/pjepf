@@ -78,7 +78,8 @@ const sample: Record<string, Row[]> = {
     { id: 't1', household_id: 'h1', account_id: 'a1', amount_cents: -100, created_by: OLD_USER, month_entry_id: 'e1' },
     { id: 't2', household_id: 'h1', account_id: 'a1', amount_cents: -200, created_by: null, month_entry_id: null },
   ],
-  month_entries: [{ id: 'e1', household_id: 'h1', transaction_id: 't1' }],
+  month_entries: [{ id: 'e1', household_id: 'h1', transaction_id: 't1', created_by: OLD_USER }],
+  recurring_items: [{ id: 'r1', household_id: 'h1', created_by: 'user-who-left' }],
 }
 
 async function sampleBackup(): Promise<BackupFile> {
@@ -171,6 +172,10 @@ describe('restore', () => {
     expect(calls.find((c) => c.table === 'household_members' && c.op === 'insert')?.rows?.[0]?.user_id).toBe(NEW_USER)
     const txInsert = calls.find((c) => c.table === 'transactions' && c.op === 'insert')!.rows!
     expect(txInsert.find((r) => r.id === 't1')).toMatchObject({ created_by: NEW_USER, month_entry_id: null })
+    const inserted = (table: string) => calls.find((c) => c.table === table && c.op === 'insert')?.rows?.[0]
+    expect(inserted('month_entries')).toMatchObject({ created_by: NEW_USER })
+    // Someone who is no longer a member is not in the file's users: the author becomes unknown.
+    expect(inserted('recurring_items')).toMatchObject({ created_by: null })
     const last = calls[calls.length - 1]!
     expect(last).toMatchObject({ op: 'upsert', table: 'transactions' })
     expect(last.rows).toEqual([expect.objectContaining({ id: 't1', month_entry_id: 'e1', created_by: NEW_USER })])

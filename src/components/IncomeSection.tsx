@@ -24,6 +24,8 @@ import {
   type DistributionInput,
 } from '../data/profitDistribution.ts'
 import { localDate } from '../data/transactions.ts'
+import { AuthorNote } from './AuthorNote.tsx'
+import { useAuthorLabel } from './authors.ts'
 import { itemContext, type PlanAccounts } from './moneyContext.ts'
 import { createPlanItem, editableItem, itemCaption, saveItemEdit } from './planItemActions.ts'
 import { AmountInput } from '../ui/AmountInput.tsx'
@@ -166,6 +168,7 @@ type DistributionSheetState = { distribution: Distribution | null }
 
 export default function IncomeSection({ month, householdId, items, business = NO_BUSINESS, accounts = {}, onChanged }: IncomeSectionProps) {
   const money = useMoneyText()
+  const authorLabel = useAuthorLabel()
   const [editing, setEditing] = useState<MonthItem | null>(null)
   const [adding, setAdding] = useState<IncomeKind | null>(null)
   const [distributing, setDistributing] = useState<DistributionSheetState | null>(null)
@@ -306,7 +309,7 @@ export default function IncomeSection({ month, householdId, items, business = NO
                         amount={item.amountCents}
                         status={item.status === 'done' ? 'paid' : 'pending'}
                         toggleLabel={`${item.isOwnerSalary ? text.received : group.doneLabel}: ${item.name}`}
-                        meta={metaFor(item)}
+                        meta={[metaFor(item), authorLabel(item.createdBy)].filter(Boolean).join(' · ') || undefined}
                         badge={<Badge>{item.recurringItemId === null ? text.oneOff : text.recurring}</Badge>}
                         onToggle={() => void run(() => (item.status === 'done' ? markPending(item) : markDone(item)))}
                         onEditAmount={() => {
@@ -458,7 +461,10 @@ function DistributionsCard({ business, leftCents, busy, onOpen }: DistributionsC
                   >
                     <div className="tx-row__body">
                       <span className="tx-row__name">{text.distribution}</span>
-                      <span className="tx-row__meta">{shortDate(distribution.date)}</span>
+                      <span className="tx-row__meta">
+                        {shortDate(distribution.date)}
+                        <AuthorNote createdBy={distribution.createdBy} />
+                      </span>
                     </div>
                     <span className="tx-row__amount num"><Money cents={distribution.amountCents} /></span>
                   </button>

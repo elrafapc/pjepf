@@ -12,6 +12,7 @@ const text = {
   sections: 'Opções',
   debts: 'Dívidas',
   categories: 'Categorias',
+  members: 'Membros',
   budget: 'Planejamento padrão',
   profile: 'Perfil de renda',
   help: 'Ajuda',
@@ -51,6 +52,12 @@ export default function More() {
           <li>
             <Link to="/mais/perfil" className="category-row">
               <span className="category-row__name">{text.profile}</span>
+              <ChevronRightIcon size={20} />
+            </Link>
+          </li>
+          <li>
+            <Link to="/mais/membros" className="category-row">
+              <span className="category-row__name">{text.members}</span>
               <ChevronRightIcon size={20} />
             </Link>
           </li>

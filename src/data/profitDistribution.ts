@@ -31,6 +31,8 @@ export type Distribution = {
   date: string
   /** Positive cents. */
   amountCents: number
+  /** Who entered it; absent when unknown. */
+  createdBy?: string
 }
 
 export type DistributionInput = {
@@ -105,7 +107,12 @@ export async function getBusinessMonth(month: Month): Promise<BusinessMonth> {
   // A distribution has no month entry; the owner's salary carries its own.
   const distributions = transfers
     .filter((leg) => leg.monthEntryId === null && leg.transferGroup !== null)
-    .map((leg) => ({ transferGroup: leg.transferGroup!, date: leg.date, amountCents: -leg.amountCents }))
+    .map((leg) => ({
+      transferGroup: leg.transferGroup!,
+      date: leg.date,
+      amountCents: -leg.amountCents,
+      ...(leg.createdBy && { createdBy: leg.createdBy }),
+    }))
   return {
     account,
     balanceCents,

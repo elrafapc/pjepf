@@ -24,6 +24,7 @@ const UNDER_MORE: Record<string, string> = {
   '/mais/categorias': 'Categorias',
   '/mais/planejamento': 'Planejamento padrão',
   '/mais/perfil': 'Perfil de renda',
+  '/mais/membros': 'Membros',
   '/admin': 'Admin',
 }
 

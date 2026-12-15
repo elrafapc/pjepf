@@ -49,8 +49,8 @@ export function DismissalsProvider({ userId, children }: { userId: string; child
             add: (id: string) => {
               if (!ids.includes(id)) save([...ids, id])
             },
-            snooze: (noticeId: string) => save(withSnooze(ids, noticeId, localDate())),
-            isSnoozed: (noticeId: string) => isSnoozed(ids, noticeId, localDate()),
+            snooze: (noticeId: string, count?: number) => save(withSnooze(ids, noticeId, localDate(), count)),
+            isSnoozed: (noticeId: string, count?: number) => isSnoozed(ids, noticeId, localDate(), count),
           }
         : null,
     [ids, save],

@@ -38,6 +38,8 @@ export type Transaction = {
   purchaseGroup: string | null
   /** Set on a payment of a debt (T16). */
   debtId: string | null
+  /** Who entered it; absent when unknown. Stamped by the database (ADR-057). */
+  createdBy?: string
   createdAt: string
 }
 
@@ -57,7 +59,7 @@ export type Movement = {
 }
 
 export const TRANSACTION_COLUMNS =
-  'id, household_id, account_id, date, competence_month, amount_cents, type, category_id, description, transfer_group, invoice_month, installment_number, installment_count, purchase_group, month_entry_id, debt_id, created_at'
+  'id, household_id, account_id, date, competence_month, amount_cents, type, category_id, description, transfer_group, invoice_month, installment_number, installment_count, purchase_group, month_entry_id, debt_id, created_by, created_at'
 
 export function toTransaction(row: TransactionRow): Transaction {
   return {
@@ -77,6 +79,7 @@ export function toTransaction(row: TransactionRow): Transaction {
     installmentCount: row.installment_count ?? null,
     purchaseGroup: row.purchase_group ?? null,
     debtId: row.debt_id ?? null,
+    ...(row.created_by && { createdBy: row.created_by }),
     createdAt: row.created_at,
   }
 }

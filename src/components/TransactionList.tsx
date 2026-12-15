@@ -4,6 +4,7 @@ import { transactionOrigin } from '../domain/balances.ts'
 import { Badge } from '../ui/Badge.tsx'
 import { Money } from '../ui/Money.tsx'
 import { useMoneyText } from '../ui/useMoneyText.ts'
+import { AuthorNote } from './AuthorNote.tsx'
 
 const text = {
   income: 'Entrada',
@@ -85,6 +86,7 @@ export function TransactionList({ transactions, accountType, label, onSelect }: 
                   <span>· {text.installment(transaction.installmentNumber ?? 1, transaction.installmentCount)}</span>
                 )}
                 {note && <span className="tx-row__note">· {note}</span>}
+                <AuthorNote createdBy={transaction.createdBy} />
                 {withdrawal && <Badge tone="alert">{text.withdrawal}</Badge>}
                 {transaction.type === 'adjustment' && <Badge tone="estimated">{text.unidentified}</Badge>}
               </span>

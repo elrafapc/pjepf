@@ -230,14 +230,27 @@ async function deleteByIds(ids: string[]): Promise<void> {
 }
 
 /**
- * Edits a whole purchase (amount, installments, category, description, date): the new installments
- * are saved first, then the old ones deleted; if that fails the new ones are removed again, so the
+ * Edits a whole purchase (amount, installments, category, description, date). With the same number
+ * of installments the rows are rewritten in place, in one request, so they keep their author
+ * (ADR-057). Otherwise the new installments are saved first, then the old ones deleted; if that fails the new ones are removed again, so the
  * purchase is never lost nor doubled (same compensation as ADR-017).
  */
 export async function updateCardPurchase(card: Card, purchaseGroup: string, input: CardPurchaseInput): Promise<CardPurchase> {
   const current = await getCardPurchase(purchaseGroup)
   if (current.accountId !== card.id) throw new Error('Purchase belongs to another card')
-  const created = await insertRows(purchaseRows(card, purchaseGroup, input))
+  const rows = purchaseRows(card, purchaseGroup, input)
+  if (rows.length === current.transactions.length) {
+    const { data, error } = await getClient()
+      .from('transactions')
+      .upsert(
+        rows.map((row, index) => ({ ...row, id: current.transactions[index]!.id })),
+        { onConflict: 'id' },
+      )
+      .select(TRANSACTION_COLUMNS)
+    if (error) throw new Error(`Failed to update purchase: ${error.message}`)
+    return toPurchase(purchaseGroup, ((data ?? []) as TransactionRow[]).map(toTransaction))
+  }
+  const created = await insertRows(rows)
   try {
     await deleteByIds(current.transactions.map((transaction) => transaction.id))
   } catch (failure) {

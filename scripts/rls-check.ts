@@ -1,4 +1,4 @@
-// RLS check (T04, T05, T14b, T09b, T16c, T16d, T16f, T16e, T16h, P-9): proves a signed-in user outside a household can neither read nor change
+// RLS check (T04, T05, T14b, T09b, T16c, T16d, T16f, T16e, T16h, P-9, T16b): proves a signed-in user outside a household can neither read nor change
 // it or any of its finance rows, while members can.
 // Run: npm run rls-check   (needs VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY and
 // SUPABASE_SECRET_KEY in .env.local; migrations already pushed).
@@ -1221,6 +1221,182 @@ async function checkFeedback(clients: Record<'outsider' | 'anonymous', SupabaseC
   check('update_feedback: an unknown message is refused', missing.error?.message === 'feedback_not_found', missing)
 }
 
+const MEMBER_RPCS: [string, Record<string, unknown>][] = [
+  ['list_members', {}],
+  ['list_member_invites', {}],
+  ['create_member_invite', { p_email: 'rls-check-nobody@example.com' }],
+  ['cancel_member_invite', { p_code: 'RLSCHECKNOTHING0' }],
+  ['remove_member', { p_user_id: crypto.randomUUID() }],
+  ['set_display_name', { p_name: 'RLS check' }],
+]
+
+/**
+ * T16b (ADR-057): a member's invite puts the new user in the same household, the member RPCs only
+ * reach the caller's household, the limits hold, and created_by can't be chosen or changed.
+ */
+async function checkMembers(
+  clients: Record<'outsider' | 'anonymous', SupabaseClient>,
+  asNeighbor: SupabaseClient,
+  users: TempUser[],
+  householdIds: string[],
+) {
+  type MemberRow = { user_id: string; name: string; email: string; is_me: boolean }
+  type InviteRow = { code: string | null; email: string; status: string; is_mine: boolean }
+  const newEmail = (role: string) => `rls-check-${role}-${crypto.randomUUID()}@example.com`
+  const signUp = async (email: string, code: string | null): Promise<{ user: TempUser | null; error?: string }> => {
+    const password = crypto.randomUUID()
+    const res = await admin.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { invite_code: code } })
+    if (!res.data.user) return { user: null, error: res.error?.message }
+    const user = { id: res.data.user.id, email, password }
+    users.push(user)
+    return { user }
+  }
+
+  const owner = await createTempUser('owner', true)
+  users.push(owner)
+  const [hid] = await householdsOf(owner, householdIds)
+  if (!hid) throw new Error('The invite trigger did not create the members household')
+  const asOwner = await signInAs(owner)
+
+  for (const [who, client] of Object.entries(clients)) {
+    for (const [fn, args] of MEMBER_RPCS) {
+      const res = await client.rpc(fn, args)
+      check(`${fn}: refused for ${who}`, Boolean(res.error), res)
+    }
+  }
+
+  // The invite, and the sign-up that uses it.
+  const email = newEmail('joiner')
+  const invite = await asOwner.rpc('create_member_invite', { p_email: email.toUpperCase() })
+  const code = invite.data as string | null
+  check('create_member_invite: a member gets a code', !invite.error && typeof code === 'string', invite)
+  const again = await asOwner.rpc('create_member_invite', { p_email: email })
+  check('create_member_invite: one pending invite per email', again.error?.message === 'invite_pending', again)
+  const taken = await asOwner.rpc('create_member_invite', { p_email: owner.email })
+  check('create_member_invite: an email with an account is refused', taken.error?.message === 'email_has_account', taken)
+  const neighborInvites = await asNeighbor.rpc('list_member_invites')
+  check('list_member_invites: another household does not see it', !neighborInvites.error && neighborInvites.data?.length === 0, neighborInvites)
+  const neighborCancels = await asNeighbor.rpc('cancel_member_invite', { p_code: code })
+  check('cancel_member_invite: another household cannot cancel it', neighborCancels.error?.message === 'invite_not_pending', neighborCancels)
+
+  const wrong = await signUp(newEmail('wrong'), code)
+  check('member invite: refused for another email', !wrong.user, wrong.error)
+  const joined = await signUp(email, code)
+  if (!joined.user) throw new Error(`The invited user could not sign up: ${joined.error}`)
+  const joiner = joined.user
+  const theirs = await admin.from('household_members').select('household_id').eq('user_id', joiner.id)
+  check('member invite: the new user joins that household and no other', theirs.data?.length === 1 && theirs.data[0]?.household_id === hid, theirs)
+  const asJoiner = await signInAs(joiner)
+  const sees = await asJoiner.from('households').select('id')
+  check('joined member: sees the household', sees.data?.length === 1 && sees.data[0]?.id === hid, sees)
+
+  const listed = await asJoiner.rpc('list_members')
+  const rows = (listed.data ?? []) as MemberRow[]
+  const me = rows.find((row) => row.is_me)
+  const other = rows.find((row) => !row.is_me)
+  check('list_members: both members, oldest first', rows.length === 2 && rows[0]?.user_id === owner.id, listed)
+  check('list_members: own email whole, the other one masked', me?.email === email && /^.\*\*\*@[^@]+$/.test(other?.email ?? ''), rows)
+  check('list_members: without a name, the first part of the email', me?.name === email.split('@')[0], rows)
+  const named = await asJoiner.rpc('set_display_name', { p_name: ' RLS check name ' })
+  const renamed = ((await asOwner.rpc('list_members')).data ?? []) as MemberRow[]
+  check('set_display_name: changes only the own name', !named.error && renamed.filter((row) => row.name === 'RLS check name').length === 1 && renamed[1]?.name === 'RLS check name', renamed)
+  const neighborMembers = ((await asNeighbor.rpc('list_members')).data ?? []) as MemberRow[]
+  check('list_members: another household sees only its own', neighborMembers.length === 1 && !rows.some((row) => row.user_id === neighborMembers[0]?.user_id), neighborMembers)
+
+  // created_by: stamped, not chosen, not changed.
+  const account = await asJoiner
+    .from('accounts')
+    .insert({ household_id: hid, type: 'checking', name: 'RLS check', opening_balance_cents: 0, opening_date: '2026-12-01' })
+    .select('id')
+    .single()
+  const item = await asJoiner
+    .from('recurring_items')
+    .insert({ household_id: hid, kind: 'fixed', name: 'RLS check', default_amount_cents: 100, start_month: '2026-12-01' })
+    .select('id, created_by')
+    .single()
+  check('created_by: filled on a new recurring item', item.data?.created_by === joiner.id, item)
+  const authored: [string, Record<string, unknown>][] = [
+    ['transactions', { account_id: account.data?.id, date: '2026-12-02', competence_month: '2026-12-01', amount_cents: -100, type: 'expense' }],
+    ['recurring_items', { kind: 'fixed', name: 'RLS check forged', default_amount_cents: 100, start_month: '2026-12-01' }],
+    ['recurring_amounts', { recurring_item_id: item.data?.id, from_month: '2027-01-01', amount_cents: 200 }],
+    ['month_entries', { recurring_item_id: item.data?.id, month: '2026-12-01', kind: 'fixed', amount_cents: 300 }],
+  ]
+  for (const [table, values] of authored) {
+    const forged = await asJoiner.from(table).insert({ household_id: hid, ...values, created_by: owner.id }).select('id, created_by').single()
+    check(`created_by: cannot be forged on a new row of ${table}`, forged.data?.created_by === joiner.id, forged)
+    const changed = await asOwner.from(table).update({ created_by: owner.id }).eq('id', forged.data?.id).select('created_by').single()
+    check(`created_by: cannot be changed on ${table}`, changed.data?.created_by === joiner.id, changed)
+  }
+  const upserted = await asOwner
+    .from('month_entries')
+    .upsert({ household_id: hid, recurring_item_id: item.data?.id, month: '2026-12-01', kind: 'fixed', amount_cents: 400 }, { onConflict: 'recurring_item_id,month' })
+    .select('amount_cents, created_by')
+    .single()
+  check('created_by: an upsert by someone else keeps the author', Number(upserted.data?.amount_cents) === 400 && upserted.data?.created_by === joiner.id, upserted)
+
+  // Limits: 10 pending invites, 5 members.
+  const pending = Array.from({ length: 10 }, () => newEmail('pending'))
+  const codes: (string | null)[] = []
+  for (const address of pending) codes.push((await asOwner.rpc('create_member_invite', { p_email: address })).data as string | null)
+  check('create_member_invite: 10 pending are accepted', codes.every((value) => typeof value === 'string'), codes.length)
+  const eleventh = await asOwner.rpc('create_member_invite', { p_email: newEmail('pending') })
+  check('create_member_invite: the 11th pending is refused', eleventh.error?.message === 'invite_limit', eleventh)
+  const cancelled = await asJoiner.rpc('cancel_member_invite', { p_code: codes[9] })
+  check('cancel_member_invite: any member cancels', !cancelled.error, cancelled)
+  check('member invite: a cancelled code is refused', !(await signUp(pending[9]!, codes[9]!)).user)
+  const joinerEmail = newEmail('by-joiner')
+  const byJoiner = await asJoiner.rpc('create_member_invite', { p_email: joinerEmail })
+  for (let i = 0; i < 3; i++) await signUp(pending[i]!, codes[i]!)
+  const full = await admin.from('household_members').select('user_id').eq('household_id', hid)
+  check('members: 5 fit (fixture)', full.data?.length === 5, full)
+  check('members: the 6th sign-up is refused', !(await signUp(pending[3]!, codes[3]!)).user)
+  const overFull = await asOwner.rpc('create_member_invite', { p_email: newEmail('pending') })
+  check('create_member_invite: refused with 5 members', overFull.error?.message === 'member_limit', overFull)
+
+  // Removing.
+  const self = await asOwner.rpc('remove_member', { p_user_id: owner.id })
+  check('remove_member: nobody removes themselves', self.error?.message === 'cannot_remove_self', self)
+  const foreign = await asNeighbor.rpc('remove_member', { p_user_id: joiner.id })
+  check('remove_member: not from another household', foreign.error?.message === 'member_not_found', foreign)
+  const removed = await asOwner.rpc('remove_member', { p_user_id: joiner.id })
+  check('remove_member: a member removes another', !removed.error, removed)
+  for (const table of ['households', 'transactions', 'recurring_items', 'month_entries']) {
+    const left = await asJoiner.from(table).select('id')
+    check(`removed member: reads no ${table}`, !left.error && left.data?.length === 0, left)
+  }
+  const writes = await asJoiner
+    .from('recurring_items')
+    .insert({ household_id: hid, kind: 'fixed', name: 'RLS check', default_amount_cents: 100, start_month: '2026-12-01' })
+  check('removed member: cannot write', writes.error?.code === RLS_DENIED, writes)
+  const account2 = await admin.auth.admin.getUserById(joiner.id)
+  check('removed member: the account stays', account2.data.user?.id === joiner.id)
+  check('removed member: the invite they made no longer works', !(await signUp(joinerEmail, byJoiner.data as string | null)).user)
+  const kept = await admin.from('recurring_items').select('created_by').eq('id', item.data?.id).single()
+  check('removed member: what they entered stays, with its author', kept.data?.created_by === joiner.id, kept)
+
+  // An expired household: lists, but changes nothing; whoever joins follows its expiry.
+  await admin.from('households').update({ access_expires_at: new Date(Date.now() - 60_000).toISOString() }).eq('id', hid)
+  const invites = await asOwner.rpc('list_member_invites')
+  const inviteRows = (invites.data ?? []) as InviteRow[]
+  check('expired household: lists members and invites', ((await asOwner.rpc('list_members')).data ?? []).length === 4 && inviteRows.length > 0, invites)
+  check('list_member_invites: the code only while pending', inviteRows.every((row) => (row.code !== null) === (row.status === 'pending')), inviteRows)
+  for (const [fn, args] of MEMBER_RPCS.slice(2)) {
+    const res = await asOwner.rpc(fn, args)
+    check(`expired household: ${fn} is refused`, res.error?.message === 'access_expired', res)
+  }
+  const late = await signUp(pending[4]!, codes[4]!)
+  if (late.user) {
+    const asLate = await signInAs(late.user)
+    const reads = await asLate.from('recurring_items').select('id')
+    const writesLate = await asLate
+      .from('recurring_items')
+      .insert({ household_id: hid, kind: 'fixed', name: 'RLS check', default_amount_cents: 100, start_month: '2026-12-01' })
+    check('joined an expired household: reads, cannot write', (reads.data?.length ?? 0) > 0 && writesLate.error?.code === RLS_DENIED, { reads, writesLate })
+    const feedback = await asLate.from('feedback').insert({ type: 'bug', message: 'RLS check', route: '/mais', app_version: 'rls-check' })
+    check('joined an expired household: "Enviar sugestão" works', !feedback.error, feedback)
+  } else check('joined an expired household', false, late.error)
+}
+
 async function run() {
   const users: TempUser[] = []
   const householdIds: string[] = []
@@ -1306,6 +1482,7 @@ async function run() {
     await checkOnboarding({ outsider: asOutsider, anonymous: anon, neighbor: asNeighbor }, users, householdIds)
     await checkAccessPeriods({ outsider: asOutsider, anonymous: anon }, users, householdIds)
     await checkFeedback({ outsider: asOutsider, anonymous: anon }, users, householdIds)
+    await checkMembers({ outsider: asOutsider, anonymous: anon }, asNeighbor, users, householdIds)
 
     // Nothing actually changed.
     const after = await admin.from('households').select('name').eq('id', hid).single()

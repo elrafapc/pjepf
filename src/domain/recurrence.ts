@@ -45,6 +45,8 @@ export type RecurringItemInput = {
   debt_id?: string | null
   /** Outflows only: day of the month it is due (1–31). */
   due_day?: number | null
+  /** Who entered it (ADR-057). */
+  created_by?: string | null
 }
 
 /** A change carries an amount (fixed items) or a percent (percent items). */
@@ -70,6 +72,8 @@ export type MonthEntryInput = {
   debt_id?: string | null
   /** One-off outflows only: day of the month it is due (1–31). */
   due_day?: number | null
+  /** Who entered it (ADR-057). */
+  created_by?: string | null
 }
 
 /** Where a month item's amount came from. */
@@ -101,6 +105,8 @@ export type MonthItem = {
   debtId: string | null
   /** Day of the month the outflow is due (1–31); absent = no due day. */
   dueDay?: number
+  /** Who created the item or the one-off (not who paid it); absent when unknown. */
+  createdBy?: string
   /** True when amountCents is what the paid transaction moved, not the plan's amount. */
   amountFromPayment?: boolean
 }
@@ -203,6 +209,7 @@ export function buildMonth(
       budgetGroupId: item.budget_group_id ?? null,
       debtId: item.debt_id ?? null,
       ...(item.due_day != null && { dueDay: item.due_day }),
+      ...(item.created_by && { createdBy: item.created_by }),
     })
   }
 
@@ -229,6 +236,7 @@ export function buildMonth(
       budgetGroupId: entry.budget_group_id ?? null,
       debtId: entry.debt_id ?? null,
       ...(entry.due_day != null && { dueDay: entry.due_day }),
+      ...(entry.created_by && { createdBy: entry.created_by }),
     })
   }
 

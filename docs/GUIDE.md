@@ -22,7 +22,7 @@ O **ⓘ** ao lado de um nome abre uma explicação curta.
 
 No alto de cada tela e de cada janela, o app mostra **onde você está**, por exemplo **Início › Mês › Plano › Ajustar**. Toque em qualquer parte para voltar até ela. Quando você chega a uma tela por uma dica ou pelas pendências, aparece também **← Voltar para…**, que leva de volta aonde você estava.
 
-Se você divide as contas de casa com outra pessoa, cada uma entra com o próprio e-mail e as duas veem os mesmos dados.
+Se você divide as contas de casa com outras pessoas, cada uma entra com o próprio e-mail e todas veem os mesmos dados. Para chamar alguém, vá em **Mais → Membros** (ver 3.12). Quando a casa tem mais de uma pessoa, os lançamentos mostram quem anotou, por exemplo **por Ana**.
 
 **Versão nova.** Quando o app é atualizado, aparece o aviso **Nova versão disponível**. Toque em **Recarregar** quando quiser. O app nunca recarrega sozinho, então você não perde o que está digitando.
 
@@ -65,7 +65,9 @@ Se algo der errado, o app avisa:
 - **Muitos cadastros agora. Tente de novo em alguns minutos.** Muita gente se cadastrou ao mesmo tempo e o envio de e-mails parou por alguns minutos. Espere um pouco e tente de novo.
 - **Confirme seu e-mail antes de entrar.** Falta tocar no link que chegou no seu e-mail.
 
-Quem já usa o app com outra pessoa da casa não precisa de convite novo para ela: peça a quem cuida do app para colocar as duas no mesmo lar.
+**Recebeu o convite de alguém da sua casa?** Os passos são os mesmos. A diferença é que você já entra na casa dessa pessoa, com os dados e o plano que existem lá, sem responder às perguntas de boas-vindas. Use o e-mail para o qual o convite foi feito.
+
+**Quer chamar alguém para a sua casa?** Você mesmo faz o convite, em **Mais → Membros** (ver 3.12).
 
 #### Esqueci minha senha
 
@@ -152,7 +154,7 @@ No começo, as pendências são os primeiros passos para o app ficar com a sua c
 | **Lançar o primeiro gasto** | você anota um gasto **À vista** pelo **+ Gasto** |
 | **Assistir ao vídeo de 2 minutos** (só aparece quando o vídeo está disponível) | você toca para abrir o vídeo |
 
-No computador, aparece também **Fazer o backup da semana** (ver 3.15).
+No computador, aparece também **Fazer o backup da semana** (ver 3.16).
 
 Na última semana do seu prazo de acesso, aparece **Seu acesso termina em N dias**, sempre em primeiro lugar, com o botão **Solicitar renovação** (ver **Prazo de acesso**, em 1.2).
 
@@ -161,14 +163,16 @@ Duas pendências cuidam das suas caixinhas:
 - **A sugestão da reserva subiu** (ou **caiu**): aparece quando o valor sugerido para a reserva de emergência muda 10% ou mais desde a última vez que você viu, e no máximo uma vez a cada 30 dias. Ela diz o motivo e se a meta mudou sozinha. Toque em **Ver sugestão**. Só de abrir a janela do fundo de emergência, o aviso some.
 - **Atualize o saldo das suas caixinhas**: aparece quando alguma caixinha está há 7 dias sem o saldo conferido. Toque em **Atualizar saldo** e digite o saldo que o banco ou a corretora mostra. Se houver mais de uma, o app abre primeiro a que está há mais tempo sem conferir. Se uma caixinha não rende, marque **Esta caixinha não rende** em **Editar** (ver 3.8).
 
-Quem é administrador vê também **N mensagens novas** quando alguém envia uma sugestão ou um problema (ver 3.16).
+**Convite pendente** aparece para quem convidou alguém para a casa quando o convite está há 7 dias sem uso. Toque em **Ver convites** para mandar a mensagem de novo ou cancelar. O aviso some quando a pessoa cria a conta ou quando o convite é cancelado (ver 3.12).
+
+Quem é administrador vê também **N mensagens novas** quando alguém envia uma sugestão ou um problema (ver 3.17). Se chegarem mais mensagens depois de tocar em **Lembrar em 1 semana**, este aviso volta antes do prazo.
 
 Em cada pendência você pode:
 
 - tocar em **Lembrar em 1 semana**: ela some e volta depois de 7 dias, se ainda não tiver sido feita;
 - tocar em **Não mostrar mais** (só nos primeiros passos): ela não volta.
 
-As duas escolhas valem só para você, não para a outra pessoa da casa.
+As duas escolhas valem só para você, não para as outras pessoas da casa.
 
 As despesas fixas que você lançar uma a uma passam a mostrar, no plano, quanto você realmente tem a pagar, no lugar da média que informou nas boas-vindas.
 
@@ -927,7 +931,7 @@ Para chegar aos ajustes do app.
 
 #### O que aparece
 
-**Dívidas**, **Categorias**, **Planejamento padrão**, **Perfil de renda**, **Enviar sugestão**, **Backup** e **Sair**. No celular, também há a **Ajuda**, com este guia. Quem cuida dos convites do app vê também o **Admin** (veja **Admin: convites e pedidos de acesso**).
+**Dívidas**, **Categorias**, **Planejamento padrão**, **Perfil de renda**, **Membros**, **Enviar sugestão**, **Backup** e **Sair**. No celular, também há a **Ajuda**, com este guia. Quem cuida dos convites do app vê também o **Admin** (veja **Admin: convites e pedidos de acesso**).
 
 #### Como fazer
 
@@ -971,7 +975,46 @@ A Conta PJ, as receitas e os custos da empresa, o pró-labore e as retiradas de 
 
 Se você deixou as boas-vindas para depois, esta tela também tem o link **Montar meu plano**.
 
-### 3.12 Dívidas
+### 3.12 Membros
+
+#### Para que serve
+
+Para dividir a casa com outras pessoas. Todas veem e editam os mesmos dados: contas, lançamentos, plano e caixinhas. Uma casa pode ter até 5 pessoas.
+
+#### O que aparece
+
+- **Pessoas**: o nome de cada uma, parte do e-mail (o seu aparece inteiro) e desde quando está na casa.
+- **Convites pendentes**: os convites que ainda não foram usados.
+- **Convidar**: o campo para chamar alguém.
+
+#### Como fazer
+
+**Convidar alguém:**
+
+1. Em **Mais**, toque em **Membros**.
+2. Em **Convidar**, digite o e-mail da pessoa e toque em **Gerar convite**.
+3. Toque em **Copiar mensagem** e envie para ela como preferir. A mensagem já tem o endereço de cadastro e o código. O app não envia nada sozinho.
+
+A pessoa cria a conta com esse e-mail e esse código e já entra na sua casa, com o mesmo prazo de acesso. O código vale uma vez e só para aquele e-mail. A casa pode ter até 10 convites pendentes.
+
+Se aparecer **Este e-mail já tem uma conta no app**, use outro e-mail: o convite só serve para criar uma conta nova.
+
+**Ver ou cancelar um convite:** em **Convites pendentes**, toque em **Ver convite** para copiar a mensagem de novo, ou em **Cancelar convite** e confirme. Um convite cancelado não funciona mais.
+
+**Mudar o seu nome:** toque em **Alterar meu nome**, digite e salve. É o nome que os outros veem. Sem um nome, o app mostra o começo do seu e-mail.
+
+**Remover alguém:**
+
+1. Toque em **Remover** ao lado da pessoa.
+2. Leia o aviso e toque em **Confirmar remoção**.
+
+Ela deixa de ver os dados da casa, mas a conta dela continua existindo. Tudo o que ela lançou fica na casa, sem o nome dela. Os convites pendentes que ela fez são cancelados. Você não pode remover a si mesmo, e não dá para convidar de novo o mesmo e-mail.
+
+#### Quem anotou
+
+Quando a casa tem mais de uma pessoa, os extratos, as compras do cartão, os itens de **Mês** e os pagamentos de dívidas mostram **por** e o nome de quem anotou, por exemplo **por Ana**. Num item do mês, é quem criou o item; quem marcou como pago aparece no extrato. Corrigir um lançamento não muda o nome. A exceção é mudar o número de parcelas de uma compra no cartão: ela passa a ter o nome de quem mudou.
+
+### 3.13 Dívidas
 
 #### Para que serve
 
@@ -1006,7 +1049,7 @@ Com dois meses atualizados, e o saldo caindo, a previsão aparece.
 
 **Arquivar uma dívida paga:** quando o saldo chegar a zero, toque em **Arquivar dívida quitada**.
 
-### 3.13 Categorias
+### 3.14 Categorias
 
 #### Para que serve
 
@@ -1027,7 +1070,7 @@ As categorias em uso e as arquivadas. Você já começa com Supermercado, Farmá
 
 **Parar de usar:** toque na categoria e em **Arquivar**. Os gastos antigos continuam com ela. Para trazer de volta, toque em **Reativar**.
 
-### 3.14 Planejamento padrão
+### 3.15 Planejamento padrão
 
 #### Para que serve
 
@@ -1055,7 +1098,7 @@ Meses que você ajustou um por um não mudam.
 
 **Mudar o nome ou arquivar:** toque em **Editar** no grupo. Cartões, Dia a dia e Poupança não podem ser arquivados.
 
-### 3.15 Backup
+### 3.16 Backup
 
 #### Para que serve
 
@@ -1085,7 +1128,7 @@ O arquivo tem todos os seus dados. Guarde em um lugar que só você acessa.
 
 Ainda não há um botão para recuperar os dados de uma cópia. Se precisar, peça ajuda a quem cuida do app.
 
-### 3.16 Admin: convites e pedidos de acesso
+### 3.17 Admin: convites e pedidos de acesso
 
 #### Para que serve
 
@@ -1096,7 +1139,7 @@ Para quem cuida do app decidir quem entra e por quanto tempo: aprovar pedidos de
 - **Pedidos pendentes**: nome, e-mail, data e a mensagem de cada pedido, com o **Prazo de acesso**, **Aprovar** e **Recusar**. Um pedido de quem já tem casa e quer mais tempo vem marcado **Renovação**, com o nome da casa e até quando ela tem acesso.
 - **Gerar convite**: um e-mail, se a pessoa vai ter uma **Casa nova** ou **Entrar numa casa existente** e, para casa nova, o **Prazo de acesso**.
 - **Casas**: cada casa com os e-mails de quem faz parte dela, a data em que foi criada e a situação do prazo: **Sem prazo**, **Até dd/mm/aaaa**, **Termina em N dias** ou **Expirou em dd/mm/aaaa**.
-- **Códigos**: todos os códigos de convite, com o e-mail de cada um e a situação: **Sem uso**, **Usado** ou **Revogado**.
+- **Códigos**: todos os códigos de convite, inclusive os que os membros fazem para a própria casa, com o e-mail de cada um e a situação: **Sem uso**, **Usado** ou **Revogado**.
 - **Código geral**: se os pedidos estão abertos ou fechados e quando o código geral foi trocado pela última vez. O código geral em si não aparece: o app guarda só uma versão protegida dele.
 - **Mensagens**: as sugestões e os problemas enviados pelo app, das mais novas para as mais antigas. Cada uma mostra o tipo, a situação (**Nova**, **Em análise** ou **Resolvida**), o texto, parte do e-mail de quem enviou (como a\*\*\*@exemplo.com), a casa, a data, a tela, a versão do app e o navegador.
 
@@ -1117,7 +1160,7 @@ O **Prazo de acesso** vem em **60 dias**. Dá para escolher 30 dias, 90 dias, 1 
 **Convidar alguém sem pedido:**
 
 1. Em **Gerar convite**, digite o e-mail da pessoa.
-2. Escolha **Casa nova** (a conta começa com uma casa só dela, vazia) ou **Entrar numa casa existente** (a conta começa sem casa, e depois é preciso ligar a pessoa à casa certa).
+2. Escolha **Casa nova** (a conta começa com uma casa só dela, vazia) ou **Entrar numa casa existente** (a conta começa sem casa, e depois é preciso ligar a pessoa à casa certa). Para alguém entrar direto numa casa, o melhor é que um membro dela faça o convite em **Mais → Membros**.
 3. Para casa nova, escolha o **Prazo de acesso**. Quem entra numa casa existente segue o prazo dela.
 4. Toque em **Gerar convite** e copie o código ou a mensagem pronta.
 
@@ -1144,7 +1187,9 @@ Um administrador sem casa também entra no app: o Início avisa que a conta aind
 
 ## 4. Segurança e privacidade
 
-**Para entrar**, use seu e-mail e sua senha. Só cria conta quem tem um código de convite (ver **Criar sua conta**), e um código feito para um e-mail só vale para ele. Cada conta nova ganha um lar só dela, e ninguém de fora vê os seus dados.
+**Para entrar**, use seu e-mail e sua senha. Só cria conta quem tem um código de convite (ver **Criar sua conta**), e um código feito para um e-mail só vale para ele. Cada conta nova ganha uma casa só dela ou, com o convite de um membro, entra na casa dele. Ninguém de fora vê os seus dados.
+
+**Quem está na sua casa vê e edita tudo.** Convide só quem pode ver as suas finanças. Em **Mais → Membros** você vê quem está na casa e pode remover alguém a qualquer momento (ver 3.12).
 
 **Esqueceu a senha?** Toque em **Esqueci minha senha** na tela de entrada. O link chega no seu e-mail e vale uma vez só.
 
@@ -1173,6 +1218,10 @@ Na tela de entrada, toque em **Esqueci minha senha** e siga o link que chega no 
 **Meu acesso terminou. Perdi meus dados?**
 
 Não. Eles continuam guardados. Toque em **Baixar meus dados** para salvar uma cópia e em **Solicitar renovação** para voltar a usar o app.
+
+**Por que não aparece quem fez um lançamento?**
+
+O nome só aparece quando a casa tem mais de uma pessoa. Lançamentos feitos antes de a segunda pessoa entrar mostram o nome de quem já estava lá. Se a casa já tinha duas pessoas antes de o app guardar essa informação, os lançamentos antigos podem ficar sem nome. Os de quem saiu da casa também ficam sem nome.
 
 **Encontrei um erro no app. Como aviso?**
 

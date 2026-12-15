@@ -1,5 +1,6 @@
 // The "Pendências" panel (P-7, ADR-053): "Lembrar em 1 semana". Pure. A snooze is one more string
-// in the user's dismissals, "snooze:<notice id>@<first day it shows again>".
+// in the user's dismissals, "snooze:<notice id>@<first day it shows again>", plus "#<count>" for a
+// notice that counts things: more of them than when it was snoozed brings it back early.
 
 export const SNOOZE_DAYS = 7
 
@@ -12,10 +13,20 @@ export function addDays(day: string, days: number): string {
 }
 
 /** The dismissals with the notice snoozed for a week from `today`; an earlier snooze of it is dropped. */
-export function withSnooze(ids: readonly string[], noticeId: string, today: string): string[] {
-  return [...ids.filter((id) => !id.startsWith(prefix(noticeId))), `${prefix(noticeId)}${addDays(today, SNOOZE_DAYS)}`]
+export function withSnooze(ids: readonly string[], noticeId: string, today: string, count?: number): string[] {
+  const until = addDays(today, SNOOZE_DAYS)
+  return [
+    ...ids.filter((id) => !id.startsWith(prefix(noticeId))),
+    `${prefix(noticeId)}${until}${count === undefined ? '' : `#${count}`}`,
+  ]
 }
 
-export function isSnoozed(ids: readonly string[], noticeId: string, today: string): boolean {
-  return ids.some((id) => id.startsWith(prefix(noticeId)) && today < id.slice(prefix(noticeId).length))
+/** Snoozed until the day comes or, for a notice with a `count`, until it passes the count at the snooze. */
+export function isSnoozed(ids: readonly string[], noticeId: string, today: string, count?: number): boolean {
+  return ids.some((id) => {
+    if (!id.startsWith(prefix(noticeId))) return false
+    const [until = '', snoozedCount] = id.slice(prefix(noticeId).length).split('#')
+    if (today >= until) return false
+    return count === undefined || snoozedCount === undefined || count <= Number(snoozedCount)
+  })
 }

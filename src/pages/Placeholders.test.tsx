@@ -45,6 +45,15 @@ describe('placeholder pages', () => {
     expect(screen.getByRole('heading', { level: 1, name: title })).toBeInTheDocument()
   })
 
+  it('Mais links to Membros (ADR-057)', () => {
+    render(
+      <MemoryRouter>
+        <More />
+      </MemoryRouter>,
+    )
+    expect(screen.getByRole('link', { name: 'Membros' })).toHaveAttribute('href', '/mais/membros')
+  })
+
   it('Mais links to Categorias', () => {
     render(
       <MemoryRouter>

@@ -14,7 +14,9 @@ vi.mock('../data/emergencyFund.ts', () => ({
     return () => fundApi.seen.delete(listener)
   },
 }))
+const membersApi = vi.hoisted(() => ({ listMemberInvites: vi.fn() }))
 vi.mock('../data/yields.ts', () => yieldApi)
+vi.mock('../data/members.ts', () => membersApi)
 vi.mock('../data/admin.ts', () => ({ isAdmin: adminApi.isAdmin }))
 vi.mock('../data/feedback.ts', () => ({ countNewFeedback: adminApi.countNewFeedback }))
 vi.mock('../data/setup.ts', () => ({ getSetupFacts: api.getSetupFacts }))
@@ -114,6 +116,8 @@ beforeEach(() => {
   api.getSetupFacts.mockResolvedValue(OPEN)
   fundApi.syncEmergencyFund.mockReset()
   fundApi.syncEmergencyFund.mockResolvedValue({ lastNotified: null, suggestionCents: 0, months: 6, box: null })
+  membersApi.listMemberInvites.mockReset()
+  membersApi.listMemberInvites.mockResolvedValue([])
   yieldApi.listBoxesDueForYield.mockReset()
   yieldApi.listBoxesDueForYield.mockResolvedValue([])
   api.getBackupState.mockReset()
@@ -158,6 +162,28 @@ describe('"Pendências"', () => {
       renderCenter()
       await act(async () => {})
       expect(badge()).toBeNull()
+    })
+
+    it('a snooze ends early when there are more messages than when it was made', async () => {
+      adminApi.isAdmin.mockResolvedValue(true)
+      adminApi.countNewFeedback.mockResolvedValue(2)
+      const first = renderCenter()
+      await counted('Pendências: 1 item')
+      fireEvent.click(bell())
+      fireEvent.click(entry('2 mensagens novas').getByRole('button', { name: 'Lembrar em 1 semana' }))
+      await waitFor(() => expect(badge()).toBeNull())
+      first.unmount()
+
+      const same = renderCenter()
+      await act(async () => {})
+      expect(badge()).toBeNull()
+      same.unmount()
+
+      adminApi.countNewFeedback.mockResolvedValue(3)
+      renderCenter()
+      await counted('Pendências: 1 item')
+      fireEvent.click(bell())
+      expect(entry('3 mensagens novas')).toBeTruthy()
     })
 
     it('never asks for someone who is not an admin', async () => {
@@ -452,6 +478,63 @@ describe('"Pendências"', () => {
     })
   })
 
+  describe('pending member invites (ADR-057)', () => {
+    const invite = (email: string, day: number, extra: Record<string, unknown> = {}) => ({
+      code: `CODE${day}`,
+      email,
+      createdAt: new Date(2026, 11, day).toISOString(),
+      status: 'pending',
+      isMine: true,
+      ...extra,
+    })
+    beforeEach(() => {
+      api.getSetupFacts.mockResolvedValue(DONE)
+      viewport(390)
+    })
+
+    it('reminds whoever invited after 7 days unused, leading to Membros', async () => {
+      membersApi.listMemberInvites.mockResolvedValue([invite('bia@example.com', 4)])
+      renderCenter()
+      await counted('Pendências: 1 item')
+      fireEvent.click(bell())
+      const item = entry('Convite pendente')
+      expect(item.getByText(/bia@example\.com ainda não usou o convite que você criou há 7 dias/)).toBeInTheDocument()
+      expect(item.getByRole('link', { name: 'Ver convites' })).toHaveAttribute('href', '/mais/membros')
+    })
+
+    it.each([
+      ['a recent one', invite('bia@example.com', 5)],
+      ['one made by someone else', invite('bia@example.com', 1, { isMine: false })],
+      ['a used one', invite('bia@example.com', 1, { status: 'used' })],
+      ['a cancelled one', invite('bia@example.com', 1, { status: 'cancelled' })],
+    ])('says nothing about %s', async (_, value) => {
+      membersApi.listMemberInvites.mockResolvedValue([value])
+      renderCenter()
+      await waitFor(() => expect(membersApi.listMemberInvites).toHaveBeenCalled())
+      await act(async () => {})
+      expect(badge()).toBeNull()
+    })
+
+    it('snoozes for 7 days', async () => {
+      membersApi.listMemberInvites.mockResolvedValue([invite('bia@example.com', 1)])
+      const first = renderCenter()
+      await counted('Pendências: 1 item')
+      fireEvent.click(bell())
+      fireEvent.click(entry('Convite pendente').getByRole('button', { name: 'Lembrar em 1 semana' }))
+      await waitFor(() => expect(badge()).toBeNull())
+      first.unmount()
+      vi.setSystemTime(today(18))
+      renderCenter()
+      await counted('Pendências: 1 item')
+    })
+
+    it('never asks for a user without a household', async () => {
+      renderCenter({ household: false })
+      await act(async () => {})
+      expect(membersApi.listMemberInvites).not.toHaveBeenCalled()
+    })
+  })
+
   it('every source declares how often it comes back, its key, snooze and actions', () => {
     for (const source of NOTICE_SOURCES) {
       expect(source.dedupeKey).toBeTruthy()
@@ -459,6 +542,6 @@ describe('"Pendências"', () => {
       expect(source.actions.length).toBeGreaterThan(0)
     }
     const interval = Object.fromEntries(NOTICE_SOURCES.map((source) => [source.id, source.intervalDays]))
-    expect(interval).toMatchObject({ 'emergency-fund': 30, 'yield-reminder': 7 })
+    expect(interval).toMatchObject({ 'emergency-fund': 30, 'yield-reminder': 7, 'member-invite': 7 })
   })
 })

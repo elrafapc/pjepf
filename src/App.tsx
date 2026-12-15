@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { AccessContext, useAccessStatus } from './components/useAccess.ts'
+import { AuthorsProvider } from './components/AuthorsProvider.tsx'
 import { DismissalsProvider } from './components/DismissalsProvider.tsx'
 import { FeedbackButton } from './components/FeedbackButton.tsx'
 import { NewVersionBanner } from './components/NewVersionBanner.tsx'
@@ -25,6 +26,7 @@ import ForgotPassword from './pages/ForgotPassword.tsx'
 import Help from './pages/Help.tsx'
 import IncomeProfile from './pages/IncomeProfile.tsx'
 import Login from './pages/Login.tsx'
+import Members from './pages/Members.tsx'
 import Month from './pages/Month.tsx'
 import More from './pages/More.tsx'
 import Renewal from './pages/Renewal.tsx'
@@ -101,28 +103,30 @@ function ProtectedLayout({ user }: { user: AuthUser }) {
       <OnboardingContext.Provider value={onboarding ?? null}>
         <DismissalsProvider userId={user.id}>
           <WeeklyBackupProvider>
-            <AppShell
-              notifications={<NotificationCenter version={version} />}
-              feedback={
-                <FeedbackButton className="top-bar__help top-bar__feedback">
-                  <MessageIcon size={20} />
-                  {text.feedback}
-                </FeedbackButton>
-              }
-              expenseSheet={({ open, onClose }) => (
-                <QuickExpense
-                  open={open}
-                  onClose={onClose}
-                  onSaved={(expense: SavedExpense) => {
-                    setSaved({ cents: expense.amountCents, category: expense.categoryName })
-                    setVersion((value) => value + 1)
-                  }}
-                />
-              )}
-            >
-              <SavedStatus saved={saved} />
-              <Outlet key={version} />
-            </AppShell>
+            <AuthorsProvider userId={user.id}>
+              <AppShell
+                notifications={<NotificationCenter version={version} />}
+                feedback={
+                  <FeedbackButton className="top-bar__help top-bar__feedback">
+                    <MessageIcon size={20} />
+                    {text.feedback}
+                  </FeedbackButton>
+                }
+                expenseSheet={({ open, onClose }) => (
+                  <QuickExpense
+                    open={open}
+                    onClose={onClose}
+                    onSaved={(expense: SavedExpense) => {
+                      setSaved({ cents: expense.amountCents, category: expense.categoryName })
+                      setVersion((value) => value + 1)
+                    }}
+                  />
+                )}
+              >
+                <SavedStatus saved={saved} />
+                <Outlet key={version} />
+              </AppShell>
+            </AuthorsProvider>
           </WeeklyBackupProvider>
         </DismissalsProvider>
       </OnboardingContext.Provider>
@@ -190,6 +194,7 @@ export default function App() {
           <Route path="/mais/categorias" element={<Categories />} />
           <Route path="/mais/planejamento" element={<BudgetDefaults />} />
           <Route path="/mais/perfil" element={<IncomeProfile />} />
+          <Route path="/mais/membros" element={<Members />} />
           <Route path="/renovacao" element={<Renewal />} />
           <Route
             path="/admin"

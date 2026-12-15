@@ -110,6 +110,8 @@ export type RecurringItemRow = {
   debt_id: string | null
   /** Outflows only: day of the month it is due, 1–31; null = no due day (0010). */
   due_day?: number | null
+  /** Who entered it (0020); stamped by the database. */
+  created_by?: string | null
   created_at: Timestamp
 }
 
@@ -121,6 +123,8 @@ export type RecurringAmountRow = {
   from_month: MonthStart
   amount_cents: Cents | null
   percent: BasisPoints | null
+  /** Who entered it (0020); stamped by the database. */
+  created_by?: string | null
   created_at: Timestamp
 }
 
@@ -143,6 +147,8 @@ export type MonthEntryRow = {
   debt_id: string | null
   /** One-off outflows only: day of the month it is due, 1–31 (0010). */
   due_day?: number | null
+  /** Who entered it (0020); stamped by the database. */
+  created_by?: string | null
   created_at: Timestamp
 }
 

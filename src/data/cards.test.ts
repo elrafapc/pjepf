@@ -187,6 +187,25 @@ describe('editing and deleting a purchase', () => {
     expect((await statement(card.id, '2027-03-01')).status).toBe('empty')
   })
 
+  it('an edit with the same number of installments keeps the rows, and so their author', async () => {
+    const { card, group } = await purchase()
+    const before = (await getCardPurchase(group)).transactions.map((row) => row.id)
+    for (const row of db.fake.tables.transactions!) if (row.purchase_group === group) row.created_by = 'u2'
+    const edited = await updateCardPurchase(card, group, {
+      amountCents: 9_000,
+      installments: 3,
+      categoryId: 'cat-2',
+      description: 'Bota',
+      date: '2026-12-03',
+    })
+    expect(edited).toMatchObject({ totalCents: 9_000, description: 'Bota', date: '2026-12-03' })
+    expect(edited.transactions.map((row) => row.id)).toEqual(before)
+    expect(edited.transactions.every((row) => row.createdBy === 'u2')).toBe(true)
+    // The author is never sent: the database decides it.
+    const upsert = db.fake.calls.find((call) => call.op === 'upsert' && call.table === 'transactions')
+    expect((upsert!.payload as object[]).every((row) => !('created_by' in row))).toBe(true)
+  })
+
   it('keeps the purchase when the old installments cannot be deleted', async () => {
     const { card, group } = await purchase()
     db.fake.failNext('boom', { table: 'transactions', op: 'delete' })

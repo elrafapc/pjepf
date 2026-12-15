@@ -15,6 +15,7 @@ import {
   StatementPanel,
   StatementReconcileSheet,
 } from '../components/CardSheets.tsx'
+import { useAuthorLabel } from '../components/authors.ts'
 import { QuickExpense } from '../components/QuickExpense.tsx'
 import { TransactionList } from '../components/TransactionList.tsx'
 import { TransactionSheet } from '../components/TransactionSheet.tsx'
@@ -110,6 +111,7 @@ function defaultMonth(data: Data, months: Month[], today: string, open: Month): 
 
 export default function Cards() {
   const money = useMoneyText()
+  const authorLabel = useAuthorLabel()
   const { id = '' } = useParams()
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
@@ -305,6 +307,7 @@ export default function Cards() {
             {preloaded.map((transaction) => {
               const rowMonth = monthLabel(transaction.invoiceMonth ?? '')
               const amount = money(-transaction.amountCents)
+              const author = authorLabel(transaction.createdBy)
               return (
                 <li key={transaction.id} className="tx-row tx-row--action">
                   <button
@@ -315,6 +318,7 @@ export default function Cards() {
                   >
                     <div className="tx-row__body">
                       <span className="tx-row__name">{text.preloadedRow(rowMonth)}</span>
+                      {author && <span className="tx-row__meta">{author}</span>}
                     </div>
                     <span className="tx-row__amount num">{amount}</span>
                   </button>

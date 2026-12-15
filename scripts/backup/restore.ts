@@ -75,7 +75,8 @@ export async function restoreBackup(client: SupabaseClient, backup: BackupFile, 
         return next
       })
     }
-    return rows
+    // Every other table that records its author (0020).
+    return rows.map((row) => ('created_by' in row ? { ...row, created_by: mapUser(row.created_by) } : row))
   }
 
   for (const { name } of TABLES) {

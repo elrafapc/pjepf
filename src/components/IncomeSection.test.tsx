@@ -35,6 +35,7 @@ vi.mock('../data/recurring.ts', () => recurring)
 vi.mock('../data/profitDistribution.ts', () => ({ ...profitApi, ...profitErrors }))
 
 const { default: IncomeSection } = await import('./IncomeSection.tsx')
+const { AuthorsContext } = await import('./authors.ts')
 type BusinessMonth = import('../data/profitDistribution.ts').BusinessMonth
 
 // Fake values only.
@@ -98,6 +99,27 @@ function openAdd(title: string) {
 beforeEach(() => {
   vi.clearAllMocks()
   for (const fn of [...Object.values(entries), ...Object.values(recurring), ...Object.values(profitApi)]) fn.mockResolvedValue({})
+})
+
+describe('"por <nome>" (ADR-057)', () => {
+  it('names who entered an item and who registered a distribution', () => {
+    const member = (userId: string, name: string) => ({ userId, name, email: 'a***@example.com', joinedAt: '2026-12-01', isMe: false })
+    const business = {
+      account: { id: 'pj', name: 'Conta PJ' },
+      balanceCents: 0,
+      distributions: [{ transferGroup: 'g1', date: '2026-03-10', amountCents: 10_000, createdBy: 'u1' }],
+      distributedCents: 10_000,
+      toOwnerCents: 10_000,
+      checkingBalanceCents: 0,
+    } as unknown as BusinessMonth
+    renderInRouter(
+      <AuthorsContext.Provider value={{ members: [member('u1', 'Ana'), member('u2', 'Bia')], reload: () => {} }}>
+        <IncomeSection month={MONTH} householdId={HOUSEHOLD} items={[item({ createdBy: 'u2' })]} business={business} onChanged={onChanged} />
+      </AuthorsContext.Provider>,
+    )
+    expect(card('Receitas do CNPJ').getByText('A receber · por Bia')).toBeInTheDocument()
+    expect(card('Distribuições de lucro').getByText(/por Ana/)).toBeInTheDocument()
+  })
 })
 
 describe('IncomeSection', () => {

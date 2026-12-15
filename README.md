@@ -77,7 +77,7 @@ data/          spreadsheet and CSVs (not in Git)
 
 ## Core concepts
 
-- **Household:** data belongs to a household with members; everyone sees the same thing.
+- **Household:** data belongs to a household with members; everyone sees the same thing. Members invite each other in Mais → Membros (ADR-057); rows record who entered them.
 - **Plan vs. actuals:** monthly items (plan) create transactions (actuals) when marked as paid.
 - **Balances:** always computed from transactions; never typed in.
 - **Recurrence:** default amount, single-month override, change "from month X on"; editing one month never changes another.
@@ -153,6 +153,8 @@ update public.signup_settings
 ```
 
 Later changes are made in `/admin` → Código geral.
+
+To add someone to an existing household, a member invites them in Mais → Membros (migration 0020, ADR-057). `scripts/setup-household.sql` is only for restores. Apply migration 0020 before deploying the version that has Membros: the month plan and the statements read `created_by`.
 
 Since migration 0017 (ADR-055) `/admin` → Mensagens lists what people send through "Enviar sugestão". Apply the migration before deploying the version that has it: the Admin screen does not load without it.
 

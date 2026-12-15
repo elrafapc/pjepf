@@ -4,6 +4,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import { AuthorNote } from '../components/AuthorNote.tsx'
 import { BalanceChart } from '../components/BalanceChart.tsx'
 import { BalanceSheet, DebtFormSheet } from '../components/DebtSheets.tsx'
 import {
@@ -329,7 +330,9 @@ function DebtBody({
                   <span className="debt-row__name t-body">{payment.description ?? text.paid}</span>
                   <Money cents={-payment.amountCents} />
                 </span>
-                <span className="debt-row__meta t-caption">{shortDate(payment.date)}</span>
+                <span className="debt-row__meta t-caption">
+                  {shortDate(payment.date)} <AuthorNote createdBy={payment.createdBy} />
+                </span>
               </li>
             ))}
           </ul>

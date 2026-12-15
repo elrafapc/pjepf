@@ -80,7 +80,7 @@ export type RecurringItemEdit = {
 }
 
 export const ITEM_COLUMNS =
-  'id, household_id, kind, name, default_amount_cents, start_month, end_month, is_owner_salary, is_salary, category_id, amount_type, percent, base, budget_group_id, debt_id, due_day, created_at'
+  'id, household_id, kind, name, default_amount_cents, start_month, end_month, is_owner_salary, is_salary, category_id, amount_type, percent, base, budget_group_id, debt_id, due_day, created_by, created_at'
 export const AMOUNT_COLUMNS = 'id, household_id, recurring_item_id, from_month, amount_cents, percent, created_at'
 
 /** Database row → buildMonth input: bigint columns as numbers. */

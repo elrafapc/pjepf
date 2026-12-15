@@ -7,6 +7,7 @@ import { NoCheckingAccountError } from '../data/accounts.ts'
 import { listItemGroups } from '../data/budget.ts'
 import { listDebts, type Debt } from '../data/debts.ts'
 import { deleteOneOff, markDone, markPending } from '../data/monthEntries.ts'
+import { useAuthorLabel } from './authors.ts'
 import { itemContext, type PlanAccounts } from './moneyContext.ts'
 import { createPlanItem, editableItem, itemCaption, saveItemEdit } from './planItemActions.ts'
 import { Badge } from '../ui/Badge.tsx'
@@ -88,6 +89,7 @@ export default function ExpenseSection({
   onAddClosed,
 }: ExpenseSectionProps) {
   const money = useMoneyText()
+  const authorLabel = useAuthorLabel()
   const [editing, setEditing] = useState<MonthItem | null>(null)
   const [picked, setAdding] = useState<OutflowKind | null>(null)
   const adding: OutflowKind | null = picked ?? (addFixed ? 'fixed' : null)
@@ -161,14 +163,14 @@ export default function ExpenseSection({
   const sheetOpen = editing !== null || adding !== null
   const addingGroup = GROUPS.find((group) => group.kind === adding)
   const itemsOf = (group: Group) => outflows.filter((item) => item.kind === group.kind)
-  /** The percent caption and, outside the kind's default group, the group's name. */
+  /** The percent caption; outside the kind's default group, the group's name; who entered it. */
   const meta = (item: MonthItem) => {
     const groupId = itemGroupId(item, groups)
     const groupName =
       groupId !== null && groupId !== defaultItemGroupId(item.kind, groups)
         ? groups.find((group) => group.id === groupId)?.name
         : undefined
-    return [itemCaption(item), groupName].filter(Boolean).join(' · ') || undefined
+    return [itemCaption(item), groupName, authorLabel(item.createdBy)].filter(Boolean).join(' · ') || undefined
   }
 
   return (

@@ -5,6 +5,7 @@
 import { useEffect, useState } from 'react'
 import { onSuggestionSeen, syncEmergencyFund, type EmergencyFundState } from '../data/emergencyFund.ts'
 import { countNewFeedback } from '../data/feedback.ts'
+import { listMemberInvites } from '../data/members.ts'
 import { listBoxesDueForYield } from '../data/yields.ts'
 import { accessState, daysLabel } from '../domain/access.ts'
 import {
@@ -13,6 +14,7 @@ import {
   suggestionChange,
   type SuggestionChange,
 } from '../domain/emergencyFund.ts'
+import { INVITE_REMINDER_DAYS, inviteAgeDays, overdueInvites, type MemberInvite } from '../domain/members.ts'
 import { currentMonth } from '../domain/month.ts'
 import { SNOOZE_DAYS } from '../domain/notices.ts'
 import { firstSteps, stepTarget, type StepId } from '../domain/setup.ts'
@@ -40,6 +42,8 @@ export type Notice = {
   action: NoticeAction
   /** Offers "Não mostrar mais". */
   dismissible?: boolean
+  /** How many things are behind it: a snooze ends early when there are more of them. */
+  count?: number
 }
 
 const VIDEO_WATCHED = 'video-watched'
@@ -100,6 +104,7 @@ function useFeedbackNotices(refreshKey: string): Notice[] {
       title: count === 1 ? '1 mensagem nova' : `${count} mensagens novas`,
       text: 'Sugestões e problemas enviados pelo app.',
       action: { label: 'Ver mensagens', to: '/admin#mensagens' },
+      count,
     },
   ]
 }
@@ -223,6 +228,44 @@ function useYieldNotices({ refreshKey }: NoticeContext): Notice[] {
   ]
 }
 
+const invites = {
+  title: (count: number) => (count === 1 ? 'Convite pendente' : `${count} convites pendentes`),
+  one: (email: string, days: number) => `${email} ainda não usou o convite que você criou há ${days} dias.`,
+  many: (emails: string) => `Ainda não usaram o convite que você criou: ${emails}.`,
+  action: 'Ver convites',
+}
+
+/** The signed-in user's own invites nobody used in a week (ADR-057). */
+function useInviteNotices({ refreshKey }: NoticeContext): Notice[] {
+  const householdId = useOnboarding()?.householdId
+  const [overdue, setOverdue] = useState<MemberInvite[]>([])
+  useEffect(() => {
+    if (!householdId) return
+    let active = true
+    listMemberInvites().then(
+      (value) => active && setOverdue(overdueInvites(value, new Date())),
+      () => active && setOverdue([]),
+    )
+    return () => {
+      active = false
+    }
+  }, [householdId, refreshKey])
+  const first = overdue[0]
+  if (!householdId || !first) return []
+  return [
+    {
+      id: 'member-invite',
+      title: invites.title(overdue.length),
+      text:
+        overdue.length === 1
+          ? invites.one(first.email, inviteAgeDays(first, new Date()))
+          : invites.many(overdue.map((invite) => invite.email).join(', ')),
+      action: { label: invites.action, to: '/mais/membros' },
+      count: overdue.length,
+    },
+  ]
+}
+
 type NoticeContext = {
   /** Changes when data may have. */
   refreshKey: string
@@ -249,6 +292,7 @@ export const NOTICE_SOURCES: readonly NoticeSource[] = [
   { id: 'backup', intervalDays: 7, dedupeKey: 'backup', snoozeDays: SNOOZE_DAYS, actions: [backup.action], useOpen: useBackupNotices },
   { id: 'emergency-fund', intervalDays: NOTICE_INTERVAL_DAYS, dedupeKey: 'emergency-fund', snoozeDays: SNOOZE_DAYS, actions: [emergency.action], useOpen: useEmergencyFundNotices },
   { id: 'yield-reminder', intervalDays: YIELD_INTERVAL_DAYS, dedupeKey: 'yield-reminder', snoozeDays: SNOOZE_DAYS, actions: [yields.action], useOpen: useYieldNotices },
+  { id: 'member-invite', intervalDays: INVITE_REMINDER_DAYS, dedupeKey: 'member-invite', snoozeDays: SNOOZE_DAYS, actions: [invites.action], useOpen: useInviteNotices },
   { id: 'first-steps', intervalDays: null, dedupeKey: 'first-step:<step>', snoozeDays: SNOOZE_DAYS, actions: [...new Set(Object.values(STEPS).map((step) => step.action))], useOpen: ({ refreshKey }) => useFirstStepNotices(refreshKey) },
 ]
 

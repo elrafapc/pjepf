@@ -24,4 +24,17 @@ describe('snooze', () => {
   it('replaces an earlier snooze and keeps everything else', () => {
     expect(withSnooze(ids, 'backup', '2026-12-20')).toEqual(['hint:box', 'snooze:backup@2026-12-27'])
   })
+
+  it('with a count, ends early only when the count grows', () => {
+    const counted = withSnooze([], 'feedback', '2026-12-11', 2)
+    expect(counted).toEqual(['snooze:feedback@2026-12-18#2'])
+    expect(isSnoozed(counted, 'feedback', '2026-12-12', 2)).toBe(true)
+    expect(isSnoozed(counted, 'feedback', '2026-12-12', 1)).toBe(true)
+    expect(isSnoozed(counted, 'feedback', '2026-12-12', 3)).toBe(false)
+    expect(isSnoozed(counted, 'feedback', '2026-12-18', 2)).toBe(false)
+  })
+
+  it('a snooze saved before counts existed still lasts its week', () => {
+    expect(isSnoozed(['snooze:feedback@2026-12-18'], 'feedback', '2026-12-12', 9)).toBe(true)
+  })
 })

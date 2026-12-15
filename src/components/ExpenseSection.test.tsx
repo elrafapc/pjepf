@@ -28,6 +28,7 @@ vi.mock('../data/budget.ts', () => budgetApi)
 vi.mock('../data/debts.ts', () => debtsApi)
 
 const { default: ExpenseSection } = await import('./ExpenseSection.tsx')
+const { AuthorsContext } = await import('./authors.ts')
 
 // Fake values only.
 const MONTH = '2026-03-01'
@@ -475,5 +476,26 @@ describe('ExpenseSection', () => {
       await waitFor(() => expect(entries.renameItem).toHaveBeenCalledWith(percentItem, 'Item em % renomeado'))
       expect(recurring.changePercentFrom).not.toHaveBeenCalled()
     })
+  })
+})
+
+describe('"por <nome>" (ADR-057)', () => {
+  const member = (userId: string, name: string) => ({ userId, name, email: 'a***@example.com', joinedAt: '2026-12-01', isMe: false })
+  const renderFor = (members: ReturnType<typeof member>[]) =>
+    render(
+      <AuthorsContext.Provider value={{ members, reload: () => {} }}>
+        <ExpenseSection month={MONTH} householdId={HOUSEHOLD} items={[item({ createdBy: 'u2' }), gift]} onChanged={onChanged} />
+      </AuthorsContext.Provider>,
+    )
+
+  it('names who entered an item, only when the author is known', () => {
+    renderFor([member('u1', 'Ana'), member('u2', 'Bia')])
+    expect(card('Fixas').getByText(/por Bia/)).toBeInTheDocument()
+    expect(screen.getAllByText(/por (Ana|Bia)/)).toHaveLength(1)
+  })
+
+  it('says nothing in a household with one member', () => {
+    renderFor([member('u2', 'Bia')])
+    expect(screen.queryByText(/por Bia/)).not.toBeInTheDocument()
   })
 })

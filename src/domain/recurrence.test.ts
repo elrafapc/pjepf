@@ -44,6 +44,19 @@ function amountIn(month: string, items: RecurringItemInput[], amounts: Recurring
   return buildMonth(month, items, amounts, entries).map((it) => it.amountCents)
 }
 
+describe('buildMonth — author (ADR-057)', () => {
+  it('is who created the item, not who edited or paid its month; a one-off has its own', () => {
+    const items = buildMonth(
+      '2026-03-01',
+      [item({ created_by: 'u1' })],
+      [],
+      [entry({ created_by: 'u2' }), entry({ id: 'one', recurring_item_id: null, name: 'Presente', amount_cents: 1, created_by: 'u2' })],
+    )
+    expect(items.map((it) => it.createdBy)).toEqual(['u1', 'u2'])
+    expect(buildMonth('2026-03-01', [item({ created_by: null })], [], [])[0]).not.toHaveProperty('createdBy')
+  })
+})
+
 describe('buildMonth — defaults', () => {
   it('uses the default amount with no changes or entries', () => {
     expect(buildMonth('2026-05-01', [item()], [], [])).toEqual([

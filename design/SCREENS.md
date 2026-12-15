@@ -10,7 +10,7 @@ Below 1024px: bell and eye toggle on top, bottom nav, floating "+ Gasto". From 1
 ## Pendências (every protected screen, ADR-053)
 Bell (`NotificationBell`, 44px, `aria-label` "Pendências" / "Pendências: N itens") with a `brass` count badge, hidden at 0. From 1024px it opens a 360px popover under it (Esc or a click outside closes); below, a `BottomSheet`. Title "Pendências"; empty: "✓ Nenhuma pendência.".
 
-One row per open item: title, a short text, secondary primary action ("Fazer agora" / "Ir para…", closes the panel), ghost "Lembrar em 1 semana" (hides it for 7 days, per user) and, for first steps only, ghost "Não mostrar mais". In order:
+One row per open item: title, a short text, secondary primary action ("Fazer agora" / "Ir para…", closes the panel), ghost "Lembrar em 1 semana" (hides it for 7 days, per user; an item that counts things, "N mensagens novas" and "N convites pendentes", comes back as soon as there are more of them) and, for first steps only, ghost "Não mostrar mais". In order:
 
 | Item | Open while | Action |
 |---|---|---|
@@ -19,6 +19,7 @@ One row per open item: title, a short text, secondary primary action ("Fazer ago
 | "Fazer o backup da semana" (≥ 1024px only) | the household is at least 7 days old and this week has no backup | "Fazer agora" → full-screen "Backup semanal": "Fazer backup no Google Drive" · "Baixar no aparelho" · "Cancelar" |
 | "A sugestão da reserva subiu/caiu x%" (ADR-056) | the suggestion differs ≥ 10% from the last one seen, 30 days or more ago; text: "De R$ A para R$ B, porque seu custo mensal subiu x%" (or "porque os meses para cobrir passaram de N para M") + whether the goal was updated | "Ver sugestão" → Contas → sheet "Fundo de emergência" (opening it clears the item) |
 | "Atualize o saldo das suas caixinhas" (ADR-056) | a savings box without "não rende" has no balance update or yield in the last 7 days; one item naming them all, stalest first | "Atualizar saldo" → Contas → "Registrar valor" of the stalest box, on "Atualizar saldo" |
+| "Convite pendente" / "N convites pendentes" (ADR-057) | an invite into the household, made by this user, is unused 7 days later; one item naming the e-mails; gone once used or cancelled | "Ver convites" → `/mais/membros` |
 | "Montar meu plano" | the onboarding was skipped | "Ir para as boas-vindas" → `/boas-vindas` |
 | "Informar o saldo da conta corrente" | balance never informed | "Ir para Contas" → "Conferir saldo" |
 | "Cadastrar seus cartões" | no card | "Ir para Contas" → "Novo cartão" |
@@ -191,7 +192,7 @@ Tabs: Ano (months × groups table, expandable rows, total, average; table scroll
 - Onde economizar: `StatCard` "Supérfluos no mês" with hint vs previous month and average ("▲ R$ X acima da média" in `clay` / "R$ X abaixo da média"); top superfluous categories (bars, amount right); per category a simulation line "Cortando 30% de <categoria>: R$ X/mês, R$ Y/ano" (from the category's monthly average). Empty: "Nenhum gasto supérfluo neste mês".
 
 ## 6. Mais (`/mais`)
-Dívidas (`/mais/dividas`, ADR-033; see below) · Admin (admins only, §6a) · Categorias (each row: name + switch "Essencial" / "Supérfluo", label always written, not color alone) · Planejamento padrão · Perfil de renda · Ajuda (below 1024px only; from 1024px it is in the top bar) · Enviar sugestão (§9, every width) · Sair.
+Dívidas (`/mais/dividas`, ADR-033; see below) · Admin (admins only, §6a) · Categorias (each row: name + switch "Essencial" / "Supérfluo", label always written, not color alone) · Planejamento padrão · Perfil de renda · Membros (§6c) · Ajuda (below 1024px only; from 1024px it is in the top bar) · Enviar sugestão (§9, every width) · Sair.
 - Dívidas (`/mais/dividas`, ADR-033): title with `InfoTip` "Dívidas pagas fora do cartão. Atualize o saldo devedor todo mês pelo extrato do banco."; card "Em aberto": one row per debt (name, what is owed, `ProgressBar` "Pago", caption "Credor: X · 37,5% pago · Atualizado em mar/2026" or "Sem saldo informado") + "Nova dívida" (sheet: Nome, Credor, Valor original, Mês de início, Valor da parcela and Número de parcelas, both optional); card "Quitadas" for archived debts. Detail (`/mais/dividas/:id`): "Saldo devedor" card (amount, % paid, original amount, last update, "Atualizar saldo do mês", "Editar dívida", "Arquivar dívida quitada" only at zero / "Reativar dívida"); "Ritmo" card: "No ritmo atual, quitada em ~N meses (mmm/aaaa)" and the average monthly reduction of the last 6 balances; "Evolução do saldo" (inline SVG line, amounts in the text alternative); "Saldos informados" (one per month, tap to edit or delete); "Pagamentos" (paid Saídas items linked through "Dívida vinculada", with their total).
 - Planejamento padrão (`/mais/planejamento`, ADR-030): `MonthPicker` for the month whose base is used for the conversion ("Base de dez/2026: R$ X"); one row per group: name, segmented "%" | "R$", the value input, and next to it the other unit computed with that base ("= R$ 8.511,11" / "= 21,6%"); "Total 99,9% de R$ X" (informative: an R$ default makes the total depend on the base); one primary "Salvar". Each row's "Editar" opens a sheet to rename and, for groups of items only, "Arquivar" (Cartões, Dia a dia and Poupança can't be archived); "+ Adicionar grupo" (name + default). The envelope lives here as Dia a dia's default; there is no Configurações do lar.
 
@@ -199,6 +200,14 @@ Dívidas (`/mais/dividas`, ADR-033; see below) · Admin (admins only, §6a) · C
 Three large radio options as in Boas-vindas step 2, the current one chosen; primary "Salvar", disabled until it changes. Choosing CNPJ or Os dois creates the Conta PJ at R$ 0,00 when missing ("✓ Perfil salvo. A Conta PJ foi criada…"). Going to Salário (CLT) opens the sheet "Esconder a parte da empresa?" (what disappears, nothing is deleted, months with Conta PJ movement keep it) with "Esconder e salvar". While the onboarding was skipped, a link "Montar meu plano".
 
 With Salário (CLT), a month with no money moved through the Conta PJ shows no CNPJ block, Conta PJ balance, "Saldo final previsto" or "Já distribuído" in Entradas (whose caption names the conta corrente), no distribution box in Início, and does not count CNPJ items; Contas has no Conta PJ card.
+
+## 6c. Membros (`/mais/membros`, ADR-057)
+Title "Membros", "Quem está aqui vê e edita os mesmos dados que você.", then three `Card`s:
+- **Pessoas** ("2 de 5" on the right), oldest first: name (`Badge` "Você" on the own row), "b***@example.com · desde dd/mm/aaaa" (only the own e-mail whole). Own row: ghost "Alterar meu nome" opens, in the row, "Seu nome" (60 characters max) with "Salvar" · "Voltar". Others: ghost "Remover" in `clay` → what happens ("<Nome> deixa de ver os dados desta casa. …") with "Confirmar remoção" · "Voltar".
+- **Convites pendentes** (count on the right): e-mail, "Criado em dd/mm/aaaa", ghost "Ver convite" (the code box below, in the row) and "Cancelar convite" → "Confirmar cancelamento". Empty: "Nenhum convite pendente."
+- **Convidar**: E-mail, primary "Gerar convite"; then the Admin's code box "Convite para <e-mail>": code, "Copiar código", "Mensagem para enviar" with the link https://pjepf.com.br/cadastro, the e-mail and the code, "Copiar mensagem". With 5 members: "A casa já tem 5 pessoas, o máximo." instead of the form. Errors: "E-mail inválido.", "Este e-mail já tem uma conta no app, …", "Já existe um convite pendente para este e-mail.", "A casa já tem 10 convites pendentes. …".
+
+**"por <nome>"** in the caption of a row, only when the household has more than one member and who entered it is known and still a member: account and card statements, "Faturas já existentes", Mês → Entradas and Saídas (who created the item), Distribuições de lucro and a debt's Pagamentos.
 
 ## 6a. Admin (`/admin`)
 Only for admins (ADR-049): the route sends anyone else to Início, and Mais shows "Admin" only to admins. Inside the `AppShell`. Title "Admin", then six `Card`s, each with an `InfoTip`:

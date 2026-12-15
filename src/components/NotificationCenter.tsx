@@ -28,7 +28,7 @@ export function NotificationCenter({ version = 0 }: { version?: number }) {
   const notices = useNotices(`${key}:${version}:${opened}`, opened)
   // Until the user's dismissals load, nothing counts, so a snoozed item never flashes.
   const visible = dismissals
-    ? notices.filter((notice) => !dismissals.has(dismissedId(notice)) && !dismissals.isSnoozed(notice.id))
+    ? notices.filter((notice) => !dismissals.has(dismissedId(notice)) && !dismissals.isSnoozed(notice.id, notice.count))
     : []
 
   return (
@@ -52,7 +52,7 @@ export function NotificationCenter({ version = 0 }: { version?: number }) {
               <p className="t-caption tone-neutral">{notice.text}</p>
               <ButtonGroup>
                 <Action notice={notice} onDone={() => setOpen(false)} />
-                <Button variant="ghost" onClick={() => dismissals?.snooze(notice.id)}>
+                <Button variant="ghost" onClick={() => dismissals?.snooze(notice.id, notice.count)}>
                   {text.snooze}
                 </Button>
                 {notice.dismissible && (

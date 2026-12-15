@@ -55,6 +55,8 @@ vi.mock('./components/QuickExpense.tsx', () => ({
 
 // Access periods (ADR-054): the household's expiry, and stand-ins for the screens it leads to.
 const accessStatus = vi.hoisted(() => vi.fn())
+const listMembers = vi.hoisted(() => vi.fn(async () => []))
+vi.mock('./data/members.ts', () => ({ listMembers, listMemberInvites: async () => [] }))
 vi.mock('./data/access.ts', () => ({ getAccess: () => accessStatus() }))
 vi.mock('./pages/AccessExpired.tsx', () => ({ default: ({ expiresAt }: { expiresAt: string }) => <h1>Acesso terminou {expiresAt}</h1> }))
 vi.mock('./pages/ResetPassword.tsx', () => ({ default: () => <h1>Criar nova senha</h1> }))
@@ -122,6 +124,14 @@ describe('onboarding redirect (ADR-050)', () => {
     await act(async () => {})
     expect(screen.getByRole('heading', { level: 1, name: 'Mais' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Boas-vindas' })).not.toBeInTheDocument()
+  })
+
+  it('an invited member opens Membros, with the members loaded for "por <nome>" (ADR-057)', async () => {
+    onboardingStatus.mockResolvedValue(status({ founder: false }))
+    renderAt('/mais/membros')
+    act(() => emit(user))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Membros' })).toBeInTheDocument()
+    expect(listMembers).toHaveBeenCalled()
   })
 
   it('a failed check never locks the user out', async () => {

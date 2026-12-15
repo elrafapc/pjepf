@@ -196,3 +196,52 @@ describe('0019_fund_follow_and_reminders', () => {
     expect(reminders).not.toMatch(/\b(update|insert|delete|drop|truncate)\b/)
   })
 })
+
+// Migration 0020 (household members, ADR-057). Its behavior is checked by rls-check; here, what a
+// run against the live project can't show (the backfill) and what must match the app.
+const members = readFileSync(resolve('supabase/migrations/0020_household_members.sql'), 'utf8')
+  .replace(/--.*$/gm, '')
+  .replace(/\s+/g, ' ')
+  .toLowerCase()
+
+describe('0020_household_members', () => {
+  it('fills in the author only where a household has exactly one member', () => {
+    expect(members).toMatch(
+      /update public\.%i r set created_by = only_member\.user_id from \([^;]*group by household_id having count\(\*\) = 1\) only_member where only_member\.household_id = r\.household_id and r\.created_by is null/,
+    )
+    expect(members.match(/set created_by =/g)).toHaveLength(1)
+  })
+
+  it('stamps the author on every table that has one', () => {
+    const tables = "array['transactions', 'recurring_items', 'recurring_amounts', 'month_entries']"
+    expect(members.split(tables)).toHaveLength(3)
+    expect(members).toContain("if current_user in ('anon', 'authenticated') then")
+    expect(members).toMatch(/before insert or update on public\.%i for each row execute function public\.stamp_created_by\(\)/)
+  })
+
+  it('a code that joins a household is bound to an email and creates none', () => {
+    expect(members).toContain('email is not null and not creates_household and access_days is null and access_until is null')
+  })
+
+  it('the limits match the app', async () => {
+    const { MAX_DISPLAY_NAME, MAX_MEMBERS, MAX_PENDING_INVITES } = await import('../src/domain/members.ts')
+    expect(members).toContain(`as $$ select ${MAX_MEMBERS} $$`)
+    expect(members).toContain(`>= ${MAX_PENDING_INVITES} then raise exception 'invite_limit'`)
+    expect(members).toContain(`not between 1 and ${MAX_DISPLAY_NAME} then`)
+  })
+
+  it('member RPCs resolve the household from the caller and are closed to anon', () => {
+    for (const [fn, write] of [
+      ['list_members', false],
+      ['list_member_invites', false],
+      ['create_member_invite', true],
+      ['cancel_member_invite', true],
+      ['remove_member', true],
+      ['set_display_name', true],
+    ]) {
+      const body = new RegExp(`create function public\\.${fn}\\([\\s\\S]*?\\$\\$([\\s\\S]*?)\\$\\$`).exec(members)?.[1] ?? ''
+      expect(body, fn).toContain(`mine uuid := public.my_household_id(${write});`)
+      expect(members).toMatch(new RegExp(`revoke execute on function public\\.${fn}\\([^)]*\\) from public, anon;`))
+    }
+  })
+})

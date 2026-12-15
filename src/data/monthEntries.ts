@@ -75,7 +75,7 @@ export type NewOneOff = {
 export type MonthItemRef = Pick<MonthItem, 'month' | 'recurringItemId' | 'entryId'>
 
 const ENTRY_COLUMNS =
-  'id, household_id, month, recurring_item_id, kind, name, amount_cents, status, transaction_id, budget_group_id, debt_id, due_day, created_at'
+  'id, household_id, month, recurring_item_id, kind, name, amount_cents, status, transaction_id, budget_group_id, debt_id, due_day, created_by, created_at'
 
 function toMonthEntry(row: MonthEntryRow): MonthEntry {
   return {

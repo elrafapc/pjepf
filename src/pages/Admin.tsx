@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { useLocation } from 'react-router-dom'
 import { FeedbackSection } from '../components/FeedbackSection.tsx'
+import { ConfirmButton, IssuedInvite } from '../components/InviteParts.tsx'
 import { listFeedback, type Feedback } from '../data/feedback.ts'
 import {
   approveRequest,
@@ -86,12 +87,6 @@ const text = {
   masterSaved: 'Código geral salvo.',
   openRequests: 'Abrir pedidos',
   closeRequests: 'Fechar pedidos',
-  code: 'Código',
-  message: 'Mensagem para enviar',
-  copyCode: 'Copiar código',
-  copyMessage: 'Copiar mensagem',
-  copied: 'Copiado ✓',
-  copyFailed: 'Não deu para copiar. Selecione o texto e copie.',
   period: 'Prazo de acesso',
   periodDays: (days: number) => (days === 365 ? '1 ano' : `${days} dias`),
   periodUntil: 'Até uma data',
@@ -183,69 +178,6 @@ function PeriodField({ value, onChange, error }: { value: AccessPeriod; onChange
 }
 
 const periodIsValid = (period: AccessPeriod) => isValidPeriod(period, localDay(new Date()))
-
-function useCopy() {
-  const [copied, setCopied] = useState<string | null>(null)
-  const copy = useCallback(async (key: string, value: string) => {
-    try {
-      await navigator.clipboard.writeText(value)
-      setCopied(key)
-    } catch {
-      setCopied(`${key}:failed`)
-    }
-  }, [])
-  return { copied, copy }
-}
-
-/** The new code, its copy button and the ready pt-BR message for the person. */
-function IssuedInvite({ title, name, email, code }: { title: string; name?: string; email: string; code: string }) {
-  const { copied, copy } = useCopy()
-  const message = inviteMessage({ name, email, code })
-  const failed = copied?.endsWith(':failed')
-  return (
-    <div className="issued-invite" role="group" aria-label={title}>
-      <p className="t-label">{title}</p>
-      <p className="t-caption tone-neutral">{text.code}</p>
-      <p className="issued-invite__code num">{code}</p>
-      <Button variant="secondary" block onClick={() => void copy('code', code)}>
-        {copied === 'code' ? text.copied : text.copyCode}
-      </Button>
-      <Field label={text.message}>
-        {(control) => <textarea {...control} className="input textarea" readOnly rows={4} value={message} />}
-      </Field>
-      <Button variant="secondary" block onClick={() => void copy('message', message)}>
-        {copied === 'message' ? text.copied : text.copyMessage}
-      </Button>
-      {failed && (
-        <p className="field__error" role="alert">
-          {text.copyFailed}
-        </p>
-      )}
-    </div>
-  )
-}
-
-/** A ghost button that asks once more in place before acting. */
-function ConfirmButton({ label, confirmLabel, onConfirm, busy }: { label: string; confirmLabel: string; onConfirm: () => void; busy: boolean }) {
-  const [confirming, setConfirming] = useState(false)
-  if (!confirming) {
-    return (
-      <Button variant="ghost" className="btn--danger" disabled={busy} onClick={() => setConfirming(true)}>
-        {label}
-      </Button>
-    )
-  }
-  return (
-    <ButtonGroup>
-      <Button variant="ghost" className="btn--danger" disabled={busy} onClick={onConfirm}>
-        {confirmLabel}
-      </Button>
-      <Button variant="ghost" disabled={busy} onClick={() => setConfirming(false)}>
-        {text.back}
-      </Button>
-    </ButtonGroup>
-  )
-}
 
 type Issued = { title: string; name?: string; email: string; code: string }
 
@@ -350,7 +282,9 @@ function RequestsSection({ requests, onChanged }: { requests: AccessRequest[]; o
           {text.actionError}
         </p>
       )}
-      {approved?.kind === 'invite' && <IssuedInvite {...approved.issued} />}
+      {approved?.kind === 'invite' && (
+        <IssuedInvite title={approved.issued.title} code={approved.issued.code} message={inviteMessage(approved.issued)} />
+      )}
       {approved?.kind === 'renewal' && (
         <p role="status" className="t-body tone-ok">
           {text.renewed(approved.household)}
@@ -433,7 +367,7 @@ function InviteSection({ onChanged }: { onChanged: () => void }) {
           {busy ? text.generating : text.generate}
         </Button>
       </form>
-      {issued && <IssuedInvite {...issued} />}
+      {issued && <IssuedInvite title={issued.title} code={issued.code} message={inviteMessage(issued)} />}
     </Card>
   )
 }
