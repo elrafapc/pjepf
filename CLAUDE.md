@@ -49,6 +49,7 @@ Household finance manager (2 users, same view): business income, checking accoun
 - Supabase CLI targets the local stack by default: use `--remote` for the linked project (e.g. `npx supabase db push --remote`).
 - Supabase mocked in UI tests.
 - UI: follow @design/DESIGN.md; use `src/ui` components and CSS variables, never a hardcoded hex/px a token covers; mobile-first, touch targets ≥ 44px, no horizontal scroll at 375px.
+- Every new screen must be checked at 375 and 1440 px for horizontal overflow and covered content before it is considered done.
 - Do not add dependencies without asking. Do not refactor outside the task. Targeted edits.
 
 ## Workflow

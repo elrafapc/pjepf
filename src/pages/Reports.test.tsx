@@ -272,4 +272,23 @@ describe('Relatórios → Ano: year selector', () => {
     await waitFor(() => expect(screen.getAllByTestId('where')[0]).toHaveTextContent('/relatorios?ano=2026'))
     await waitFor(() => expect(getYear).toHaveBeenLastCalledWith(2026))
   })
+
+  it('shows each month as a compact card on a phone, with the group breakdown on demand', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === '(max-width: 599px)',
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }))
+    try {
+      getCurrentHousehold.mockResolvedValue({ id: 'h', name: 'Casa' })
+      getYear.mockResolvedValue(reportOf())
+      renderAt('/relatorios?ano=2026')
+      const list = await screen.findByRole('list', { name: 'Tabela mês a mês' })
+      expect(within(list).getAllByText('Ver por grupo').length).toBeGreaterThan(0)
+      expect(screen.queryByRole('table', { name: 'Tabela mês a mês' })).not.toBeInTheDocument()
+      expect(within(list).getByRole('link', { name: 'Abrir jun/2026' })).toBeInTheDocument()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
 })

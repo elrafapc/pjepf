@@ -26,10 +26,10 @@ type PairBarsProps = {
   forecastLabel: string
 }
 
-const BAR = 12
-const PAIR_GAP = 2
-const GROUP = BAR * 2 + PAIR_GAP
-const GAP = 10
+// One slot per month, SLOT wide, so the labels (one flex cell per month) line up with the bars at any width.
+const SLOT = 100
+const BAR = 24
+const PAIR_GAP = 4
 const HEIGHT = 120
 
 /**
@@ -53,7 +53,7 @@ export function PairBars({ bars, firstName, secondName, firstColor, secondColor,
   return (
     <figure className="pair-bars">
       <div role="img" aria-label={description}>
-        <svg viewBox={`0 0 ${bars.length * (GROUP + GAP) - GAP} ${HEIGHT}`} preserveAspectRatio="none">
+        <svg viewBox={`0 0 ${bars.length * SLOT} ${HEIGHT}`} preserveAspectRatio="none" aria-hidden="true" focusable="false">
           <defs>
             <pattern id={hatch} width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
               <rect width="4" height="4" fill="var(--surface-raised)" />
@@ -61,8 +61,11 @@ export function PairBars({ bars, firstName, secondName, firstColor, secondColor,
             </pattern>
           </defs>
           {bars.map((bar, index) => {
-            if (bar.empty) return null
-            const x = index * (GROUP + GAP)
+            if (bar.empty) {
+              // A thin placeholder, so the month is still there.
+              return <rect key={bar.label} x={index * SLOT + 30} y={HEIGHT - 2} width={SLOT - 60} height={2} rx="1" fill="var(--line)" />
+            }
+            const x = index * SLOT + (SLOT - (BAR * 2 + PAIR_GAP)) / 2
             const dash = bar.forecast ? '3 2' : undefined
             const opacity = bar.forecast ? 0.6 : 1
             return (
@@ -75,6 +78,7 @@ export function PairBars({ bars, firstName, secondName, firstColor, secondColor,
                   rx="2"
                   fill={firstColor}
                   stroke={firstColor}
+                  vectorEffect="non-scaling-stroke"
                   strokeDasharray={dash}
                 />
                 <rect
@@ -86,6 +90,7 @@ export function PairBars({ bars, firstName, secondName, firstColor, secondColor,
                   fill={`url(#${hatch})`}
                   stroke={secondColor}
                   strokeWidth="1.5"
+                  vectorEffect="non-scaling-stroke"
                   strokeDasharray={dash}
                 />
               </g>

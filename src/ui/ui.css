@@ -2803,6 +2803,7 @@ a.btn {
 
 /* Relatórios → Ano (T18, ADR-058) */
 .pair-bars {
+  min-width: 0;
   margin: 0;
 }
 
@@ -2869,20 +2870,99 @@ a.btn {
   font: var(--text-title);
 }
 
+/* Fits as many 260px columns as the card allows and never forces the card wider (one column on a phone). */
 .year-grid {
   display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  align-items: stretch;
   gap: var(--space-3);
 }
 
-@media (min-width: 600px) {
-  .year-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+.year-grid > * {
+  min-width: 0;
+}
+
+/* `.card + .card` adds a top margin that pushed every card after the first lower (misaligned rows). */
+.year-grid > .card {
+  margin-top: 0;
+}
+
+/* minmax(0, 1fr): a grid track's default minimum is its content, which let wide tables push the column past the screen. */
+.year-stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.year-stack > *,
+.reports > * {
+  min-width: 0;
+}
+
+.year-stack > .card + .card {
+  margin-top: 0;
+}
+
+.reports {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-3);
+}
+
+/* Relatórios is wide content: a wider column than the text screens (1024px = DESKTOP_MIN_WIDTH). */
+@media (min-width: 1024px) {
+  .app-shell--desktop .app-shell__main:has(.reports) {
+    max-width: 1200px;
+    padding-inline: var(--space-8);
   }
 }
 
-.year-stack {
+/* Phone: one compact card per month instead of the table. */
+.year-months {
   display: grid;
-  gap: var(--space-4);
+  gap: var(--space-3);
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.year-months__item {
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.year-months__item--total {
+  border-width: 2px;
+}
+
+.year-months__figures {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2) var(--space-3);
+  margin: var(--space-2) 0 0;
+}
+
+.year-months__figures dt {
+  color: var(--ink-muted);
+  font: var(--text-caption);
+}
+
+.year-months__figures dd {
+  margin: 0;
+  font: var(--text-heading);
+  overflow-wrap: anywhere;
+}
+
+.year-months__groups summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--ink-muted);
+  font: var(--text-label);
+  cursor: pointer;
 }
 
 .year-note {
@@ -2891,6 +2971,7 @@ a.btn {
 
 /* Only the table scrolls, never the page (375px). */
 .year-table-scroll {
+  max-width: 100%;
   overflow-x: auto;
   margin-top: var(--space-3);
 }
@@ -2921,6 +3002,8 @@ a.btn {
   position: sticky;
   left: 0;
   background: var(--surface-raised);
+  /* A subtle edge where the other columns slide under it. */
+  box-shadow: 1px 0 0 var(--line), 6px 0 8px -6px rgb(0 0 0 / 0.18);
   text-align: left;
 }
 

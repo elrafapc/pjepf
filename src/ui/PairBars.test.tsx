@@ -43,7 +43,7 @@ describe('PairBars', () => {
 
   it('draws two bars per month with data and labels forecast and empty months', () => {
     const { container } = render(chart())
-    expect(container.querySelectorAll('svg rect').length).toBe(1 + 2 * 2) // the pattern's background + 2 months
+    expect(container.querySelectorAll('svg rect').length).toBe(1 + 2 * 2 + 1) // the pattern's background + 2 months + the empty month's thin placeholder
     expect(screen.getByText('previsto')).toBeInTheDocument()
     expect(container.querySelector('.pair-bars__labels')).toHaveTextContent('mar—')
   })

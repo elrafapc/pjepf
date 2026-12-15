@@ -62,7 +62,7 @@ export default function Reports() {
   if (current?.noHousehold) return <p className="t-body tone-neutral">{text.noHousehold}</p>
 
   return (
-    <>
+    <div className="reports">
       <h1 className="t-title">{text.title}</h1>
       <YearPicker
         year={requested}
@@ -82,6 +82,6 @@ export default function Reports() {
       ) : (
         <YearReport report={current.report} />
       )}
-    </>
+    </div>
   )
 }

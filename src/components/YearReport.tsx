@@ -12,6 +12,7 @@ import { MiniBars } from '../ui/MiniBars.tsx'
 import { Money } from '../ui/Money.tsx'
 import { PairBars } from '../ui/PairBars.tsx'
 import { StatCard } from '../ui/StatCard.tsx'
+import { useIsPhone } from '../ui/useIsPhone.ts'
 import { CategoryFlow } from './CategoryFlow.tsx'
 
 const text = {
@@ -39,6 +40,7 @@ const text = {
   month: 'Mês',
   leftover: 'Sobra',
   yearTotal: 'Total do ano',
+  byGroup: 'Ver por grupo',
   openMonth: (label: string) => `Abrir ${label}`,
 
   categories: 'Para onde foi o ano',
@@ -126,8 +128,83 @@ function Summary({ report: { summary } }: { report: Report }) {
   )
 }
 
+/** Phone: each month as a compact card; the breakdown by group opens on demand. */
+function MonthCards({ report }: { report: Report }) {
+  const { months, groups, summary } = report
+  return (
+    <ul className="year-months" aria-label={text.byMonthTable}>
+      {months.map((row) => {
+        const empty = row.state === 'empty'
+        return (
+          <li key={row.month} className="year-months__item">
+            <div className="year-months__head">
+              <Link to={monthLink(row.month, 'plano')} className="year-table__month" aria-label={text.openMonth(monthLabel(row.month))}>
+                {monthLabel(row.month)}
+                {row.state === 'forecast' && <Badge tone="neutral">{text.forecast}</Badge>}
+              </Link>
+            </div>
+            <dl className="year-months__figures">
+              <div>
+                <dt>{text.income}</dt>
+                <dd><Cents cents={row.incomeCents} empty={empty} /></dd>
+              </div>
+              <div>
+                <dt>{text.spending}</dt>
+                <dd><Cents cents={row.spendingCents} empty={empty} /></dd>
+              </div>
+              <div>
+                <dt>{text.saved}</dt>
+                <dd><Cents cents={row.savedCents} empty={empty} /></dd>
+              </div>
+              <div>
+                <dt>{text.leftover}</dt>
+                <dd><Cents cents={row.leftoverCents} empty={empty} alert /></dd>
+              </div>
+            </dl>
+            {!empty && (
+              <details className="year-months__groups">
+                <summary>{text.byGroup}</summary>
+                <dl className="year-months__figures">
+                  {groups.map((group) => (
+                    <div key={group.id}>
+                      <dt>{group.name}</dt>
+                      <dd><Money cents={row.byGroup[group.id] ?? 0} /></dd>
+                    </div>
+                  ))}
+                </dl>
+              </details>
+            )}
+          </li>
+        )
+      })}
+      <li className="year-months__item year-months__item--total">
+        <div className="year-months__head t-heading">{text.yearTotal}</div>
+        <dl className="year-months__figures">
+          <div>
+            <dt>{text.income}</dt>
+            <dd><Money cents={summary.incomeCents} /></dd>
+          </div>
+          <div>
+            <dt>{text.spending}</dt>
+            <dd><Money cents={summary.spendingCents} /></dd>
+          </div>
+          <div>
+            <dt>{text.saved}</dt>
+            <dd><Money cents={summary.savedCents} /></dd>
+          </div>
+          <div>
+            <dt>{text.leftover}</dt>
+            <dd><Money cents={summary.leftoverCents} tone={summary.leftoverCents < 0 ? 'alert' : 'default'} /></dd>
+          </div>
+        </dl>
+      </li>
+    </ul>
+  )
+}
+
 function ByMonth({ report }: { report: Report }) {
   const { months, groups, summary } = report
+  const phone = useIsPhone()
   return (
     <Card title={text.byMonth} help={<InfoTip title={text.byMonth} text={text.byMonthHelp} />}>
       <PairBars
@@ -145,6 +222,9 @@ function ByMonth({ report }: { report: Report }) {
           empty: row.state === 'empty',
         }))}
       />
+      {phone ? (
+        <MonthCards report={report} />
+      ) : (
       <div className="year-table-scroll" tabIndex={0} role="region" aria-label={text.byMonthTable}>
         <table className="year-table">
           <thead>
@@ -205,6 +285,7 @@ function ByMonth({ report }: { report: Report }) {
           </tfoot>
         </table>
       </div>
+      )}
     </Card>
   )
 }
