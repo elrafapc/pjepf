@@ -8,7 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.scripts.json",
     "test": "vitest run",
     "test:watch": "vitest",
     "check-private": "node scripts/check-private.mjs",
@@ -16,6 +16,7 @@
     "rls-check": "node --env-file=.env.local scripts/rls-check.ts",
     "backup": "node --env-file=.env.local scripts/backup/export.ts",
     "restore": "node --env-file=.env.local scripts/backup/restore.ts",
+    "import:parse": "node scripts/import-history.ts",
     "validate": "npm run lint && npm run typecheck && npm run test && npm run check-private"
   },
   "dependencies": {
@@ -31,6 +32,7 @@
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
+    "@types/node": "^25.9.13",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
