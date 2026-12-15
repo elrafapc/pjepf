@@ -1,7 +1,7 @@
 // T20 dry-run importer (ADR-060). Fake data only: every workbook here is built in memory by buildXlsx,
 // and every label and card name below is made up.
 import { analyze, formatReport, main, type AnalyzeOptions } from '../import-history.ts'
-import { accountNeeds, appStateFromBackup, type AppAccount } from './appState.ts'
+import { accountNeeds, appStateFromBackup, balancesOf, type AppAccount, type AppState } from './appState.ts'
 import { buildXlsx, type FakeCell, type FakeSheet } from './fakeXlsx.ts'
 import { expandedTerms, signedTerms, UnsupportedFormula } from './formula.ts'
 import { cardFor, mergeStatements, validateRecords, type ImportMap, type ImportRecord } from './mapping.ts'
@@ -244,7 +244,7 @@ describe('analyze (dry run)', () => {
     expect(balances.at(-1)).toMatchObject({ month: '2026-11-01', amountCents: (1000 + 35 * 230) * 100 }) // from dez/2026
   })
 
-  it('uses the cached value of a formula and reports empty and zero balances without importing them', () => {
+  it('uses the cached value of a formula, reports an empty balance and imports a zero one', () => {
     const result = run(
       {},
       {
@@ -257,12 +257,13 @@ describe('analyze (dry run)', () => {
     )
     const balances = result.records.filter((r) => r.type === 'savings_balance')
     expect(balances.find((r) => r.month === '2025-01-01')?.amountCents).toBe(432100)
-    expect(balances.some((r) => r.month === '2025-04-01' || r.month === '2025-06-01')).toBe(false)
-    expect(result.balanceGaps).toEqual([
-      { month: '2025-04-01', reason: 'empty' },
-      { month: '2025-06-01', reason: 'zero' },
-    ])
-    expect(formatReport(result)).toContain('1 zero: jun/2025')
+    expect(balances.some((r) => r.month === '2025-04-01')).toBe(false)
+    expect(balances.find((r) => r.month === '2025-06-01')?.amountCents).toBe(0)
+    expect(balances).toHaveLength(35)
+    expect(result.balanceGaps).toEqual([{ month: '2025-04-01', reason: 'empty' }])
+    expect(result.zeroBalances).toEqual(['2025-06-01'])
+    expect(result.errors).toEqual([])
+    expect(formatReport(result)).toContain('1 at R$ 0,00 (imported as zero): jun/2025')
   })
 
   it('sends "outras" to other outflows and a mapped non-card label too', () => {
@@ -444,7 +445,29 @@ describe('app state from a backup file', () => {
 
   it('warns when an earlier import already ran', () => {
     const state = appStateFromBackup({ tables: { transactions: [{ competence_month: '2024-01-01', import_batch: 'history-x' }] } })
-    expect(run({ app: state }).problems).toEqual(['the app already holds 1 imported transaction(s): a history import ran before'])
+    expect(run({ app: state }).problems).toEqual([
+      'the household already holds 1 row(s) of an earlier history import: run --undo <batch> first',
+    ])
+  })
+
+  it('keeps only the chosen household of a backup that holds several', () => {
+    const file = {
+      tables: {
+        households: [{ id: 'h1' }, { id: 'h2' }],
+        transactions: [
+          { household_id: 'h1', account_id: 'a1', amount_cents: -100, type: 'expense', competence_month: '2026-12-01' },
+          { household_id: 'h2', account_id: 'a2', amount_cents: -100, type: 'expense', competence_month: '2025-01-01' },
+        ],
+        accounts: [
+          { household_id: 'h1', id: 'a1', name: 'Conta', type: 'checking', opening_balance_cents: 1000 },
+          { household_id: 'h2', id: 'a2', name: 'Conta', type: 'checking', opening_balance_cents: 1000 },
+        ],
+      },
+    }
+    const state = appStateFromBackup(file, 'h1')
+    expect(state.startMonth).toBe('2026-12-01')
+    expect(state.accounts.map((a) => [a.id, a.openingBalanceCents])).toEqual([['a1', 1000]])
+    expect(balancesOf(state)).toEqual({ a1: 900 })
   })
 })
 
@@ -490,11 +513,135 @@ describe('report', () => {
     expect(formatReport(run({ app: { startMonth: '2026-12-01' } }))).toContain("App cutoff: the app's first month with data is dez/2026")
   })
 
-  it('never writes: --write and --create-accounts are refused', () => {
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
-    expect(main(['--write', 'data/whatever.xlsx'])).toBe(2)
-    expect(main(['--create-accounts', 'data/whatever.xlsx'])).toBe(2)
-    expect(main([])).toBe(2)
+})
+
+describe('main: dry run, --write and --undo', () => {
+  const HOUSEHOLD = '00000000-0000-4000-8000-0000000000aa'
+  const WRITE_MAP: ImportMap = { ...MAP, cardDays: { 'Cartão B': { closingDay: 25, dueDay: 5 } } }
+  const files: Record<string, Buffer> = {
+    'sheet.xlsx': fakeWorkbook(),
+    'map.json': Buffer.from(JSON.stringify(WRITE_MAP)),
+  }
+  const read = (path: string) => {
+    const file = files[path]
+    if (!file) throw new Error(`no fake file ${path}`)
+    return file
+  }
+  const app = (): AppState => ({
+    startMonth: '2026-12-01',
+    accounts: [
+      { id: 'c1', name: 'Conta corrente', type: 'checking', archived: false, isEmergencyFund: false, openingBalanceCents: 1000, closingDay: null, dueDay: null },
+      { id: 'k1', name: 'Cartão A', type: 'card', archived: false, isEmergencyFund: false, openingBalanceCents: 0, closingDay: 25, dueDay: 5 },
+      { id: 'f1', name: 'Reserva', type: 'savings', archived: false, isEmergencyFund: true, openingBalanceCents: 0, closingDay: null, dueDay: null },
+    ],
+    movements: [],
+    importedRows: 0,
+  })
+  const fakeDb = (state: AppState | null) => {
+    const sent: unknown[] = []
+    const db = {
+      sent,
+      readState: async () => ({ exists: state !== null, state: state ?? app() }),
+      importBatch: async (payload: unknown) => {
+        sent.push(payload)
+        const before = balancesOf(state!)
+        return { batch_id: 'history-000000000000', counts: {}, opening_deltas: {}, balances_before: before, balances_after: before, start_month: '2023-12-01' }
+      },
+      undoBatch: async () => ({ batch_id: 'history-000000000000', counts: {}, balances_before: {}, balances_after: {} }),
+    }
+    return db
+  }
+  const quiet = () => vi.spyOn(console, 'error').mockImplementation(() => {})
+
+  it('refuses unclear invocations', async () => {
+    const error = quiet()
+    expect(await main(['--write', 'sheet.xlsx'], { readFile: read })).toBe(2) // no household
+    expect(await main(['--create-accounts', 'sheet.xlsx'], { readFile: read })).toBe(2) // without --write
+    expect(await main(['--write', 'sheet.xlsx', '--household', HOUSEHOLD, '--backup', 'b.json'], { readFile: read })).toBe(2)
+    expect(await main(['--household', 'not-a-uuid', 'sheet.xlsx'], { readFile: read })).toBe(2)
+    expect(await main(['--undo', 'history-000000000000'], { readFile: read })).toBe(2) // no household
+    expect(await main([])).toBe(2)
     error.mockRestore()
+  })
+
+  it('asks for --household when the backup holds several households', async () => {
+    const error = quiet()
+    files['two.json'] = Buffer.from(JSON.stringify({ tables: { households: [{ id: 'h1' }, { id: 'h2' }] } }))
+    expect(await main(['sheet.xlsx', '--map', 'map.json', '--backup', 'two.json'], { readFile: read, out: () => {} })).toBe(2)
+    expect(error.mock.calls[0]?.[0]).toMatch(/holds 2 households: pass --household/)
+    error.mockRestore()
+  })
+
+  it('refuses a household that does not exist', async () => {
+    const error = quiet()
+    const db = fakeDb(null)
+    expect(await main(['sheet.xlsx', '--map', 'map.json', '--write', '--household', HOUSEHOLD], { readFile: read, db: () => db, out: () => {} })).toBe(1)
+    expect(db.sent).toEqual([])
+    error.mockRestore()
+  })
+
+  it('writes one batch after IMPORTAR 35 MESES, creating the missing card out of use', async () => {
+    const db = fakeDb(app())
+    const asked: string[] = []
+    const lines: string[] = []
+    const code = await main(['sheet.xlsx', '--map', 'map.json', '--write', '--create-accounts', '--household', HOUSEHOLD], {
+      readFile: read,
+      db: () => db,
+      confirm: async (_q, expected) => (asked.push(expected), true),
+      out: (line) => lines.push(line),
+    })
+    expect(code).toBe(0)
+    expect(asked).toEqual(['IMPORTAR 35 MESES'])
+    expect(db.sent).toHaveLength(1)
+    const payload = db.sent[0] as import('./write.ts').HistoryPayload
+    expect(payload.household_id).toBe(HOUSEHOLD)
+    expect(payload.new_accounts).toEqual([expect.objectContaining({ type: 'card', name: 'Cartão B', in_use: false, closing_day: 25, due_day: 5 })])
+    expect(payload.statements).toHaveLength(35)
+    expect(payload.opening_deltas).toEqual({ c1: payload.statements.reduce((a, s) => a + s.amount_cents, 0) })
+    expect(payload.balances).toHaveLength(36)
+    expect(payload.owner_salary).toMatchObject({ start_month: '2025-01-01', end_month: '2026-11-01' })
+    expect(lines.join('\n')).toContain('Every balance is identical.')
+  })
+
+  it('writes nothing when the missing card needs --create-accounts, or the confirmation is not typed', async () => {
+    const db = fakeDb(app())
+    const deps = { readFile: read, db: () => db, out: () => {} }
+    expect(await main(['sheet.xlsx', '--map', 'map.json', '--write', '--household', HOUSEHOLD], { ...deps, confirm: async () => true })).toBe(1)
+    expect(await main(['sheet.xlsx', '--map', 'map.json', '--write', '--create-accounts', '--household', HOUSEHOLD], { ...deps, confirm: async () => false })).toBe(1)
+    expect(db.sent).toEqual([])
+  })
+
+  it('refuses to write when an earlier batch is in the household', async () => {
+    const db = fakeDb({ ...app(), importedRows: 4 })
+    const lines: string[] = []
+    const code = await main(['sheet.xlsx', '--map', 'map.json', '--write', '--create-accounts', '--household', HOUSEHOLD], {
+      readFile: read,
+      db: () => db,
+      confirm: async () => true,
+      out: (line) => lines.push(line),
+    })
+    expect(code).toBe(1)
+    expect(db.sent).toEqual([])
+    expect(lines.join('\n')).toContain('run --undo <batch> first')
+  })
+
+  it('a dry run from a backup plans the write and sends nothing', async () => {
+    files['backup.json'] = Buffer.from(
+      JSON.stringify({
+        tables: {
+          households: [{ id: HOUSEHOLD }],
+          accounts: app().accounts.map((a) => ({ household_id: HOUSEHOLD, id: a.id, name: a.name, type: a.type, is_emergency_fund: a.isEmergencyFund, opening_balance_cents: a.openingBalanceCents, closing_day: a.closingDay, due_day: a.dueDay })),
+          transactions: [{ household_id: HOUSEHOLD, account_id: 'c1', amount_cents: -10, type: 'expense', competence_month: '2026-12-01' }],
+        },
+      }),
+    )
+    const lines: string[] = []
+    const code = await main(['sheet.xlsx', '--map', 'map.json', '--backup', 'backup.json', '--redact'], { readFile: read, out: (line) => lines.push(line) })
+    const text = lines.join('\n')
+    expect(text).toContain('WRITE PLAN')
+    expect(text).toContain('Months: jan/2024–nov/2026 (35) · month-end balances: dez/2023–nov/2026 (36)')
+    expect(text).toContain("OK   every account's balance today is identical before and after, to the cent")
+    expect(text).toContain('--write needs --create-accounts')
+    expect(code).toBe(1)
   })
 })

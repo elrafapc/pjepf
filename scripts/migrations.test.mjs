@@ -93,7 +93,9 @@ describe('0016_access_periods', () => {
     const { TABLES } = await import('../src/domain/backup.ts')
     const loop = /foreach t in array array\[([\s\S]*?)\]/.exec(access)?.[1] ?? ''
     const looped = [...loop.matchAll(/'(\w+)'/g)].map((m) => m[1]).sort()
-    const householdData = TABLES.map((t) => t.name).filter((name) => !['households', 'household_members'].includes(name))
+    // Tables created after 0016 carry their own policies (checked with their migration).
+    const later = ['account_balance_history', 'import_batches']
+    const householdData = TABLES.map((t) => t.name).filter((name) => !['households', 'household_members', ...later].includes(name))
     expect(looped).toEqual([...householdData].sort())
     expect(access).toMatch(/for select to authenticated\s+using \(public\.is_member\(household_id\)\)'/)
     for (const op of ['insert', 'update', 'delete']) {
@@ -275,5 +277,49 @@ describe('0022_card_in_use', () => {
   it('adds a column that leaves every account in use', () => {
     expect(cardInUse).toContain('alter table public.accounts add column in_use boolean not null default true')
     expect(cardInUse).not.toMatch(/\b(update|insert|delete)\b|policy/)
+  })
+})
+
+// Migration 0023 (history import, ADR-060): the import and undo functions run only with the secret
+// key; clients never write a batch; observed balances follow the household rules (ADR-054).
+const historyImport = readFileSync(resolve('supabase/migrations/0023_history_import.sql'), 'utf8')
+const historyFlat = historyImport.replace(/--.*$/gm, '').replace(/\s+/g, ' ').toLowerCase()
+
+describe('0023_history_import', () => {
+  it('only service_role may call the import and the undo', () => {
+    for (const fn of ['import_history_batch(jsonb)', 'undo_history_batch(uuid, text)']) {
+      expect(historyFlat).toContain(`revoke execute on function public.${fn} from public, anon, authenticated;`)
+      expect(historyFlat).toContain(`grant execute on function public.${fn} to service_role;`)
+    }
+    expect(historyFlat.match(/grant execute/g)).toHaveLength(2)
+    for (const helper of ['history_import_balances', 'history_import_start_month', 'history_import_fingerprint', 'history_import_account', 'history_import_balance_diff']) {
+      expect(historyFlat).toMatch(new RegExp(`revoke execute on function public\\.${helper}\\([^)]*\\) from public, anon, authenticated;`))
+    }
+  })
+
+  it('import_batches: members read, clients write nothing', () => {
+    expect(historyFlat).toContain('revoke insert, update, delete, truncate on public.import_batches from authenticated;')
+    const policies = [...historyFlat.matchAll(/create policy "[^"]+" on public\.import_batches for (\w+)/g)].map((m) => m[1])
+    expect(policies).toEqual(['select'])
+  })
+
+  it('account_balance_history: read always, write only while active', () => {
+    const policies = [...historyFlat.matchAll(/create policy "[^"]+" on public\.account_balance_history for (\w+)/g)].map((m) => m[1])
+    expect(policies).toEqual(['select', 'insert', 'update', 'delete'])
+    expect(historyFlat.match(/is_household_active\(household_id\)/g)?.length).toBe(4)
+  })
+
+  it('checks balances, paid statements and the months from the cutoff on before it commits', () => {
+    const body = /create function public\.import_history_batch\([\s\S]*?\$\$([\s\S]*?)\$\$/.exec(historyImport)?.[1] ?? ''
+    for (const error of ['earlier_batch', 'cutoff_changed', 'balances_changed_since_plan', 'balance_changed', 'statement_left_to_pay', 'not_before_cutoff', 'cutoff_months_changed']) {
+      expect(body).toContain(`'${error}'`)
+    }
+    // It never closes a month.
+    expect(body).not.toMatch(/month_settings/)
+  })
+
+  it('changes no existing row outside its functions', () => {
+    const top = historyImport.replace(/\$\$[\s\S]*?\$\$/g, '').replace(/--.*$/gm, '').toLowerCase()
+    expect(top).not.toMatch(/\binsert into\b|\bupdate public\.|\bdelete from\b/)
   })
 })

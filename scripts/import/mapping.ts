@@ -69,12 +69,14 @@ export type ImportMap = {
   cards?: Record<string, CardRule>
   /** "variáveis" labels that are not cards. */
   variableOther?: Record<string, 'other_outflow'>
+  /** Closing and due days of the cards the write step creates (--create-accounts), by card name. */
+  cardDays?: Record<string, { closingDay: number; dueDay: number }>
 }
 
 export type MonthResult = { records: ImportRecord[]; skipped: Skipped[] }
 
-/** A month-end balance that could not be read: no "Mês Anterior" in the next month, or empty, or zero. */
-export type BalanceGap = { month: Month; reason: 'missing' | 'empty' | 'zero' }
+/** A month-end balance that could not be read: no "Mês Anterior" in the next month, or an empty cell. */
+export type BalanceGap = { month: Month; reason: 'missing' | 'empty' }
 
 const OWNER_SALARY = 'PRO LABORE'
 const NO_NAME = 'Sem descrição'
@@ -252,12 +254,17 @@ function mapSavings(ctx: Context, block: RawBlock): void {
 /**
  * The emergency fund's month-end balances: the end of month M is the "Mês Anterior" typed (or its
  * cached formula value) in month M+1, read even when M+1 itself is not imported (Dec/2026 gives
- * Nov/2026; Jan/2024 gives Dec/2023). Empty and zero values are reported, not imported.
+ * Nov/2026; Jan/2024 gives Dec/2023). An empty cell is reported and not imported; a zero is a real
+ * balance (the box was emptied) and is imported as R$ 0,00, and listed.
  */
-export function savingsBalances(months: RawMonth[], appStart: Month | null): { records: ImportRecord[]; gaps: BalanceGap[] } {
+export function savingsBalances(
+  months: RawMonth[],
+  appStart: Month | null,
+): { records: ImportRecord[]; gaps: BalanceGap[]; zeros: Month[] } {
   const byMonth = new Map(months.map((raw) => [raw.month, raw]))
   const records: ImportRecord[] = []
   const gaps: BalanceGap[] = []
+  const zeros: Month[] = []
   for (let month = FIRST_BALANCE_MONTH; importableBalance(month, appStart); month = addMonths(month, 1)) {
     const next = byMonth.get(addMonths(month, 1))
     const row = next?.blocks
@@ -266,10 +273,12 @@ export function savingsBalances(months: RawMonth[], appStart: Month | null): { r
       .find((r) => r.label !== null && normalize(r.label) === PREVIOUS_BALANCE)
     if (!row) gaps.push({ month, reason: 'missing' })
     else if (row.cents === null) gaps.push({ month, reason: 'empty' })
-    else if (row.cents === 0) gaps.push({ month, reason: 'zero' })
-    else records.push({ month, type: 'savings_balance', name: 'Saldo no fim do mês', amountCents: row.cents, paid: true, source: row.source })
+    else {
+      if (row.cents === 0) zeros.push(month)
+      records.push({ month, type: 'savings_balance', name: 'Saldo no fim do mês', amountCents: row.cents, paid: true, source: row.source })
+    }
   }
-  return { records, gaps }
+  return { records, gaps, zeros }
 }
 
 function mapMonth(raw: RawMonth, map: Lookup): MonthResult {
@@ -295,7 +304,7 @@ export function mapMonths(
   months: RawMonth[],
   map: ImportMap = {},
   appStart: Month | null = null,
-): MonthResult & { outOfPeriod: Month[]; alreadyInApp: Month[]; balanceGaps: BalanceGap[] } {
+): MonthResult & { outOfPeriod: Month[]; alreadyInApp: Month[]; balanceGaps: BalanceGap[]; zeroBalances: Month[] } {
   const keys = lookup(map)
   const records: ImportRecord[] = []
   const skipped: Skipped[] = []
@@ -316,7 +325,7 @@ export function mapMonths(
   }
   const balances = savingsBalances(months, appStart)
   records.push(...balances.records)
-  return { records, skipped, outOfPeriod, alreadyInApp, balanceGaps: balances.gaps }
+  return { records, skipped, outOfPeriod, alreadyInApp, balanceGaps: balances.gaps, zeroBalances: balances.zeros }
 }
 
 /** Checks every record against the app's rules; returns one message per problem (by source, never by name). */

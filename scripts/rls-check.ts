@@ -1,4 +1,4 @@
-// RLS check (T04, T05, T14b, T09b, T16c, T16d, T16f, T16e, T16h, P-9, T16b): proves a signed-in user outside a household can neither read nor change
+// RLS check (T04, T05, T14b, T09b, T16c, T16d, T16f, T16e, T16h, P-9, T16b, T21): proves a signed-in user outside a household can neither read nor change
 // it or any of its finance rows, while members can.
 // Run: npm run rls-check   (needs VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY and
 // SUPABASE_SECRET_KEY in .env.local; migrations already pushed).
@@ -1421,6 +1421,173 @@ async function checkMembers(
   } else check('joined an expired household', false, late.error)
 }
 
+/**
+ * T21 (ADR-060): the history import runs with the secret key only, as one transaction. Made-up
+ * accounts and amounts in a household of its own: a batch that would move a balance (or reach the
+ * cutoff, or was planned on stale balances, or a wrong cutoff) is rolled back with nothing written;
+ * a good one keeps every balance; a second one is refused; undo removes it whole. Clients can't
+ * call either function nor write import_batches; members read their own batches only.
+ */
+async function checkHistoryImport(
+  clients: Record<'outsider' | 'anonymous', SupabaseClient>,
+  users: TempUser[],
+  householdIds: string[],
+) {
+  const importer = await createTempUser('importer', true)
+  users.push(importer)
+  const [hid] = await householdsOf(importer, householdIds)
+  if (!hid) throw new Error('The invite trigger did not create the importer household')
+  const asImporter = await signInAs(importer)
+  const BATCH = 'history-0000000000aa'
+  const BATCH_TABLES = ['accounts', 'month_entries', 'recurring_items', 'transactions', 'account_balance_history']
+
+  const insert = async (table: string, row: Record<string, unknown>) => {
+    const res = await admin.from(table).insert(row).select('id').single()
+    if (res.error) throw new Error(`History import fixture (${table}): ${res.error.message}`)
+    return res.data.id as string
+  }
+  const checkingId = await insert('accounts', { household_id: hid, type: 'checking', name: 'RLS check PF', opening_balance_cents: 100000 })
+  const cardId = await insert('accounts', { household_id: hid, type: 'card', name: 'RLS check card', closing_day: 25, due_day: 5 })
+  const fundId = await insert('accounts', { household_id: hid, type: 'savings', name: 'RLS check reserve', is_emergency_fund: true, opening_balance_cents: 50000 })
+  // The household's first month with data: dez/2026.
+  await insert('transactions', { household_id: hid, account_id: checkingId, date: '2026-12-02', competence_month: '2026-12-01', amount_cents: -1000, type: 'expense' })
+
+  const balances = async () => {
+    const accounts = await admin.from('accounts').select('id, opening_balance_cents').eq('household_id', hid)
+    const txs = await admin.from('transactions').select('account_id, amount_cents').eq('household_id', hid)
+    const out: Record<string, number> = {}
+    for (const a of accounts.data ?? []) out[a.id as string] = Number(a.opening_balance_cents)
+    for (const t of txs.data ?? []) out[t.account_id as string] = (out[t.account_id as string] ?? 0) + Number(t.amount_cents)
+    return out
+  }
+  const batchRows = async () => {
+    let total = 0
+    for (const table of BATCH_TABLES) {
+      const { count } = await admin.from(table).select('household_id', { count: 'exact', head: true }).eq('household_id', hid).eq('import_batch', BATCH)
+      total += count ?? 0
+    }
+    const batches = await admin.from('import_batches').select('id').eq('household_id', hid)
+    return total + (batches.data?.length ?? 0)
+  }
+  const before = await balances()
+  const payload = (extra: Record<string, unknown> = {}) => ({
+    household_id: hid,
+    batch_id: BATCH,
+    source_hash: 'rls-check',
+    cutoff: '2026-12-01',
+    expected_balances: before,
+    new_accounts: [
+      { ref: 'new:card:1', type: 'card', name: 'RLS check old card', color: 'gray', closing_day: 25, due_day: 5, in_use: false, is_emergency_fund: false },
+    ],
+    checking: checkingId,
+    emergency_fund: fundId,
+    entries: [{ month: '2026-10-01', kind: 'fixed', name: 'RLS check fixed', amount_cents: 5000 }],
+    owner_salary: {
+      name: 'Pró-labore',
+      start_month: '2026-10-01',
+      end_month: '2026-11-01',
+      months: [
+        { month: '2026-10-01', amount_cents: 1000 },
+        { month: '2026-11-01', amount_cents: 0 },
+      ],
+    },
+    statements: [
+      { card: cardId, invoice_month: '2026-11-01', amount_cents: 3000, closing_date: '2026-10-25', due_date: '2026-11-05', description: 'Fatura RLS nov' },
+      { card: 'new:card:1', invoice_month: '2026-10-01', amount_cents: 2000, closing_date: '2026-09-25', due_date: '2026-10-05', description: 'Fatura RLS out' },
+    ],
+    balances: [
+      { month: '2026-10-01', balance_cents: 0 },
+      { month: '2026-11-01', balance_cents: 40000 },
+    ],
+    opening_deltas: { [checkingId]: 5000 },
+    ...extra,
+  })
+
+  // Clients can't call either function.
+  for (const [who, client] of [['member', asImporter], ['outsider', clients.outsider], ['anonymous', clients.anonymous]] as const) {
+    const imp = await client.rpc('import_history_batch', { payload: payload() })
+    check(`history import: ${who} cannot call import_history_batch`, Boolean(imp.error), imp)
+    const undo = await client.rpc('undo_history_batch', { p_household: hid, p_batch: BATCH })
+    check(`history import: ${who} cannot call undo_history_batch`, Boolean(undo.error), undo)
+  }
+  check('history import: client calls wrote nothing', (await batchRows()) === 0)
+
+  // Refused batches roll back whole: nothing written, nothing changed.
+  const refusals: [string, Record<string, unknown>, string][] = [
+    ['a batch that would move a balance (opening change one cent off)', { opening_deltas: { [checkingId]: 5001 } }, 'balance_changed'],
+    ['a line in the cutoff month', { entries: [{ month: '2026-12-01', kind: 'fixed', name: 'RLS check late', amount_cents: 1 }] }, 'not_before_cutoff'],
+    ['a plan built on other balances', { expected_balances: { ...before, [checkingId]: 1 } }, 'balances_changed_since_plan'],
+    ['another cutoff', { cutoff: '2026-11-01' }, 'cutoff_changed'],
+    ['a statement on a card of another type', { statements: [{ card: fundId, invoice_month: '2026-11-01', amount_cents: 1, closing_date: '2026-10-25', due_date: '2026-11-05', description: 'x' }] }, 'unknown_account'],
+  ]
+  for (const [label, extra, code] of refusals) {
+    const res = await admin.rpc('import_history_batch', { payload: payload(extra) })
+    check(`history import: ${label} is refused (${code})`, Boolean(res.error?.message.includes(code)), res.error ?? res.data)
+    check(`history import: ${label} wrote nothing`, (await batchRows()) === 0)
+  }
+  const unchanged = await balances()
+  check('history import: refused batches left every balance and account as it was', JSON.stringify(unchanged) === JSON.stringify(before), {
+    before,
+    unchanged,
+  })
+
+  // A good batch: written, every balance identical, statements paid, months open.
+  const ok = await admin.rpc('import_history_batch', { payload: payload() })
+  check('history import: a balanced batch is written', !ok.error, ok.error)
+  const result = ok.data as { counts?: Record<string, number>; start_month?: string } | null
+  check(
+    'history import: rows written per table',
+    JSON.stringify(result?.counts) ===
+      JSON.stringify({ accounts: 1, month_entries: 3, recurring_items: 1, transactions: 6, account_balance_history: 2 }),
+    result?.counts,
+  )
+  const afterImport = await balances()
+  const same = Object.entries(before).every(([id, cents]) => afterImport[id] === cents)
+  const newCard = await admin.from('accounts').select('id, in_use').eq('household_id', hid).eq('import_batch', BATCH).single()
+  check('history import: every existing account keeps its balance', same, { before, afterImport })
+  check('history import: the created card is at zero and out of use', newCard.data?.in_use === false && afterImport[newCard.data.id as string] === 0, newCard)
+  const salary = await admin.from('recurring_items').select('end_month, is_owner_salary').eq('household_id', hid).eq('import_batch', BATCH).single()
+  check('history import: the owner salary item ends before the cutoff', salary.data?.end_month === '2026-11-01' && salary.data.is_owner_salary === true, salary)
+  const closed = await admin.from('month_settings').select('id').eq('household_id', hid).not('closed_at', 'is', null)
+  check('history import: no month was closed', closed.data?.length === 0, closed)
+  check('history import: the first month with data moved to the oldest imported row', result?.start_month === '2026-09-01', result)
+
+  // Who reads and writes the batch tables.
+  const mine = await asImporter.from('import_batches').select('id')
+  check('import_batches: a member reads the household batch', !mine.error && mine.data?.length === 1, mine)
+  const history = await asImporter.from('account_balance_history').select('balance_cents').order('month')
+  check(
+    'account_balance_history: a member reads the balances, zero included',
+    !history.error && JSON.stringify(history.data?.map((r) => Number(r.balance_cents))) === JSON.stringify([0, 40000]),
+    history,
+  )
+  for (const [who, client] of [['outsider', clients.outsider], ['anonymous', clients.anonymous]] as const) {
+    const read = await client.from('import_batches').select('id')
+    check(`import_batches: ${who} reads nothing`, Boolean(read.error) || read.data?.length === 0, read)
+    const bal = await client.from('account_balance_history').select('id')
+    check(`account_balance_history: ${who} reads nothing`, Boolean(bal.error) || bal.data?.length === 0, bal)
+    const add = await client.from('account_balance_history').insert({ household_id: hid, account_id: fundId, month: '2023-01-01', balance_cents: 1 })
+    check(`account_balance_history: ${who} cannot add a balance`, Boolean(add.error), add)
+  }
+  for (const [who, client] of [['member', asImporter], ['outsider', clients.outsider], ['anonymous', clients.anonymous]] as const) {
+    const ins = await client.from('import_batches').insert({ household_id: hid, id: 'history-0000000000bb', source_hash: 'x', cutoff: '2026-12-01', counts: {}, opening_deltas: {}, balances_before: {} })
+    check(`import_batches: ${who} cannot add a batch`, Boolean(ins.error), ins)
+    const upd = await client.from('import_batches').update({ opening_deltas: {} }).eq('household_id', hid).select('id')
+    check(`import_batches: ${who} cannot change a batch`, Boolean(upd.error) || upd.data?.length === 0, upd)
+    const del = await client.from('import_batches').delete().eq('household_id', hid).select('id')
+    check(`import_batches: ${who} cannot delete a batch`, Boolean(del.error) || del.data?.length === 0, del)
+  }
+
+  // A second import is refused; undo removes the batch whole and keeps every balance.
+  const again = await admin.rpc('import_history_batch', { payload: { ...payload(), batch_id: 'history-0000000000cc', expected_balances: afterImport } })
+  check('history import: a second batch is refused (earlier_batch)', Boolean(again.error?.message.includes('earlier_batch')), again.error ?? again.data)
+  const undo = await admin.rpc('undo_history_batch', { p_household: hid, p_batch: BATCH })
+  check('history import: undo removes the batch', !undo.error, undo.error)
+  check('history import: nothing of the batch is left (the created card included)', (await batchRows()) === 0)
+  const afterUndo = await balances()
+  check('history import: after undo every account is back as before', JSON.stringify(afterUndo) === JSON.stringify(before), { before, afterUndo })
+}
+
 async function run() {
   const users: TempUser[] = []
   const householdIds: string[] = []
@@ -1507,6 +1674,7 @@ async function run() {
     await checkAccessPeriods({ outsider: asOutsider, anonymous: anon }, users, householdIds)
     await checkFeedback({ outsider: asOutsider, anonymous: anon }, users, householdIds)
     await checkMembers({ outsider: asOutsider, anonymous: anon }, asNeighbor, users, householdIds)
+    await checkHistoryImport({ outsider: asOutsider, anonymous: anon }, users, householdIds)
 
     // Nothing actually changed.
     const after = await admin.from('households').select('name').eq('id', hid).single()

@@ -28,6 +28,8 @@ export const TABLES: TableSpec[] = [
   { name: 'month_settings', orderBy: ['id'] },
   { name: 'transactions', orderBy: ['id'] },
   { name: 'month_entries', orderBy: ['id'] },
+  { name: 'account_balance_history', orderBy: ['id'] },
+  { name: 'import_batches', orderBy: ['household_id', 'id'] },
 ]
 
 export const TABLE_NAMES = TABLES.map((t) => t.name)
@@ -47,7 +49,7 @@ export type BackupFile = {
  * The migration the browser export was written for (the latest migration file name). The scripts
  * read the real latest file; a test fails when this falls behind, so a new migration forces a review.
  */
-export const SCHEMA_VERSION = '0022_card_in_use.sql'
+export const SCHEMA_VERSION = '0023_history_import.sql'
 
 export function assembleBackup(tables: Record<string, Row[]>, users: BackupUser[], schemaVersion: string, now: Date): BackupFile {
   const counts = Object.fromEntries(Object.entries(tables).map(([name, rows]) => [name, rows.length]))

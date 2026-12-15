@@ -16,7 +16,7 @@ Personal finance for people who earn through a CNPJ (read "PJ e PF"; pjepf.com.b
 | Tests | Vitest + Testing Library | Rule and screen tests |
 | Quality | ESLint + `tsc` | Lint and type checking |
 | Backend | Supabase | Auth, Postgres database, row-level security (RLS) |
-| Import | Node + SheetJS (`xlsx`) | Bring in spreadsheet history |
+| Import | Node, no dependency (`node:zlib` reader) | Bring in spreadsheet history (`scripts/import/`) |
 | Hosting | Vercel | Deploy on every push to `main` |
 
 ## Prerequisites
@@ -55,8 +55,8 @@ npm run dev                  # http://127.0.0.1:5173
 | `npm run rls-check` | Prove users outside a household can't read or write its data |
 | `npm run backup` | Export every table to `backups/backup-YYYY-MM-DD-HHmm.json` (local, needs the secret key) |
 | `npm run restore -- backups/<file>.json [--dry-run]` | Validate a backup and, without `--dry-run`, load it into an empty project |
-| `npm run import:parse -- data/NEW_FINANCE_SHEET.xlsx` | Generate `data/import.csv` for review |
-| `npm run import:load -- data/import.csv` | Load history (`--dry-run` to simulate) |
+| `npm run import:parse -- data/<sheet>.xlsx --backup backups/<file>.json --household <uuid>` | Dry run: what the history import would write, and its checks (writes nothing) |
+| `npm run import:parse -- data/<sheet>.xlsx --write --household <uuid> [--create-accounts]` | Load the history as one batch, after typing `IMPORTAR <N> MESES` (`--undo <batch> --household <uuid>` removes it); see `scripts/import/README.md` |
 
 ## Project structure
 

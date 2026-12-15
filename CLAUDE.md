@@ -15,7 +15,7 @@ Household finance manager (2 users, same view): business income, checking accoun
 - Migrations: `supabase/migrations/*.sql`, apply with `npx supabase db push --remote`
 - RLS check (local, needs secret key): `npm run rls-check`
 - Design tokens: `npm run tokens` (design/tokens.json → src/ui/tokens.css)
-- Import (local only): `npm run import:parse -- <file.xlsx>` and `npm run import:load -- <file.csv>`
+- Import (local only): `npm run import:parse -- <file.xlsx>` (dry run; `--write` / `--undo`, see `scripts/import/README.md`)
 
 ## Structure
 - `src/data/` — ALL Supabase access. The UI never imports the Supabase client.
