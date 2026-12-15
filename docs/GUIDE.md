@@ -22,11 +22,11 @@ O **ⓘ** ao lado de um nome abre uma explicação curta.
 
 No alto de cada tela e de cada janela, o app mostra **onde você está**, por exemplo **Início › Mês › Plano › Ajustar**. Toque em qualquer parte para voltar até ela. Quando você chega a uma tela por uma dica ou pelas pendências, aparece também **← Voltar para…**, que leva de volta aonde você estava.
 
-Se você divide as contas de casa com outras pessoas, cada uma entra com o próprio e-mail e todas veem os mesmos dados. Para chamar alguém, vá em **Mais → Membros** (ver 3.12). Quando a casa tem mais de uma pessoa, os lançamentos mostram quem anotou, por exemplo **por Ana**.
+Se você divide as contas de casa com outras pessoas, cada uma entra com o próprio e-mail e todas veem os mesmos dados. Para chamar alguém, vá em **Mais → Membros** (ver 3.13). Quando a casa tem mais de uma pessoa, os lançamentos mostram quem anotou, por exemplo **por Ana**.
 
 **Versão nova.** Quando o app é atualizado, aparece o aviso **Nova versão disponível**. Toque em **Recarregar** quando quiser. O app nunca recarrega sozinho, então você não perde o que está digitando.
 
-**Quer sugerir algo ou avisar de um problema?** Toque em **Enviar sugestão**: no computador, fica no topo, ao lado de **Ajuda**; no celular, em **Mais** (ver 3.11).
+**Quer sugerir algo ou avisar de um problema?** Toque em **Enviar sugestão**: no computador, fica no topo, ao lado de **Ajuda**; no celular, em **Mais** (ver 3.12).
 
 ### 1.2 Criar sua conta
 
@@ -67,7 +67,7 @@ Se algo der errado, o app avisa:
 
 **Recebeu o convite de alguém da sua casa?** Os passos são os mesmos. A diferença é que você já entra na casa dessa pessoa, com os dados e o plano que existem lá, sem responder às perguntas de boas-vindas. Use o e-mail para o qual o convite foi feito.
 
-**Quer chamar alguém para a sua casa?** Você mesmo faz o convite, em **Mais → Membros** (ver 3.12).
+**Quer chamar alguém para a sua casa?** Você mesmo faz o convite, em **Mais → Membros** (ver 3.13).
 
 #### Esqueci minha senha
 
@@ -154,7 +154,7 @@ No começo, as pendências são os primeiros passos para o app ficar com a sua c
 | **Lançar o primeiro gasto** | você anota um gasto **À vista** pelo **+ Gasto** |
 | **Assistir ao vídeo de 2 minutos** (só aparece quando o vídeo está disponível) | você toca para abrir o vídeo |
 
-No computador, aparece também **Fazer o backup da semana** (ver 3.16).
+No computador, aparece também **Fazer o backup da semana** (ver 3.17).
 
 Na última semana do seu prazo de acesso, aparece **Seu acesso termina em N dias**, sempre em primeiro lugar, com o botão **Solicitar renovação** (ver **Prazo de acesso**, em 1.2).
 
@@ -163,9 +163,9 @@ Duas pendências cuidam das suas caixinhas:
 - **A sugestão da reserva subiu** (ou **caiu**): aparece quando o valor sugerido para a reserva de emergência muda 10% ou mais desde a última vez que você viu, e no máximo uma vez a cada 30 dias. Ela diz o motivo e se a meta mudou sozinha. Toque em **Ver sugestão**. Só de abrir a janela do fundo de emergência, o aviso some.
 - **Atualize o saldo das suas caixinhas**: aparece quando alguma caixinha está há 7 dias sem o saldo conferido. Toque em **Atualizar saldo** e digite o saldo que o banco ou a corretora mostra. Se houver mais de uma, o app abre primeiro a que está há mais tempo sem conferir. Se uma caixinha não rende, marque **Esta caixinha não rende** em **Editar** (ver 3.8).
 
-**Convite pendente** aparece para quem convidou alguém para a casa quando o convite está há 7 dias sem uso. Toque em **Ver convites** para mandar a mensagem de novo ou cancelar. O aviso some quando a pessoa cria a conta ou quando o convite é cancelado (ver 3.12).
+**Convite pendente** aparece para quem convidou alguém para a casa quando o convite está há 7 dias sem uso. Toque em **Ver convites** para mandar a mensagem de novo ou cancelar. O aviso some quando a pessoa cria a conta ou quando o convite é cancelado (ver 3.13).
 
-Quem é administrador vê também **N mensagens novas** quando alguém envia uma sugestão ou um problema (ver 3.17). Se chegarem mais mensagens depois de tocar em **Lembrar em 1 semana**, este aviso volta antes do prazo.
+Quem é administrador vê também **N mensagens novas** quando alguém envia uma sugestão ou um problema (ver 3.18). Se chegarem mais mensagens depois de tocar em **Lembrar em 1 semana**, este aviso volta antes do prazo.
 
 Em cada pendência você pode:
 
@@ -917,7 +917,7 @@ Para ver o ano inteiro de uma vez: quanto entrou, quanto você gastou, quanto gu
 
 #### O que aparece
 
-No topo, as setas **‹ 2026 ›** escolhem o ano. Os anos antes de você começar a usar o app ficam bloqueados. Dá para ir até o ano que vem, onde aparecem o seu plano e as parcelas já combinadas no cartão. Abaixo vêm estes blocos:
+A tela tem duas abas: **Ano**, que é esta, e **Onde economizar** (ver 3.11). Na aba **Ano**, no topo, as setas **‹ 2026 ›** escolhem o ano. Os anos antes de você começar a usar o app ficam bloqueados. Dá para ir até o ano que vem, onde aparecem o seu plano e as parcelas já combinadas no cartão. Abaixo vêm estes blocos:
 
 - **Resumo do ano**: a **renda pessoal**, os **gastos**, o **guardado**, o **gasto médio por mês** e a **taxa de poupança** (quanto você guardou de cada real de renda). Os **rendimentos das caixinhas** aparecem à parte: eles não contam como renda nem como guardado.
 - **Mês a mês**: um gráfico com duas barras por mês, a cheia para a renda e a listrada para os gastos, e uma tabela com os mesmos valores. A tabela mostra, para cada mês, a renda, o gasto de cada grupo do plano (por exemplo Fixos, Cartões, Dia a dia e Outros), o que foi guardado e o que **sobrou**. A última linha é o total do ano. Toque no mês para abrir o Mês dele.
@@ -956,7 +956,42 @@ Se você usa **Ocultar valores**, todos os valores desta tela ficam escondidos.
 
 **Exemplo (valores inventados):** em um mês você recebe R$ 10.000,00, paga R$ 2.000,00 de contas fixas, a fatura do cartão que vence é de R$ 500,00, você lançou R$ 300,00 no Dia a dia e passou R$ 1.000,00 para uma caixinha. Os gastos do mês são R$ 2.800,00, o guardado é R$ 1.000,00 e a sobra é R$ 6.200,00.
 
-### 3.11 Mais
+### 3.11 Relatórios: Onde economizar
+
+#### Para que serve
+
+Para descobrir onde dá para gastar menos. O app separa os seus gastos do mês em **essenciais** (o que você não consegue cortar, como o mercado) e **supérfluos** (o que dá para reduzir, como lazer e assinaturas), e mostra os supérfluos que mais pesaram.
+
+#### O que aparece
+
+Em **Relatórios**, toque na aba **Onde economizar**. No topo, escolha o mês nas setas ou tocando no nome do mês.
+
+- **Essencial e supérfluo**: uma barra com o gasto do mês dividido em **Essencial**, **Supérfluo** e **Sem classificação**. Embaixo, cada parte com o valor e a porcentagem do total. A parte supérflua aparece listrada na barra.
+- **Supérfluos do mês**: as categorias que você marcou como supérfluas, da que mais pesou para a que menos pesou. Cada uma mostra quanto você gastou no mês, a **média dos últimos meses fechados** e a diferença: **▲ acima da média** (gastou mais que de costume) ou **▼ abaixo da média**. Toque na categoria para ver cada gasto dela no mês.
+- Um aviso **Classifique N categorias para ver mais**, quando há categorias com gasto no mês que você ainda não classificou. Toque em **Classificar** para ir às categorias.
+- Se você ainda não classificou nenhuma categoria, a tela mostra só um convite para fazer isso.
+
+O que conta como gasto é o mesmo da aba **Ano**: o que você lançou no dia a dia e as compras das faturas que vencem no mês. Pagar a fatura, mover dinheiro entre as suas contas e os ajustes do "Conferir saldo" não são gasto. Se você usa **Ocultar valores**, os valores desta tela ficam escondidos.
+
+A **média** usa os 3 últimos meses que você **fechou** antes do mês escolhido. Um mês em que você não gastou nada naquela categoria conta como zero. Se você ainda não fechou nenhum mês anterior, o app avisa que não há média ainda.
+
+#### Como fazer
+
+**Classificar as categorias:**
+
+1. Vá em **Mais → Categorias**.
+2. Em cada categoria, toque em **Essencial**, **Supérfluo** ou **Sem classificação**. Fica salvo na hora.
+
+**Ver os gastos de uma categoria:**
+
+1. Em **Relatórios → Onde economizar**, toque no nome da categoria. A lista abre embaixo, do gasto mais recente para o mais antigo.
+2. Toque de novo para fechar.
+
+**Ver outro mês:** use as setas ao lado do mês.
+
+**Exemplo (valores inventados):** no mês você gastou R$ 600,00 em mercado (essencial), R$ 400,00 em lazer e R$ 50,00 em assinaturas (supérfluos). Nos meses fechados, o lazer foi em média R$ 200,00. O app mostra o lazer em primeiro lugar, **▲ R$ 200,00 acima da média**.
+
+### 3.12 Mais
 
 #### Para que serve
 
@@ -1008,7 +1043,7 @@ A Conta PJ, as receitas e os custos da empresa, o pró-labore e as retiradas de 
 
 Se você deixou as boas-vindas para depois, esta tela também tem o link **Montar meu plano**.
 
-### 3.12 Membros
+### 3.13 Membros
 
 #### Para que serve
 
@@ -1047,7 +1082,7 @@ Ela deixa de ver os dados da casa, mas a conta dela continua existindo. Tudo o q
 
 Quando a casa tem mais de uma pessoa, os extratos, as compras do cartão, os itens de **Mês** e os pagamentos de dívidas mostram **por** e o nome de quem anotou, por exemplo **por Ana**. Num item do mês, é quem criou o item; quem marcou como pago aparece no extrato. Corrigir um lançamento não muda o nome. A exceção é mudar o número de parcelas de uma compra no cartão: ela passa a ter o nome de quem mudou.
 
-### 3.13 Dívidas
+### 3.14 Dívidas
 
 #### Para que serve
 
@@ -1082,7 +1117,7 @@ Com dois meses atualizados, e o saldo caindo, a previsão aparece.
 
 **Arquivar uma dívida paga:** quando o saldo chegar a zero, toque em **Arquivar dívida quitada**.
 
-### 3.14 Categorias
+### 3.15 Categorias
 
 #### Para que serve
 
@@ -1090,7 +1125,7 @@ Para organizar seus gastos por tipo.
 
 #### O que aparece
 
-As categorias em uso e as arquivadas. Você já começa com Supermercado, Farmácia, Transporte, Casa, Lazer e outras.
+As categorias em uso e as arquivadas. Você já começa com Supermercado, Farmácia, Transporte, Casa, Lazer e outras. Embaixo do nome de cada uma há três opções: **Essencial**, **Supérfluo** e **Sem classificação**. Todas começam em **Sem classificação**: quem decide o que é essencial para a sua casa é você. Essa escolha alimenta a aba **Onde economizar** (ver 3.11).
 
 #### Como fazer
 
@@ -1099,11 +1134,13 @@ As categorias em uso e as arquivadas. Você já começa com Supermercado, Farmá
 1. Toque em **Nova categoria**.
 2. Digite o nome e toque em **Salvar**.
 
+**Classificar:** toque em **Essencial**, **Supérfluo** ou **Sem classificação** embaixo da categoria. Fica salvo na hora; se não der para salvar, o app avisa e volta ao que estava.
+
 **Mudar o nome:** toque na categoria, edite e salve.
 
 **Parar de usar:** toque na categoria e em **Arquivar**. Os gastos antigos continuam com ela. Para trazer de volta, toque em **Reativar**.
 
-### 3.15 Planejamento padrão
+### 3.16 Planejamento padrão
 
 #### Para que serve
 
@@ -1131,7 +1168,7 @@ Meses que você ajustou um por um não mudam.
 
 **Mudar o nome ou arquivar:** toque em **Editar** no grupo. Cartões, Dia a dia e Poupança não podem ser arquivados.
 
-### 3.16 Backup
+### 3.17 Backup
 
 #### Para que serve
 
@@ -1161,7 +1198,7 @@ O arquivo tem todos os seus dados. Guarde em um lugar que só você acessa.
 
 Ainda não há um botão para recuperar os dados de uma cópia. Se precisar, peça ajuda a quem cuida do app.
 
-### 3.17 Admin: convites e pedidos de acesso
+### 3.18 Admin: convites e pedidos de acesso
 
 #### Para que serve
 
@@ -1222,7 +1259,7 @@ Um administrador sem casa também entra no app: o Início avisa que a conta aind
 
 **Para entrar**, use seu e-mail e sua senha. Só cria conta quem tem um código de convite (ver **Criar sua conta**), e um código feito para um e-mail só vale para ele. Cada conta nova ganha uma casa só dela ou, com o convite de um membro, entra na casa dele. Ninguém de fora vê os seus dados.
 
-**Quem está na sua casa vê e edita tudo.** Convide só quem pode ver as suas finanças. Em **Mais → Membros** você vê quem está na casa e pode remover alguém a qualquer momento (ver 3.12).
+**Quem está na sua casa vê e edita tudo.** Convide só quem pode ver as suas finanças. Em **Mais → Membros** você vê quem está na casa e pode remover alguém a qualquer momento (ver 3.13).
 
 **Esqueceu a senha?** Toque em **Esqueci minha senha** na tela de entrada. O link chega no seu e-mail e vale uma vez só.
 
@@ -1266,7 +1303,7 @@ O nome só aparece quando a casa tem mais de uma pessoa. Lançamentos feitos ant
 
 **Encontrei um erro no app. Como aviso?**
 
-Toque em **Enviar sugestão**, escolha **Problema** e conte o que aconteceu (ver 3.11).
+Toque em **Enviar sugestão**, escolha **Problema** e conte o que aconteceu (ver 3.12).
 
 **Comprei no cartão e a compra foi para outro mês. Está certo?**
 

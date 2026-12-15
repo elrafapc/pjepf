@@ -152,8 +152,8 @@ function data(overrides: Partial<DashboardData> = {}): DashboardData {
     ],
     checkingSinceMonth: [],
     categories: [
-      { id: 'food', householdId: 'home', name: 'Supermercado', icon: null, archived: false },
-      { id: 'fun', householdId: 'home', name: 'Lazer', icon: null, archived: true },
+      { id: 'food', householdId: 'home', name: 'Supermercado', icon: null, archived: false, necessity: 'unclassified' },
+      { id: 'fun', householdId: 'home', name: 'Lazer', icon: null, archived: true, necessity: 'unclassified' },
     ],
     closed: false,
     startMonth: '2026-10-01',
@@ -389,7 +389,7 @@ describe('Início', () => {
     const names = ['Mercado', 'Farmácia', 'Transporte', 'Casa', 'Lazer', 'Assinaturas', 'Presentes', 'Outros']
     api.getDashboard.mockResolvedValue(
       data({
-        categories: names.map((name) => ({ id: name, householdId: 'home', name, icon: null, archived: false })),
+        categories: names.map((name) => ({ id: name, householdId: 'home', name, icon: null, archived: false, necessity: 'unclassified' })),
         monthTransactions: names.map((name, i) => transaction({ id: name, categoryId: name, amountCents: -(8 - i) * 1_000 })),
       }),
     )

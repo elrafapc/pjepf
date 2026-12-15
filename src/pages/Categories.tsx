@@ -10,10 +10,14 @@ import {
   DuplicateCategoryError,
   listCategories,
   renameCategory,
+  setCategoryNecessity,
   unarchiveCategory,
   type Category,
 } from '../data/categories.ts'
 import { getCurrentHousehold, type Household } from '../data/household.ts'
+import { NecessityControl } from '../components/NecessityControl.tsx'
+import { useRetry } from '../components/useRetry.ts'
+import type { Necessity } from '../domain/necessity.ts'
 import { BottomSheet } from '../ui/BottomSheet.tsx'
 import { Button } from '../ui/Button.tsx'
 import { Card } from '../ui/Card.tsx'
@@ -24,6 +28,8 @@ const text = {
   title: 'Categorias',
   back: 'Mais',
   intro: 'Usadas nos gastos do dia a dia e nos cartões.',
+  necessityHelp:
+    'Marque o que é essencial e o que é supérfluo. Isso alimenta Relatórios → Onde economizar.',
   loading: 'Carregando…',
   noHousehold: 'Sua conta ainda não faz parte de um domicílio.',
   loadError: 'Não foi possível carregar as categorias.',
@@ -45,6 +51,7 @@ const text = {
     name: 'Informe o nome.',
     duplicate: 'Já existe uma categoria com esse nome.',
     save: 'Não foi possível salvar. Tente novamente.',
+    classify: 'Não foi possível salvar a classificação. Tente novamente.',
   },
 }
 
@@ -59,6 +66,8 @@ export default function Categories() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const running = useRef(false)
+  // A failed load is asked again (offline, a deploy racing a migration).
+  const attempt = useRetry(categories === null)
 
   useEffect(() => {
     let active = true
@@ -73,13 +82,27 @@ export default function Categories() {
     return () => {
       active = false
     }
-  }, [version])
+  }, [version, attempt])
 
   const reload = () => setVersion((value) => value + 1)
 
   function open(next: Sheet) {
     setError(null)
     setSheet(next)
+  }
+
+  /** Saves a classification on change; the row shows it at once and goes back if the save fails. */
+  async function classify(category: Category, necessity: Necessity) {
+    setError(null)
+    const show = (value: Necessity) =>
+      setCategories((list) => list?.map((c) => (c.id === category.id ? { ...c, necessity: value } : c)))
+    show(necessity)
+    try {
+      await setCategoryNecessity(category.id, necessity)
+    } catch {
+      show(category.necessity)
+      setError(text.errors.classify)
+    }
   }
 
   /** Runs one save at a time; closes the sheet and reloads when it worked. */
@@ -126,6 +149,7 @@ export default function Categories() {
     body = (
       <>
         <p className="t-body tone-neutral">{text.intro}</p>
+        <p className="t-caption tone-neutral">{text.necessityHelp}</p>
         {error && !sheet && (
           <p className="field__error" role="alert">
             {error}
@@ -137,7 +161,7 @@ export default function Categories() {
           ) : (
             <ul className="item-list">
               {active.map((category) => (
-                <li key={category.id}>
+                <li key={category.id} className="category-item">
                   <button
                     type="button"
                     className="category-row"
@@ -147,6 +171,11 @@ export default function Categories() {
                     <span className="category-row__name">{category.name}</span>
                     <ChevronRightIcon size={20} />
                   </button>
+                  <NecessityControl
+                    name={category.name}
+                    value={category.necessity}
+                    onChange={(value) => void classify(category, value)}
+                  />
                 </li>
               ))}
             </ul>
@@ -162,16 +191,23 @@ export default function Categories() {
             <p className="card__note tone-neutral">{text.archivedHelp}</p>
             <ul className="item-list">
               {archived.map((category) => (
-                <li key={category.id} className="category-row category-row--archived">
-                  <span className="category-row__name">{category.name}</span>
-                  <Button
-                    variant="ghost"
-                    aria-label={text.unarchiveLabel(category.name)}
-                    disabled={busy}
-                    onClick={() => void run(() => unarchiveCategory(category.id))}
-                  >
-                    {text.unarchive}
-                  </Button>
+                <li key={category.id} className="category-item">
+                  <div className="category-row category-row--archived">
+                    <span className="category-row__name">{category.name}</span>
+                    <Button
+                      variant="ghost"
+                      aria-label={text.unarchiveLabel(category.name)}
+                      disabled={busy}
+                      onClick={() => void run(() => unarchiveCategory(category.id))}
+                    >
+                      {text.unarchive}
+                    </Button>
+                  </div>
+                  <NecessityControl
+                    name={category.name}
+                    value={category.necessity}
+                    onChange={(value) => void classify(category, value)}
+                  />
                 </li>
               ))}
             </ul>

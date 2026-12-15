@@ -452,6 +452,14 @@ async function checkFinanceTables(
   {
     const defaults = await admin.from('categories').select('name').eq('household_id', hid)
     check('categories: a new household gets the 10 default categories', defaults.data?.length === 10, defaults)
+    const unclassified = await admin.from('categories').select('necessity').eq('household_id', hid)
+    check(
+      'categories: every default category starts unclassified (0021)',
+      unclassified.data?.length === 10 && unclassified.data.every((row) => row.necessity === 'unclassified'),
+      unclassified,
+    )
+    const badNecessity = await admin.from('categories').update({ necessity: 'maybe' }).eq('household_id', hid)
+    check('categories: an unknown necessity is refused (0021)', badNecessity.error?.code === '23514', badNecessity)
     const groups = await admin.from('budget_groups').select('kind, default_value').eq('household_id', hid)
     const kinds = (groups.data ?? []).map((row) => row.kind as string).sort()
     check(

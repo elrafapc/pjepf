@@ -8,6 +8,7 @@ const api = vi.hoisted(() => ({
   renameCategory: vi.fn(),
   archiveCategory: vi.fn(),
   unarchiveCategory: vi.fn(),
+  setCategoryNecessity: vi.fn(),
 }))
 const getCurrentHousehold = vi.fn()
 vi.mock('../data/categories.ts', async (importOriginal) => ({
@@ -21,7 +22,7 @@ const { DuplicateCategoryError } = await import('../data/categories.ts')
 
 // Fake values only.
 const household = { id: 'household-1', name: 'Casa' }
-const category = (id: string, name: string, archived = false) => ({ id, householdId: household.id, name, icon: null, archived })
+const category = (id: string, name: string, archived = false) => ({ id, householdId: household.id, name, icon: null, archived, necessity: 'unclassified' as const })
 
 function renderPage() {
   return render(
@@ -39,7 +40,8 @@ beforeEach(() => {
   vi.clearAllMocks()
   getCurrentHousehold.mockResolvedValue(household)
   api.listCategories.mockResolvedValue([category('c1', 'Supermercado'), category('c2', 'Farmácia'), category('c3', 'Lazer', true)])
-  for (const fn of [api.createCategory, api.renameCategory, api.archiveCategory, api.unarchiveCategory]) fn.mockResolvedValue({})
+  for (const fn of [api.createCategory, api.renameCategory, api.archiveCategory, api.unarchiveCategory, api.setCategoryNecessity])
+    fn.mockResolvedValue({})
 })
 
 describe('Categories', () => {
@@ -130,5 +132,52 @@ describe('Categories', () => {
     getCurrentHousehold.mockResolvedValue(null)
     renderPage()
     expect(await screen.findByText('Sua conta ainda não faz parte de um domicílio.')).toBeInTheDocument()
+  })
+
+  describe('classification (Essencial / Supérfluo / Sem classificação)', () => {
+    it('shows a 3-state control per category, active and archived, all starting unclassified', async () => {
+      renderPage()
+      await screen.findByRole('region', { name: 'Ativas' })
+      for (const name of ['Supermercado', 'Farmácia', 'Lazer']) {
+        const group = screen.getByRole('radiogroup', { name: `Classificação de ${name}` })
+        expect(within(group).getAllByRole('radio').map((r) => r.textContent)).toEqual(['Essencial', 'Supérfluo', 'Sem classificação'])
+        expect(within(group).getByRole('radio', { name: 'Sem classificação' })).toBeChecked()
+      }
+    })
+
+    it('saves on change, showing it at once', async () => {
+      renderPage()
+      await screen.findByRole('region', { name: 'Ativas' })
+      const group = within(screen.getByRole('radiogroup', { name: 'Classificação de Supermercado' }))
+      fireEvent.click(group.getByRole('radio', { name: 'Essencial' }))
+      expect(group.getByRole('radio', { name: 'Essencial' })).toBeChecked()
+      await waitFor(() => expect(api.setCategoryNecessity).toHaveBeenCalledWith('c1', 'essential'))
+      expect(api.listCategories).toHaveBeenCalledTimes(1)
+    })
+
+    it('goes back and says so when the save fails', async () => {
+      api.listCategories.mockResolvedValue([{ ...category('c1', 'Supermercado'), necessity: 'superfluous' }])
+      api.setCategoryNecessity.mockRejectedValue(new Error('boom'))
+      renderPage()
+      await screen.findByRole('region', { name: 'Ativas' })
+      const group = within(screen.getByRole('radiogroup', { name: 'Classificação de Supermercado' }))
+      fireEvent.click(group.getByRole('radio', { name: 'Essencial' }))
+      expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível salvar a classificação. Tente novamente.')
+      expect(group.getByRole('radio', { name: 'Supérfluo' })).toBeChecked()
+    })
+
+    it('asks again after a failed load', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      try {
+        api.listCategories.mockRejectedValueOnce(new Error('offline'))
+        renderPage()
+        expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível carregar as categorias.')
+        await vi.advanceTimersByTimeAsync(2_100)
+        expect(await screen.findByRole('region', { name: 'Ativas' })).toBeInTheDocument()
+        expect(api.listCategories).toHaveBeenCalledTimes(2)
+      } finally {
+        vi.useRealTimers()
+      }
+    })
   })
 })

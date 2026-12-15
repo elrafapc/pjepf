@@ -81,6 +81,8 @@ export type CategoryRow = {
   name: string
   icon: string | null
   archived: boolean
+  /** Migration 0021. */
+  necessity: 'essential' | 'superfluous' | 'unclassified'
   created_at: Timestamp
 }
 

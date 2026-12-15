@@ -3064,3 +3064,151 @@ a.btn {
   opacity: 0.35;
   cursor: not-allowed;
 }
+
+/* ---------- Categorias: classification, and Relatórios → Onde economizar (ADR-059) ---------- */
+.category-item {
+  display: grid;
+  gap: var(--space-2);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--line);
+}
+
+.category-item:last-child {
+  border-bottom: 0;
+}
+
+.category-item > .category-row {
+  border-bottom: 0;
+}
+
+/* Three labels in one row at 375px: "Sem classificação" wraps at its space, never inside a word. */
+.necessity-control .segmented__option {
+  padding: var(--space-1);
+  line-height: 1.2;
+}
+
+.savings-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px dashed var(--pine);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+}
+
+.savings-banner .btn {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+.split-legend {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.split-legend__row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+}
+
+.split-legend__name {
+  overflow-wrap: anywhere;
+}
+
+.split-legend__share {
+  min-width: 5ch;
+  text-align: right;
+}
+
+/* The legend mark repeats the bar's part, hatched where the part is. */
+.split-legend__mark {
+  width: 16px;
+  height: 16px;
+  border-radius: var(--radius-sm);
+  background: var(--mark);
+}
+
+.split-legend__mark--hatched {
+  background: repeating-linear-gradient(135deg, var(--mark) 0 3px, var(--surface-raised) 3px 6px);
+  box-shadow: inset 0 0 0 1px var(--mark);
+}
+
+.split-total {
+  margin: var(--space-3) 0 0;
+}
+
+.savings-item {
+  border-bottom: 1px solid var(--line);
+}
+
+.savings-item:last-child {
+  border-bottom: 0;
+}
+
+.savings-item__head {
+  display: grid;
+  gap: var(--space-1);
+  width: 100%;
+  min-height: 56px;
+  padding: var(--space-2) 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.savings-item__top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.savings-item__name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.savings-item__sub {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+}
+
+.savings-lines {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0 0 var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  list-style: none;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.savings-lines__row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--space-3);
+  min-height: 32px;
+}
+
+.savings-lines__what {
+  overflow-wrap: anywhere;
+}
+
+.savings-item__top > .t-heading {
+  flex: none;
+  white-space: nowrap;
+}

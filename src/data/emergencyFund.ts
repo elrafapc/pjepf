@@ -75,7 +75,7 @@ async function getSettings(): Promise<Settings> {
 }
 
 /** Every month flagged closed (ADR-032). */
-async function listClosedMonths(): Promise<Month[]> {
+export async function listClosedMonths(): Promise<Month[]> {
   const { data, error } = await getClient().from('month_settings').select('month, closed_at')
   if (error) throw new Error(`Failed to load the closed months: ${error.message}`)
   return ((data ?? []) as { month: Month; closed_at: string | null }[])

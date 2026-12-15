@@ -34,7 +34,7 @@ function transaction(overrides: Partial<Transaction>): Transaction {
 }
 
 function category(id: string, name: string, archived = false): Category {
-  return { id, householdId: 'household-1', name, icon: null, archived }
+  return { id, householdId: 'household-1', name, icon: null, archived, necessity: 'unclassified' }
 }
 
 const daily = transaction({})

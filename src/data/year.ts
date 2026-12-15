@@ -26,7 +26,7 @@ const ENTRY_COLUMNS =
 type Page = PromiseLike<{ data: unknown; error: { message: string } | null }>
 
 /** Reads every row of a query, a page at a time (rows ordered by id so pages never overlap). */
-async function readAll<Row>(what: string, page: (from: number, to: number) => Page): Promise<Row[]> {
+export async function readAll<Row>(what: string, page: (from: number, to: number) => Page): Promise<Row[]> {
   const rows: Row[] = []
   for (let from = 0; ; from += PAGE) {
     const { data, error } = await page(from, from + PAGE - 1)

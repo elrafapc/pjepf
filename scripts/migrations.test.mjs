@@ -245,3 +245,22 @@ describe('0020_household_members', () => {
     }
   })
 })
+
+// Migration 0021 (category necessity, ADR-059): a plain column; no per-name defaults, no policy change.
+const necessity = readFileSync(resolve('supabase/migrations/0021_category_necessity.sql'), 'utf8')
+  .replace(/--.*$/gm, '')
+  .replace(/\s+/g, ' ')
+  .toLowerCase()
+
+describe('0021_category_necessity', () => {
+  it('adds a checked column that starts unclassified', () => {
+    expect(necessity).toContain(
+      "add column necessity text not null default 'unclassified' check (necessity in ('essential', 'superfluous', 'unclassified'))",
+    )
+  })
+
+  it('does not classify any category by name and does not touch policies', () => {
+    expect(necessity).not.toMatch(/\b(update|insert|delete)\b/)
+    expect(necessity).not.toMatch(/policy/)
+  })
+})

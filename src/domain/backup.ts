@@ -47,7 +47,7 @@ export type BackupFile = {
  * The migration the browser export was written for (the latest migration file name). The scripts
  * read the real latest file; a test fails when this falls behind, so a new migration forces a review.
  */
-export const SCHEMA_VERSION = '0020_household_members.sql'
+export const SCHEMA_VERSION = '0021_category_necessity.sql'
 
 export function assembleBackup(tables: Record<string, Row[]>, users: BackupUser[], schemaVersion: string, now: Date): BackupFile {
   const counts = Object.fromEntries(Object.entries(tables).map(([name, rows]) => [name, rows.length]))

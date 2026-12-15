@@ -180,10 +180,12 @@ Legend: [ ] todo · [~] in progress · [x] done · ∥ can run in parallel
   - Done: ADR-058; the other Relatórios tabs (T19, T22) still to come, so Ano is the whole screen for now
   - Notification items: none (no entry in `NOTICE_SOURCES`)
 
-- [ ] T19 ∥ — Spending by category; essential vs superfluous
-  - Files: `src/domain/reports.ts` + test, `src/pages/Reports.tsx`, `supabase/migrations/0006_category_need.sql`, `src/data/categories.ts`, `src/pages/Categories.tsx` + tests
-  - Depends on: T17
-  - Acceptance: spending per category for the month and year (daily + card purchases, statement payments excluded); comparison with previous month and average; top 5 categories; categories get a flag essential|superfluous (migration; defaults: essential Supermercado, Farmácia, Transporte, Casa, Cuidado pessoal, Outros; superfluous Restaurante/iFood/Padaria, Lazer, Compras online, Assinaturas; new categories default to essential), editable in Categorias with a switch; Relatórios tab "Onde economizar": superfluous total for the month and its trend (vs previous month and average), top superfluous categories, savings simulation per category ("Cortando 30% de <categoria>: R$ X/mês, R$ Y/ano", based on the category's monthly average); fake-data tests for the superfluous total and the simulation
+- [x] T19 ∥ — Spending by category; essential vs superfluous
+  - Files: `supabase/migrations/0021_category_necessity.sql`, `scripts/migrations.test.mjs`, `scripts/rls-check.ts`, `src/domain/necessity.ts` + test, `src/domain/backup.ts`, `src/data/categories.ts` + test, `src/data/savings.ts` + test, `src/data/types.ts`, `src/data/year.ts` (`readAll` exported), `src/data/emergencyFund.ts` (`listClosedMonths` exported), `src/components/NecessityControl.tsx`, `src/components/necessityLabels.ts`, `src/components/SavingsTab.tsx` + test, `src/pages/Categories.tsx` + test, `src/pages/Reports.tsx`, `src/ui/SplitBar.tsx` + test, `src/ui/ui.css`, `design/SCREENS.md`, `design/DESIGN.md`, `docs/GUIDE.md`, `DECISIONS.md`
+  - Depends on: T17, T18 · no new dependencies
+  - Acceptance: `categories.necessity` (essential | superfluous | unclassified, default unclassified, no default by name); Mais → Categorias: a 3-state control per category saved on change (`useRetry` on load); Relatórios tab "Onde economizar": month selector, essencial × supérfluo × sem classificação bar (cents and %), ranked superfluous categories with the month amount, the average of the last 3 closed months and the variation, tap to list the category's transactions, banner "Classifique N categorias para ver mais", empty state when nothing is classified; the same spending definition as Relatórios → Ano; fake-data tests for the split, the average (gaps, zero months, rounding), the exclusions and the UI
+  - Done: ADR-059; the migration is 0021 (0020 was taken by T16b); apply with `npx supabase db push --remote`, then `npm run rls-check`
+  - Notification items: none (no entry in `NOTICE_SOURCES`)
 
 ## Phase 4 — History and goals
 - [ ] T20 ∥ — Spreadsheet parser → CSV

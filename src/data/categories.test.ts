@@ -4,21 +4,21 @@ import { createFakeSupabase, type FakeSupabase } from '../test/fakeSupabase.ts'
 const db = vi.hoisted(() => ({ fake: undefined as unknown as FakeSupabase }))
 vi.mock('./client.ts', () => ({ getClient: () => db.fake.client }))
 
-const { archiveCategory, createCategory, DuplicateCategoryError, getCategoryUsage, listCategories, renameCategory, unarchiveCategory } =
+const { archiveCategory, createCategory, DuplicateCategoryError, getCategoryUsage, listCategories, renameCategory, setCategoryNecessity, unarchiveCategory } =
   await import('./categories.ts')
 
 // Fake values only.
 const HOUSEHOLD = 'household-1'
 
 beforeEach(() => {
-  db.fake = createFakeSupabase({ categories: { icon: null, archived: false } })
+  db.fake = createFakeSupabase({ categories: { icon: null, archived: false, necessity: 'unclassified' } })
 })
 
 describe('categories', () => {
   it('creates, lists in order, renames and trims names', async () => {
     const market = await createCategory(HOUSEHOLD, ' Supermercado ')
     await createCategory(HOUSEHOLD, 'Farmácia')
-    expect(market).toEqual({ id: market.id, householdId: HOUSEHOLD, name: 'Supermercado', icon: null, archived: false })
+    expect(market).toEqual({ id: market.id, householdId: HOUSEHOLD, name: 'Supermercado', icon: null, archived: false, necessity: 'unclassified' })
 
     await renameCategory(market.id, ' Mercado ')
     expect((await listCategories()).map((category) => category.name)).toEqual(['Mercado', 'Farmácia'])
@@ -32,6 +32,16 @@ describe('categories', () => {
     expect((await listCategories({ includeArchived: true })).map((category) => category.name)).toEqual(['Lazer', 'Casa'])
     expect(await unarchiveCategory(leisure.id)).toMatchObject({ archived: false })
     expect(await listCategories()).toHaveLength(2)
+  })
+
+  it('classifies a category and refuses an unknown value', async () => {
+    const leisure = await createCategory(HOUSEHOLD, 'Lazer')
+    expect(await setCategoryNecessity(leisure.id, 'superfluous')).toMatchObject({ necessity: 'superfluous' })
+    expect((await listCategories())[0]).toMatchObject({ necessity: 'superfluous' })
+    expect(await setCategoryNecessity(leisure.id, 'unclassified')).toMatchObject({ necessity: 'unclassified' })
+    await expect(setCategoryNecessity(leisure.id, 'maybe' as never)).rejects.toThrow('Invalid necessity')
+    db.fake.failNext('boom')
+    await expect(setCategoryNecessity(leisure.id, 'essential')).rejects.toThrow('Failed to update category: boom')
   })
 
   it('requires a name', async () => {

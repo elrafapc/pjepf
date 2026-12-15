@@ -3,6 +3,7 @@
 // A used category is archived, never deleted, so past transactions keep it.
 
 import { countUsage } from '../domain/daily.ts'
+import { isNecessity, type Necessity } from '../domain/necessity.ts'
 import { getClient } from './client.ts'
 import type { CategoryRow } from './types.ts'
 
@@ -12,6 +13,8 @@ export type Category = {
   name: string
   icon: string | null
   archived: boolean
+  /** Essential, superfluous or not yet classified (0021, ADR-059). */
+  necessity: Necessity
 }
 
 /** Thrown when the household already has a category with that name (case ignored). */
@@ -22,11 +25,18 @@ export class DuplicateCategoryError extends Error {
   }
 }
 
-const COLUMNS = 'id, household_id, name, icon, archived, created_at'
+const COLUMNS = 'id, household_id, name, icon, archived, necessity, created_at'
 const UNIQUE_VIOLATION = '23505'
 
 function toCategory(row: CategoryRow): Category {
-  return { id: row.id, householdId: row.household_id, name: row.name, icon: row.icon, archived: row.archived }
+  return {
+    id: row.id,
+    householdId: row.household_id,
+    name: row.name,
+    icon: row.icon,
+    archived: row.archived,
+    necessity: isNecessity(row.necessity) ? row.necessity : 'unclassified',
+  }
 }
 
 function cleanName(name: string): string {
@@ -85,6 +95,12 @@ export async function archiveCategory(id: string): Promise<Category> {
 
 export async function unarchiveCategory(id: string): Promise<Category> {
   return updateCategory(id, { archived: false })
+}
+
+/** Classifies the category for "Onde economizar" (ADR-059). */
+export async function setCategoryNecessity(id: string, necessity: Necessity): Promise<Category> {
+  if (!isNecessity(necessity)) throw new Error(`Invalid necessity: ${necessity}`)
+  return updateCategory(id, { necessity })
 }
 
 /**
