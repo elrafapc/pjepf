@@ -142,6 +142,19 @@ export async function getMonthValues(month: Month): Promise<MonthValue[]> {
   return ((data ?? []) as BudgetMonthValueRow[]).map(toMonthValue)
 }
 
+/** The own values of every month from `from` to `to`, both inclusive (Relatórios → Ano reads a year at once). */
+export async function listMonthValuesBetween(from: Month, to: Month): Promise<{ month: Month; value: MonthValue }[]> {
+  assertMonth(from)
+  assertMonth(to)
+  const { data, error } = await getClient()
+    .from('budget_month_values')
+    .select(VALUE_COLUMNS)
+    .gte('month', from)
+    .lte('month', to)
+  if (error) throw new Error(`Failed to load the budget of the year: ${error.message}`)
+  return ((data ?? []) as BudgetMonthValueRow[]).map((row) => ({ month: row.month, value: toMonthValue(row) }))
+}
+
 /** "Ajustar este mês": the month's value for every given group, in one request; other months keep theirs. */
 export async function saveMonthValues(householdId: string, month: Month, values: readonly MonthValue[]): Promise<void> {
   assertMonth(month)

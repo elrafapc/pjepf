@@ -47,6 +47,8 @@ Use: borders, 4px strips, swatches, the selected tab's tint, a card's color mark
 | `Donut` | `slices: {key, cents, color}[]`, `label` | SVG ring in chart colors, `label` + total (`Money`) in the center; the legend is the screen's |
 | `Sparkline` | `values` | SVG line with a soft area, no axes; decorative (the balance is written beside it) |
 | `MiniBars` | `bars: {label, cents}[]`, `max`, `color`, `label` | small SVG columns with month labels; amounts in the text alternative |
+| `PairBars` | `bars: {label, first, second, forecast?, empty?}[]`, `firstName`, `secondName`, `firstColor`, `secondColor`, `label`, `forecastLabel` | two bars per month on one scale; the first series solid, the second hatched with an outline, so color is never the only cue; a forecast month is dashed and lighter and labeled; an empty month shows "—"; legend inside; amounts in the text alternative |
+| `YearPicker` | `year`, `first`, `last`, `onChange` | ‹ 2026 › with 44px arrows; the arrow at `first` / `last` is disabled, not hidden |
 | `PlanBar` | `paid`, `planned`, `allocated`, `color`, `label` | SVG bar: fill = paid, tick = planned, end = allocated; fill `brass` when planned > allocated, `clay` when paid > allocated |
 | `DueDate` | `date` ('YYYY-MM-DD' or null), `late?` | 44px chip with day and month ("05 DEZ"); "—" without a date; `clay-soft` when late |
 | `TopNav` | `active` | desktop (≥ 1024px) nav links of the top bar |

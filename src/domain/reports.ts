@@ -54,7 +54,15 @@ export function categorySpending(
       : input.monthTransactions.filter((t) => t.competenceMonth === month && isDailySpending(t, checkingId))
   const cards = mode === 'daily' ? [] : input.statementTransactions.filter((t) => t.invoiceMonth === month)
 
-  const sorted = [...spendingByCategory([...daily, ...cards])]
+  return rankCategories(spendingByCategory([...daily, ...cards]), neverGrouped)
+}
+
+/**
+ * Totals per category, biggest first, with everything past the top ones in one bucket. Shared by
+ * the month (Início) and the year (Relatórios → Ano), so both group the same way.
+ */
+export function rankCategories(totals: ReadonlyMap<string, number>, neverGrouped: ReadonlySet<string> = new Set()): CategorySlice[] {
+  const sorted = [...totals]
     .map(([categoryId, cents]) => ({ categoryId, cents }))
     .filter((slice) => slice.cents > 0)
     .sort((a, b) => b.cents - a.cents || a.categoryId.localeCompare(b.categoryId))

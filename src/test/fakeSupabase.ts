@@ -52,6 +52,7 @@ export function createFakeSupabase(defaults: Record<string, Row> = {}) {
     private orderBy: { column: string; ascending: boolean }[] = []
     private mode: 'many' | 'single' | 'maybe' = 'many'
     private max: number | undefined
+    private offset = 0
     private returning = false
 
     constructor(private readonly name: string) {}
@@ -124,6 +125,12 @@ export function createFakeSupabase(defaults: Record<string, Row> = {}) {
       this.max = count
       return this
     }
+    /** Inclusive row positions, as PostgREST's range(). */
+    range(from: number, to: number) {
+      this.offset = from
+      this.max = to - from + 1
+      return this
+    }
     single() {
       this.mode = 'single'
       return this
@@ -164,7 +171,7 @@ export function createFakeSupabase(defaults: Record<string, Row> = {}) {
           for (const { column, ascending } of [...this.orderBy].reverse()) {
             rows.sort((a, b) => compareValues(a[column], b[column]) * (ascending ? 1 : -1))
           }
-          return this.max === undefined ? rows : rows.slice(0, this.max)
+          return this.max === undefined ? rows.slice(this.offset) : rows.slice(this.offset, this.offset + this.max)
         }
         case 'insert': {
           const values = Array.isArray(this.payload) ? (this.payload as Row[]) : [this.payload as Row]

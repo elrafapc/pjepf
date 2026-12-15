@@ -913,15 +913,48 @@ Faça uma por mês. As compras novas somam a esse valor.
 
 #### Para que serve
 
-Vai mostrar a visão do ano e onde dá para economizar.
+Para ver o ano inteiro de uma vez: quanto entrou, quanto você gastou, quanto guardou e para onde o dinheiro foi.
 
 #### O que aparece
 
-Ainda está em construção. **Em breve.**
+No topo, as setas **‹ 2026 ›** escolhem o ano. Os anos antes de você começar a usar o app ficam bloqueados. Dá para ir até o ano que vem, onde aparecem o seu plano e as parcelas já combinadas no cartão. Abaixo vêm estes blocos:
+
+- **Resumo do ano**: a **renda pessoal**, os **gastos**, o **guardado**, o **gasto médio por mês** e a **taxa de poupança** (quanto você guardou de cada real de renda). Os **rendimentos das caixinhas** aparecem à parte: eles não contam como renda nem como guardado.
+- **Mês a mês**: um gráfico com duas barras por mês, a cheia para a renda e a listrada para os gastos, e uma tabela com os mesmos valores. A tabela mostra, para cada mês, a renda, o gasto de cada grupo do plano (por exemplo Fixos, Cartões, Dia a dia e Outros), o que foi guardado e o que **sobrou**. A última linha é o total do ano. Toque no mês para abrir o Mês dele.
+- **Para onde foi o ano**: os seus gastos por categoria, do maior para o menor, com o valor e a porcentagem. As categorias menores ficam juntas em **Demais categorias**, com a quantidade entre parênteses, como no Início. Toque nela para ver cada uma.
+- **Faturas dos cartões**: o total de cada fatura pelo mês em que ela vence, com a cor de cada cartão.
+- **Empresa**: só aparece se você recebe pela empresa. Mostra a receita, os custos e o lucro de cada mês.
+
+Se você usa **Ocultar valores**, todos os valores desta tela ficam escondidos.
+
+#### Como o ano é calculado
+
+- **Meses previstos.** Um mês que ainda não chegou aparece com a etiqueta **previsto** e mostra os valores do plano, não o que aconteceu. A tabela e o resumo somam esses meses também, e o resumo avisa quando isso acontece.
+- **Meses antes de você começar** aparecem com **—** e ficam fora das somas e da média.
+- **Gastos** são as contas fixas e outras saídas do mês, as faturas dos cartões que vencem nele e o Dia a dia. No Dia a dia conta o que você lançou. No mês que ainda não chegou conta o valor reservado para ele.
+- **Pagar a fatura, mover dinheiro entre as suas contas e os ajustes do "Conferir saldo" não são gasto.** As compras da fatura já contaram.
+- **Os custos da empresa não são gasto pessoal.** Eles ficam só no bloco **Empresa**. O que você tira da empresa entra na sua renda pessoal.
+- **Guardado** é o dinheiro que você passou da conta corrente para as caixinhas. Quando você resgata de uma caixinha, esse valor não é descontado do guardado.
+- **Sobra** é a renda menos os gastos e menos o guardado.
+- **Taxa de poupança** é o guardado dividido pela renda. Sem renda no ano, aparece **—**.
+- **Faturas** de um cartão arquivado continuam aparecendo no ano em que venceram.
 
 #### Como fazer
 
-Por enquanto, não há nada para fazer aqui. Para ver os gastos por categoria, use o bloco **Para onde foi o dinheiro**, no Início.
+**Ver outro ano:**
+
+1. Toque na seta **‹** ou **›** ao lado do ano.
+
+**Abrir um mês:**
+
+1. Na tabela **Mês a mês**, toque no nome do mês.
+2. O Mês abre no **Plano** daquele mês. Nas faturas dos cartões, abre em **Cartões**. Na empresa, em **Entradas**.
+
+**Ver os detalhes de Demais categorias:**
+
+1. Em **Para onde foi o ano**, toque na linha **Demais categorias**.
+
+**Exemplo (valores inventados):** em um mês você recebe R$ 10.000,00, paga R$ 2.000,00 de contas fixas, a fatura do cartão que vence é de R$ 500,00, você lançou R$ 300,00 no Dia a dia e passou R$ 1.000,00 para uma caixinha. Os gastos do mês são R$ 2.800,00, o guardado é R$ 1.000,00 e a sobra é R$ 6.200,00.
 
 ### 3.11 Mais
 
@@ -1210,6 +1243,14 @@ Você planejou gastar e guardar mais do que ganha no mês. Toque no **ⓘ** ao l
 **O saldo econômico é positivo, mas aparece "Vai faltar". Por quê?**
 
 O saldo econômico olha o plano. A projeção olha o dinheiro na conta. Se há pouco no banco hoje, pode faltar mesmo com um plano equilibrado.
+
+**Por que o ano mostra valores de meses que ainda não chegaram?**
+
+Esses meses aparecem com a etiqueta **previsto** e usam o seu plano e as parcelas já combinadas no cartão. Eles entram na soma do ano para você ver como o ano fecha se tudo correr como planejado. Conforme o mês passa, os valores trocam pelo que realmente aconteceu.
+
+**Por que a taxa de poupança aparece como "—"?**
+
+A taxa é o que você guardou dividido pela renda. Se não há renda no ano, não existe conta a fazer.
 
 **Esqueci minha senha. E agora?**
 

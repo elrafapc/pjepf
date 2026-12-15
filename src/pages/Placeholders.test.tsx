@@ -7,7 +7,6 @@ vi.mock('../data/auth.ts', () => ({ signOut: () => signOut() }))
 const isAdmin = vi.fn()
 vi.mock('../data/admin.ts', () => ({ isAdmin: () => isAdmin() }))
 
-const { default: Reports } = await import('./Reports.tsx')
 const { default: More } = await import('./More.tsx')
 
 beforeEach(() => {
@@ -34,7 +33,6 @@ describe('placeholder pages', () => {
   })
 
   it.each([
-    [Reports, 'Relatórios'],
     [More, 'Mais'],
   ])('renders the %# title', (Page, title) => {
     render(
