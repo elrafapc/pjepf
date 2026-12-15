@@ -3,6 +3,8 @@
 // Every balance is opening balance + transactions (ADR-007); nothing here edits a balance.
 // Daily expenses and adjustments in the statement open to be edited or deleted (T11a).
 
+import { cardOwedMessage } from '../components/cardOwedMessage.ts'
+import { cardShownInMonth } from '../domain/cardUse.ts'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
@@ -25,7 +27,7 @@ import { TransactionSheet } from '../components/TransactionSheet.tsx'
 import { useOpenRequest } from '../components/useOpenRequest.ts'
 import { useSetup } from '../components/useSetup.ts'
 import { createAccount, listAccounts, markEmergencyFund, updateAccount, updateGoal, type Account } from '../data/accounts.ts'
-import { createCard, isCard, removeCard, updateCard, type Card as CreditCard } from '../data/cards.ts'
+import { CardStillOwedError, createCard, isCard, removeCard, updateCard, type Card as CreditCard } from '../data/cards.ts'
 import { withFollowedGoal } from '../data/emergencyFund.ts'
 import { getCurrentHousehold, type Household } from '../data/household.ts'
 import { getIncomeProfile } from '../data/profile.ts'
@@ -90,6 +92,7 @@ const text = {
   needsChecking: 'Cadastre a conta corrente antes de movimentar a caixinha.',
   cards: 'Cartões',
   noCards: 'Nenhum cartão ainda.',
+  outOfUse: 'Cartões fora de uso',
   createCard: 'Cadastrar cartão',
   newCard: 'Novo cartão',
   monthStatement: (due: string) => `Fatura do mês · vence ${due}`,
@@ -177,6 +180,7 @@ export default function Accounts() {
   const [error, setError] = useState<string | null>(null)
   const running = useRef(false)
   const { request, done } = useOpenRequest()
+  const money = useMoneyText()
   const setup = useSetup(data)
 
   useEffect(() => {
@@ -220,8 +224,8 @@ export default function Accounts() {
       await action()
       close()
       reload()
-    } catch {
-      setError(text.saveError)
+    } catch (failure) {
+      setError(failure instanceof CardStillOwedError ? cardOwedMessage(failure.pending, money) : text.saveError)
     } finally {
       running.current = false
       setBusy(false)
@@ -287,6 +291,10 @@ function AccountsBody({ household, data, setup, sheet, busy, error, open, close,
   const business = data.accounts.find((account) => account.type === 'business') ?? null
   const boxes = data.accounts.filter((account) => account.type === 'savings')
   const cards = data.accounts.filter(isCard)
+  // A card out of use shows only in a month with something on it (ADR-061); the others are
+  // listed by name, so they can be turned on again from any month.
+  const shownCards = cards.filter((card) => cardShownInMonth(card, data.cardTransactions.get(card.id) ?? [], data.month))
+  const restingCards = cards.filter((card) => !shownCards.includes(card))
   const balanceOf = (account: Account) => data.balances.get(account.id) ?? account.openingBalanceCents
   const editAccount = sheet?.kind === 'edit-account' ? data.accounts.find((account) => account.id === sheet.accountId) : undefined
   const goalBox = sheet?.kind === 'emergency-goal' ? boxes.find((box) => box.id === sheet.accountId) : undefined
@@ -390,7 +398,7 @@ function AccountsBody({ household, data, setup, sheet, busy, error, open, close,
         ) : (
           <>
             <SetupHint block="cards" facts={setup} />
-            {cards.map((card) => {
+            {shownCards.map((card) => {
               const { summary, dates, entries } = shownStatement(card)
               const invoice = monthLabel(summary.invoiceMonth)
               const label = text.monthStatement(shortDate(dates.dueDate))
@@ -430,6 +438,20 @@ function AccountsBody({ household, data, setup, sheet, busy, error, open, close,
               <PlusIcon size={20} />
               {text.newCard}
             </Button>
+            {restingCards.length > 0 && (
+              <Card title={text.outOfUse}>
+                <ul className="resting-cards">
+                  {restingCards.map((card) => (
+                    <li key={card.id} className="resting-cards__row">
+                      <Link to={`/contas/cartoes/${card.id}`} className="resting-cards__name" aria-label={text.openCard(card.name)}>
+                        {card.name}
+                      </Link>
+                      <CardEditButton card={card} onClick={() => open({ kind: 'edit-card', cardId: card.id })} />
+                    </li>
+                  ))}
+                </ul>
+              </Card>
+            )}
           </>
         )}
       </section>

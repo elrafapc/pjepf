@@ -71,6 +71,8 @@ export type AccountRow = {
   is_emergency_fund?: boolean
   follow_suggestion?: boolean
   no_yield?: boolean
+  /** Cards only: false = out of use (0022, ADR-061). */
+  in_use?: boolean
   archived: boolean
   created_at: Timestamp
 }

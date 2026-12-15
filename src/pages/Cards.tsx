@@ -4,6 +4,7 @@
 // T12 follow-up: "Editar cartão" (delete, or archive when it has history) and "Faturas já
 // existentes" (pre-loaded amounts, one per month, summed into that month's statement).
 
+import { cardOwedMessage } from '../components/cardOwedMessage.ts'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
@@ -31,6 +32,7 @@ import {
   PreloadedStatementExistsError,
   reconcileStatement,
   removeCard,
+  CardStillOwedError,
   updateCard,
   updateCardPurchase,
   updatePreloadedStatement,
@@ -67,6 +69,7 @@ const text = {
   noEntries: 'Nenhum lançamento nesta fatura.',
   monthTaken: 'Este cartão já tem uma fatura lançada neste mês. Edite a que existe.',
   archived: 'Cartão arquivado: não aparece em Contas nem no "+ Gasto". O histórico continua aqui.',
+  outOfUse: 'Cartão fora de uso: não entra no "+ Gasto". Para voltar a usar, toque em "Editar".',
   preloaded: 'Faturas já existentes',
   preloadedHelp: 'Parcelas de compras de antes do app, pelo total de cada fatura. Compras novas somam a elas.',
   noPreloaded: 'Nenhuma fatura já existente.',
@@ -162,7 +165,8 @@ export default function Cards() {
       close()
       reload()
     } catch (failure) {
-      if (failure instanceof NoCheckingAccountError) setError(text.noChecking)
+      if (failure instanceof CardStillOwedError) setError(cardOwedMessage(failure.pending, money))
+      else if (failure instanceof NoCheckingAccountError) setError(text.noChecking)
       else if (failure instanceof PreloadedStatementExistsError) setError(text.monthTaken)
       else setError(text.saveError)
     } finally {
@@ -250,9 +254,10 @@ export default function Cards() {
           {text.days(card.closingDay, card.dueDay)}
         </p>
         {card.archived && <p className="card__note tone-neutral">{text.archived}</p>}
+        {!card.archived && card.inUse === false && <p className="card__note tone-neutral">{text.outOfUse}</p>}
       </div>
 
-      {!card.archived && (
+      {!card.archived && card.inUse !== false && (
         <Button variant="secondary" onClick={() => open({ kind: 'new-purchase' })}>
           <PlusIcon size={20} />
           {text.addPurchase}

@@ -264,3 +264,16 @@ describe('0021_category_necessity', () => {
     expect(necessity).not.toMatch(/policy/)
   })
 })
+
+// Migration 0022 (cards out of use, ADR-061): a plain column, no data change, no policy change.
+const cardInUse = readFileSync(resolve('supabase/migrations/0022_card_in_use.sql'), 'utf8')
+  .replace(/--.*$/gm, '')
+  .replace(/\s+/g, ' ')
+  .toLowerCase()
+
+describe('0022_card_in_use', () => {
+  it('adds a column that leaves every account in use', () => {
+    expect(cardInUse).toContain('alter table public.accounts add column in_use boolean not null default true')
+    expect(cardInUse).not.toMatch(/\b(update|insert|delete)\b|policy/)
+  })
+})

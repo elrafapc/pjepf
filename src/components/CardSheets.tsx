@@ -28,6 +28,9 @@ const DAYS = Array.from({ length: 31 }, (_, index) => index + 1)
 
 const text = {
   cancel: 'Cancelar',
+  inUse: 'Cartão em uso',
+  inUseHelp: 'Desligue quando parar de usar o cartão. O histórico continua.',
+  outOfUse: 'Fora de uso: só aparece nos meses em que tem valor e não entra no "+ Gasto".',
   save: 'Salvar',
   newCard: 'Novo cartão',
   editCard: 'Editar cartão',
@@ -141,6 +144,8 @@ export type CardFormValues = {
   dueDay: number
   /** Only when picked in "Editar cartão". */
   color?: AccountColor
+  /** Only when the switch was moved in "Editar cartão". */
+  inUse?: boolean
 }
 
 /** A closing or due day: required, 1–31. */
@@ -169,6 +174,7 @@ export function CardFormSheet({ card, hasHistory = false, busy = false, error, o
   const [dueDay, setDueDay] = useState(card ? String(card.dueDay) : '')
   const [errors, setErrors] = useState<{ name?: string; closing?: string; due?: string }>({})
   const [color, setColor] = useState<AccountColor>()
+  const [inUse, setInUse] = useState(card?.inUse !== false)
   const title = card ? text.editCard : text.newCard
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -186,6 +192,7 @@ export function CardFormSheet({ card, hasHistory = false, busy = false, error, o
       closingDay: Number(closingDay),
       dueDay: Number(dueDay),
       ...(color && { color }),
+      ...(card && inUse !== (card.inUse !== false) && { inUse }),
     })
   }
 
@@ -229,6 +236,15 @@ export function CardFormSheet({ card, hasHistory = false, busy = false, error, o
           {daySelect(dueDay, setDueDay)}
         </Field>
         {card && <ColorPicker value={color ?? accountColor(card, 'card')} onChange={setColor} />}
+        {card && (
+          <div>
+            <label className="check">
+              <input type="checkbox" role="switch" checked={inUse} onChange={(event) => setInUse(event.target.checked)} />
+              {text.inUse}
+            </label>
+            <p className="t-caption tone-neutral">{inUse ? text.inUseHelp : text.outOfUse}</p>
+          </div>
+        )}
         <SaveError error={error} />
         <Button type="submit" block disabled={busy}>
           {text.save}

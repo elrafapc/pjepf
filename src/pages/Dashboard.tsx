@@ -2,6 +2,7 @@
 // blocks stacked below it. Every figure comes from the same readers and domain rules as Mês and
 // Contas; the only thing changed from here is a profit distribution.
 
+import { cardShownInMonth } from '../domain/cardUse.ts'
 import { useEffect, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -630,6 +631,11 @@ function CardsBlock({ month, cards, data, setup, today }: CardsBlockProps) {
       today,
     ),
   }))
+  // A card out of use has a tile only in a month with something on it (ADR-061); the totals
+  // below still count every card.
+  const tiles = outlooks.filter(({ card }) =>
+    cardShownInMonth(card, data.cardTransactions.filter((t) => t.accountId === card.id), month),
+  )
   // One scale for every card, so the bars can be compared.
   const max = Math.max(0, ...outlooks.flatMap(({ outlook }) => outlook.next.map((n) => n.totalCents)))
   const committed = outlooks.reduce((sum, { outlook }) => sum + outlook.committedCents, 0)
@@ -653,7 +659,7 @@ function CardsBlock({ month, cards, data, setup, today }: CardsBlockProps) {
         </SetupHint>
       ) : (
         <div className="card-tiles">
-          {outlooks.map(({ card, outlook }) => (
+          {tiles.map(({ card, outlook }) => (
             <CardTile
               key={card.id}
               card={card}

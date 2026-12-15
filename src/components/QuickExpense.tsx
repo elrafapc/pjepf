@@ -132,7 +132,8 @@ function QuickExpenseForm({ onClose, onSaved, initialCardId }: Omit<QuickExpense
   useEffect(() => {
     let active = true
     listCards().then(
-      (list) => active && setCards(list),
+      // Cards out of use are not offered (ADR-061).
+      (list) => active && setCards(list.filter((card) => card.inUse !== false)),
       () => undefined,
     )
     return () => {

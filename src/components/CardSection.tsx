@@ -1,10 +1,13 @@
 // Mês → Cartões (SCREENS.md §2, T12): each card's statement due this month (ADR-008: a statement
 // counts in its due month), its total, paid status, "Informar fatura real" and "Pagar fatura".
 
+import { cardOwedMessage } from './cardOwedMessage.ts'
+import { cardShownInMonth } from '../domain/cardUse.ts'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { NoCheckingAccountError, requireCheckingAccount } from '../data/accounts.ts'
 import {
+  CardStillOwedError,
   listCards,
   listStatementTransactions,
   payStatement,
@@ -82,7 +85,8 @@ export default function CardSection({ month, onChanged }: CardSectionProps) {
       reload()
       onChanged?.()
     } catch (failure) {
-      setError(failure instanceof NoCheckingAccountError ? text.noChecking : text.saveError)
+      if (failure instanceof CardStillOwedError) setError(cardOwedMessage(failure.pending, money))
+      else setError(failure instanceof NoCheckingAccountError ? text.noChecking : text.saveError)
     } finally {
       running.current = false
       setBusy(false)
@@ -131,7 +135,11 @@ export default function CardSection({ month, onChanged }: CardSectionProps) {
   }
 
   const today = localDate()
-  const statements = data.cards.map((card) => ({
+  // A card out of use shows only when the month's statement has something on it (ADR-061).
+  const shown = data.cards.filter((card) =>
+    cardShownInMonth(card, data.transactions.filter((t) => t.accountId === card.id), month),
+  )
+  const statements = shown.map((card) => ({
     card,
     summary: statementSummary(
       data.transactions.filter((transaction) => transaction.accountId === card.id),

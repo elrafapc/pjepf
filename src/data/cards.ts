@@ -12,6 +12,7 @@
 // Signs follow the card's point of view: what is owed is negative.
 
 import { defaultAccountColor, type AccountColor } from '../domain/accountColor.ts'
+import { pendingStatements, type PendingStatement } from '../domain/cardUse.ts'
 import { purchaseInstallments, statementAdjustment, statementDates, statementSummary } from '../domain/installments.ts'
 import { monthLabel, monthOf, type Month } from '../domain/month.ts'
 import { ACCOUNT_COLUMNS, toAccount, type Account } from './accounts.ts'
@@ -21,6 +22,7 @@ import {
   assertDate,
   assertPositiveCents,
   insertRows,
+  listTransactions,
   localDate,
   TRANSACTION_COLUMNS,
   toTransaction,
@@ -36,7 +38,7 @@ export function isCard(account: Account): account is Card {
 }
 
 /** color is chosen in "Editar"; a new card takes the next default (ADR-041). */
-export type NewCard = { name: string; bank?: string | null; closingDay: number; dueDay: number; color?: AccountColor }
+export type NewCard = { name: string; bank?: string | null; closingDay: number; dueDay: number; color?: AccountColor; inUse?: boolean }
 
 function assertDay(day: number, label: string): void {
   if (!Number.isInteger(day) || day < 1 || day > 31) throw new Error(`Invalid ${label} day: ${day}`)
@@ -88,12 +90,30 @@ export async function createCard(householdId: string, input: NewCard): Promise<C
   return card
 }
 
-/** Edits name, bank, closing and due days. Purchases already logged keep their statements. */
+/** Thrown when a card with something left to pay is turned off (ADR-061). Nothing is saved. */
+export class CardStillOwedError extends Error {
+  readonly pending: PendingStatement[]
+
+  constructor(pending: PendingStatement[]) {
+    super('The card still has statements to pay')
+    this.name = 'CardStillOwedError'
+    this.pending = pending
+  }
+}
+
+/**
+ * Edits name, bank, closing and due days and whether the card is in use. Purchases already logged
+ * keep their statements. Turning off is refused while a statement has something left to pay.
+ */
 export async function updateCard(card: Card, input: NewCard): Promise<Card> {
   const name = input.name.trim()
   if (!name) throw new Error('Name is required')
   assertDay(input.closingDay, 'closing')
   assertDay(input.dueDay, 'due')
+  if (input.inUse === false && card.inUse !== false) {
+    const pending = pendingStatements(await listTransactions({ accountId: card.id }))
+    if (pending.length > 0) throw new CardStillOwedError(pending)
+  }
   const { data, error } = await getClient()
     .from('accounts')
     .update({
@@ -102,6 +122,7 @@ export async function updateCard(card: Card, input: NewCard): Promise<Card> {
       closing_day: input.closingDay,
       due_day: input.dueDay,
       ...(input.color && { color: input.color }),
+      ...(input.inUse !== undefined && { in_use: input.inUse }),
     })
     .eq('id', card.id)
     .select(ACCOUNT_COLUMNS)

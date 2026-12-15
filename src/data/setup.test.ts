@@ -63,6 +63,13 @@ describe('getSetupFacts', () => {
     })
   })
 
+  it('a card out of use asks for nothing, and comes last (ADR-061)', async () => {
+    db.fake.seed('accounts', [account('old', 'card', { in_use: false })])
+    await expect(getSetupFacts()).resolves.toMatchObject({ cardIds: ['old'], cardsHaveEntries: true })
+    db.fake.seed('accounts', [account('new', 'card')])
+    await expect(getSetupFacts()).resolves.toMatchObject({ cardIds: ['new', 'old'], cardsHaveEntries: false })
+  })
+
   it('a bill paid from the month plan is not a daily expense', async () => {
     db.fake.seed('accounts', [account('checking', 'checking')])
     db.fake.seed('transactions', [transaction({ account_id: 'checking', type: 'expense', month_entry_id: 'e1' })])

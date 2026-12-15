@@ -9,6 +9,7 @@ const {
   createCard,
   createCardPurchase,
   createPreloadedStatement,
+  CardStillOwedError,
   deleteCardPurchase,
   deletePreloadedStatement,
   PreloadedStatementExistsError,
@@ -32,7 +33,7 @@ const HOUSEHOLD = 'household-1'
 
 beforeEach(() => {
   db.fake = createFakeSupabase({
-    accounts: { archived: false, opening_date: '2026-12-01', bank: null, goal_cents: null, closing_day: null, due_day: null },
+    accounts: { in_use: true, archived: false, opening_date: '2026-12-01', bank: null, goal_cents: null, closing_day: null, due_day: null },
     transactions: {
       category_id: null,
       description: null,
@@ -411,5 +412,33 @@ describe('payStatement', () => {
     const box = await createAccount(HOUSEHOLD, { type: 'savings', name: 'Reserva', openingBalanceCents: 0 })
     await expect(payStatement(box, card, '2026-12-01', { amountCents: 1 })).rejects.toThrow('checking account')
     await expect(payStatement(checking, card, '2026-12-01', { amountCents: 0 })).rejects.toThrow('Invalid amount')
+  })
+})
+
+describe('turning a card off (ADR-061)', () => {
+  const values = { name: 'Cartão A', closingDay: 5, dueDay: 12 }
+
+  it('is refused while statements are unpaid or installments are to come, changing nothing', async () => {
+    const { card } = await setup()
+    await createCardPurchase(card, { amountCents: 10_000, installments: 3, categoryId: 'cat-1', description: '', date: '2026-12-06' })
+    const failure = await updateCard(card, { ...values, name: 'Outro', inUse: false }).catch((error: unknown) => error)
+    expect(failure).toBeInstanceOf(CardStillOwedError)
+    expect((failure as InstanceType<typeof CardStillOwedError>).pending).toEqual([
+      { month: '2027-01-01', remainingCents: 3_334 },
+      { month: '2027-02-01', remainingCents: 3_333 },
+      { month: '2027-03-01', remainingCents: 3_333 },
+    ])
+    expect(await getCard(card.id)).toEqual(card)
+  })
+
+  it('works once everything is paid, and can be turned on again', async () => {
+    const { checking, card } = await setup()
+    await createPreloadedStatement(card, '2026-12-01', 5_000)
+    await payStatement(checking, card, '2026-12-01', { amountCents: 5_000 })
+    const off = await updateCard(card, { ...values, inUse: false })
+    expect(off.inUse).toBe(false)
+    expect((await listCards()).map((item) => item.id)).toEqual([card.id])
+    const on = await updateCard(off, { ...values, inUse: true })
+    expect(on.inUse).toBeUndefined()
   })
 })

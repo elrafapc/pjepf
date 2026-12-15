@@ -3212,3 +3212,24 @@ a.btn {
   flex: none;
   white-space: nowrap;
 }
+
+/* Cards out of use, listed by name in Contas (ADR-061). */
+.resting-cards {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.resting-cards__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.resting-cards__name {
+  display: flex;
+  min-width: 0;
+  min-height: 44px;
+  align-items: center;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+}

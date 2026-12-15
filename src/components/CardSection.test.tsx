@@ -5,6 +5,7 @@ import type { Card } from '../data/cards.ts'
 import type { Transaction } from '../data/transactions.ts'
 
 const cardsApi = vi.hoisted(() => ({
+  CardStillOwedError: class extends Error {},
   listCards: vi.fn(),
   listStatementTransactions: vi.fn(),
   payStatement: vi.fn(),
@@ -126,6 +127,14 @@ describe('CardSection (Mês → Cartões)', () => {
     const b = within(await screen.findByRole('region', { name: 'Cartão B' }))
     expect(b.getByLabelText('Fatura do mês · vence 05/12: R$ 0,00')).toBeInTheDocument()
     expect(b.getByText('Sem registro')).toBeInTheDocument()
+  })
+
+  it('hides a card out of use when the month has nothing on it (ADR-061)', async () => {
+    cardsApi.listCards.mockResolvedValue([cardA, { ...cardB, inUse: false }])
+    cardsApi.listStatementTransactions.mockResolvedValue([tx({})])
+    renderSection()
+    expect(await screen.findByRole('region', { name: 'Cartão A' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Cartão B' })).not.toBeInTheDocument()
   })
 
   it('has no "Lançar compra": purchases go through "+ Gasto"', async () => {

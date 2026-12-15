@@ -5,6 +5,8 @@ import type { Card } from '../data/cards.ts'
 import type { Transaction } from '../data/transactions.ts'
 
 const cardsApi = vi.hoisted(() => ({
+  CardStillOwedError: class extends Error {},
+
   getCard: vi.fn(),
   listCards: vi.fn(),
   getCardPurchase: vi.fn(),
@@ -125,7 +127,7 @@ beforeEach(() => {
     { id: 'cat-2', householdId: 'household-1', name: 'Compras online', icon: null, archived: false },
   ])
   for (const [name, fn] of Object.entries(cardsApi)) {
-    if (name !== 'getCard' && name !== 'PreloadedStatementExistsError') (fn as ReturnType<typeof vi.fn>).mockResolvedValue({})
+    if (name !== 'getCard' && name !== 'PreloadedStatementExistsError' && name !== 'CardStillOwedError') (fn as ReturnType<typeof vi.fn>).mockResolvedValue({})
   }
   cardsApi.listCards.mockResolvedValue([CARD])
   cardsApi.getCardPurchase.mockResolvedValue({

@@ -31,6 +31,8 @@ export type Account = {
   followSuggestion?: boolean
   /** "Esta caixinha não rende": left out of the yield reminder. */
   noYield?: boolean
+  /** Cards only: false = "Fora de uso" (ADR-061). Absent = in use. */
+  inUse?: boolean
 }
 
 export type NewAccount = {
@@ -66,7 +68,7 @@ export class NoBusinessAccountError extends Error {
 }
 
 export const ACCOUNT_COLUMNS =
-  'id, household_id, type, name, bank, opening_balance_cents, opening_date, goal_cents, closing_day, due_day, color, is_emergency_fund, follow_suggestion, no_yield, archived, created_at'
+  'id, household_id, type, name, bank, opening_balance_cents, opening_date, goal_cents, closing_day, due_day, color, is_emergency_fund, follow_suggestion, no_yield, in_use, archived, created_at'
 
 export function toAccount(row: AccountRow): Account {
   return {
@@ -85,6 +87,7 @@ export function toAccount(row: AccountRow): Account {
     ...(row.is_emergency_fund && { isEmergencyFund: true }),
     ...(row.follow_suggestion && { followSuggestion: true }),
     ...(row.no_yield && { noYield: true }),
+    ...(row.in_use === false && { inUse: false }),
   }
 }
 

@@ -488,7 +488,7 @@ No topo ficam o mês e o **Saldo econômico**. O que falta fazer fica no sino da
 - **Para onde foi o dinheiro**: seus gastos por categoria. Escolha **Dia a dia**, **Cartões** ou **Tudo**. Contas fixas e pagamentos de fatura não entram aqui. As categorias maiores aparecem pelo nome e as menores ficam juntas em **Demais categorias**, com a quantidade entre parênteses. Toque nela para ver cada uma. A categoria **Outros** sempre aparece sozinha.
 - **A pagar**: contas e faturas do mês que faltam pagar, na ordem do vencimento. As atrasadas aparecem marcadas.
 - **A receber**: o que ainda falta entrar. **Para você** soma o salário e o pró-labore ainda não recebidos e o lucro que você ainda não retirou.
-- **Cartões**: a fatura que vence no mês, as dos meses seguintes e quanto você já deve nos próximos 6 meses.
+- **Cartões**: a fatura que vence no mês, as dos meses seguintes e quanto você já deve nos próximos 6 meses. Um cartão **fora de uso** só aparece no mês em que tem valor.
 - **Planejamento**: uma barra por grupo. A parte preenchida é o que foi pago, o traço é o previsto e o fim da barra é o destinado.
 - **Caixinhas**: quanto há em cada uma e quanto falta para a meta.
 - **Não identificado no mês**: aparece só quando há diferença com o banco.
@@ -547,7 +547,7 @@ O gasto entra com a data de hoje. Se foi em outro dia, mude a data depois, no ex
 **Anotar uma compra no cartão:**
 
 1. Toque em **+ Gasto**.
-2. Em **Pago com**, escolha o cartão.
+2. Em **Pago com**, escolha o cartão. Cartões fora de uso não aparecem aqui.
 3. Digite o valor.
 4. Se a compra não foi hoje, toque na linha abaixo do valor e mude a **Data da compra**.
 5. Escolha o número de parcelas.
@@ -669,7 +669,7 @@ Para ver e pagar as faturas que vencem no mês.
 #### O que aparece
 
 - O total das faturas e quanto **Falta pagar**.
-- Um quadro por cartão, com valor, datas e situação.
+- Um quadro por cartão, com valor, datas e situação. Um cartão **fora de uso** só aparece no mês em que a fatura tem algum valor.
 
 A situação pode ser:
 
@@ -784,7 +784,7 @@ Para ver quanto há em cada lugar e o histórico de cada conta.
 #### O que aparece
 
 - **Conta corrente**: saldo e **Conferir saldo**.
-- **Cartões**: a fatura que vence no mês escolhido.
+- **Cartões**: a fatura que vence no mês escolhido. Um cartão **fora de uso** só aparece no mês em que tem valor. Nos outros meses, o nome dele fica no quadro **Cartões fora de uso**.
 - **Caixinhas**: saldo e meta. O botão **ⓘ Fundo de emergência** mostra quanto vale a pena ter de reserva. A caixinha escolhida como reserva vem marcada com **Reserva de emergência**.
 - **Conta PJ**: saldo e **Conferir saldo**.
 
@@ -872,6 +872,18 @@ Depósitos, rendimentos, ajustes e resgates ainda não podem ser editados nem ap
 3. Escolha o dia do fechamento e o dia do vencimento.
 4. Toque em **Salvar**.
 
+**Parar de usar um cartão:**
+
+1. No cartão, toque em **Editar**.
+2. Desligue **Cartão em uso**.
+3. Toque em **Salvar**.
+
+O cartão sai do **+ Gasto** e deixa de ocupar espaço nos meses em que não tem valor. O histórico e os totais continuam iguais, e ele não gera lembretes nem dicas.
+
+Só dá para desligar quando não há nada a pagar. Se ainda houver fatura em aberto ou parcelas para os próximos meses, o app mostra o mês e o valor, e nada muda.
+
+**Voltar a usar um cartão:** em **Contas**, no quadro **Cartões fora de uso**, toque em **Editar**, ligue **Cartão em uso** e toque em **Salvar**.
+
 ### 3.9 Tela do cartão
 
 #### Para que serve
@@ -884,6 +896,7 @@ Para ver todas as faturas de um cartão e as compras de cada uma. Chegue até el
 - Uma linha com as faturas, incluindo as que ainda vão vencer.
 - As compras da fatura escolhida.
 - **Faturas já existentes**: valores de compras feitas antes de você usar o app.
+- Um aviso, se o cartão está fora de uso.
 
 #### Como fazer
 
@@ -906,6 +919,8 @@ Em uma compra parcelada, a mudança vale para todas as parcelas.
 Faça uma por mês. As compras novas somam a esse valor.
 
 **Mudar o cartão:** toque em **Editar**. Mudar os dias não move as compras já anotadas.
+
+**Cartão fora de uso:** nele não aparece **Lançar compra**. Para voltar a usar, toque em **Editar** e ligue **Cartão em uso** (veja 3.8).
 
 **Excluir o cartão:** em **Editar**, toque em **Excluir**. Se o cartão já tem histórico, ele é **arquivado**: some das listas, mas o histórico fica guardado.
 

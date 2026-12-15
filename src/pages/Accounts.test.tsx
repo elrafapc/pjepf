@@ -34,6 +34,11 @@ const txApi = vi.hoisted(() => ({
   localDate: () => '2026-12-09',
 }))
 const cardsApi = vi.hoisted(() => ({
+  CardStillOwedError: class extends Error {
+    constructor(readonly pending: { month: string; remainingCents: number }[]) {
+      super('owed')
+    }
+  },
   createCard: vi.fn(),
   updateCard: vi.fn(),
   removeCard: vi.fn(),
@@ -594,6 +599,45 @@ describe('Accounts', () => {
       expect(txApi.listTransactions).toHaveBeenCalledWith({ accountId: 'card-1' })
       // A card is not a savings box nor the checking account.
       expect(screen.queryByText('Nenhuma caixinha ainda.')).toBeInTheDocument()
+    })
+
+    it('a card out of use shows only in a month with value, else by name to turn it on again', async () => {
+      const off = { ...card, inUse: false }
+      setData([checking, off])
+      txApi.listTransactions.mockResolvedValue([])
+      renderPage()
+      const resting = within(await screen.findByRole('region', { name: 'Cartões fora de uso' }))
+      expect(screen.queryByRole('region', { name: 'Cartão A' })).not.toBeInTheDocument()
+      fireEvent.click(resting.getByRole('button', { name: 'Editar Cartão A' }))
+      const toggle = within(screen.getByRole('dialog', { name: 'Editar cartão' })).getByRole('switch', { name: 'Cartão em uso' })
+      expect(toggle).not.toBeChecked()
+      fireEvent.click(toggle)
+      cardsApi.updateCard.mockResolvedValue({})
+      fireEvent.click(screen.getByRole('button', { name: 'Salvar' }))
+      await waitFor(() => expect(cardsApi.updateCard).toHaveBeenCalledWith(off, expect.objectContaining({ inUse: true })))
+    })
+
+    it('a card out of use with something on the statement shows normally', async () => {
+      setData([checking, { ...card, inUse: false }])
+      txApi.listTransactions.mockImplementation(async (filter: { accountId: string }) =>
+        filter.accountId === 'card-1'
+          ? [transaction({ id: 'p1', accountId: 'card-1', type: 'expense', amountCents: -5_000, invoiceMonth: currentMonth() })]
+          : [],
+      )
+      renderPage()
+      expect(await screen.findByRole('region', { name: 'Cartão A' })).toBeInTheDocument()
+      expect(screen.queryByRole('region', { name: 'Cartões fora de uso' })).not.toBeInTheDocument()
+    })
+
+    it('says why a card with something to pay cannot be turned off', async () => {
+      setData([checking, card])
+      cardsApi.updateCard.mockRejectedValue(new cardsApi.CardStillOwedError([{ month: '2027-01-01', remainingCents: 3_334 }]))
+      renderPage()
+      fireEvent.click(within(await screen.findByRole('region', { name: 'Cartão A' })).getByRole('button', { name: 'Editar Cartão A' }))
+      const sheet = within(screen.getByRole('dialog', { name: 'Editar cartão' }))
+      fireEvent.click(sheet.getByRole('switch', { name: 'Cartão em uso' }))
+      fireEvent.click(sheet.getByRole('button', { name: 'Salvar' }))
+      expect(await sheet.findByRole('alert')).toHaveTextContent('fatura de jan/2027, falta R$ 33,34')
     })
 
     it('"Editar" on a card opens the form prefilled, and saves or archives it', async () => {

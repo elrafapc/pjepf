@@ -699,6 +699,22 @@ async function checkBusinessAccount(
   const second = await asInsider.from('accounts').insert(account(hid, 'business', 'RLS check PJ 2'))
   check('business account: a second one in the household is refused', second.error?.code === UNIQUE_VIOLATION, second)
 
+  // "Cartão fora de uso" (0022): in use by default; only the household changes it.
+  const card = await asInsider
+    .from('accounts')
+    .insert({ ...account(hid, 'card', 'RLS check card'), closing_day: 1, due_day: 8 })
+    .select('id, in_use')
+    .single()
+  check('card in use: a new card starts in use (0022)', card.data?.in_use === true, card)
+  if (card.error) throw new Error('Cannot continue without the card fixture')
+  const cardId = card.data.id as string
+  for (const [who, client] of [['outsider', asOutsider], ['neighbor', asNeighbor]] as const) {
+    const off = await client.from('accounts').update({ in_use: false }).eq('id', cardId).select('id')
+    check(`card in use: ${who} cannot turn a card off`, Boolean(off.error) || off.data?.length === 0, off)
+  }
+  const off = await asInsider.from('accounts').update({ in_use: false }).eq('id', cardId).select('in_use').single()
+  check('card in use: insider turns it off', off.data?.in_use === false, off)
+
   // A profit distribution: two transfer legs sharing a group, no month entry.
   const group = crypto.randomUUID()
   const leg = (household: string, accountId: string, amount: number, transferGroup = group) => ({

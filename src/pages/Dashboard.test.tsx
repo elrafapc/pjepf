@@ -493,6 +493,19 @@ describe('Início', () => {
     expect(textOf(cards)).toContain('Fatura do mês · vence 08/12R$ 0,00')
   })
 
+  it('has no tile for a card out of use with nothing that month, and still totals it (ADR-061)', async () => {
+    const base = data({ cardTransactions: [transaction({ id: 'jan', accountId: 'card', amountCents: -50_000, invoiceMonth: '2027-01-01' })] })
+    api.getDashboard.mockResolvedValue({
+      ...base,
+      accounts: base.accounts.map((item) => (item.id === 'card' ? { ...item, inUse: false } : item)),
+    })
+    renderDashboard()
+    await loaded()
+    const cards = card('Cartões')
+    expect(within(cards).queryByRole('link', { name: /Cartão Exemplo/ })).not.toBeInTheDocument()
+    expect(textOf(cards)).toContain('Comprometido nos próximos 6 mesesR$ 500,00')
+  })
+
   it('says "Sem dados neste mês" in the pill and the plan before the household\'s first month', async () => {
     api.getDashboard.mockResolvedValue(data({ startMonth: '2027-01-01' }))
     renderDashboard()

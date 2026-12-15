@@ -148,6 +148,13 @@ describe('QuickExpense', () => {
       cardsApi.listCards.mockResolvedValue([CARD])
     })
 
+    it('does not offer a card out of use', async () => {
+      cardsApi.listCards.mockResolvedValue([CARD, { ...CARD, id: 'card-off', name: 'Cartão parado', inUse: false }])
+      renderSheet()
+      expect(await sheet().findByRole('button', { name: 'Cartão A' })).toBeInTheDocument()
+      expect(sheet().queryByRole('button', { name: 'Cartão parado' })).not.toBeInTheDocument()
+    })
+
     async function pickCard() {
       const paidWith = within(sheet().getByRole('group', { name: 'Pago com' }))
       fireEvent.click(await paidWith.findByRole('button', { name: 'Cartão A' }))
