@@ -48,7 +48,8 @@ npm run import:parse -- --undo history-<12 hex> --household <uuid>
 What is written (ADR-060): plan lines as one-off `month_entries`, done, with no transaction
 ("retirada" rows as other outflows); the pró-labore as one recurring item ended before the cutoff
 with a done entry per month; each statement as a `preloaded_statement` on its card (closing day)
-plus a payment transfer from the conta corrente (due date), with the conta corrente's opening
+plus a payment transfer from the conta corrente (due date; one that closed
+before jan/2024 is dated 01/01/2024), with the conta corrente's opening
 balance raised by what they paid; the emergency fund's month-end balances (zeros included) in
 `account_balance_history`. Cards created by `--create-accounts` start out of use (ADR-061).
 Every row carries the batch id `history-<first 12 hex of sha256(spreadsheet + map)>`;

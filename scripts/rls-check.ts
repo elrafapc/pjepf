@@ -1470,6 +1470,9 @@ async function checkHistoryImport(
     return total + (batches.data?.length ?? 0)
   }
   const before = await balances()
+  // jsonb and unordered selects don't keep key order: compare entry by entry.
+  const sameEntries = (a: Record<string, number> | undefined, b: Record<string, number>) =>
+    Object.keys(a ?? {}).length === Object.keys(b).length && Object.entries(b).every(([key, value]) => a?.[key] === value)
   const payload = (extra: Record<string, unknown> = {}) => ({
     household_id: hid,
     batch_id: BATCH,
@@ -1526,7 +1529,7 @@ async function checkHistoryImport(
     check(`history import: ${label} wrote nothing`, (await batchRows()) === 0)
   }
   const unchanged = await balances()
-  check('history import: refused batches left every balance and account as it was', JSON.stringify(unchanged) === JSON.stringify(before), {
+  check('history import: refused batches left every balance and account as it was', sameEntries(unchanged, before), {
     before,
     unchanged,
   })
@@ -1537,8 +1540,7 @@ async function checkHistoryImport(
   const result = ok.data as { counts?: Record<string, number>; start_month?: string } | null
   check(
     'history import: rows written per table',
-    JSON.stringify(result?.counts) ===
-      JSON.stringify({ accounts: 1, month_entries: 3, recurring_items: 1, transactions: 6, account_balance_history: 2 }),
+    sameEntries(result?.counts, { accounts: 1, month_entries: 3, recurring_items: 1, transactions: 6, account_balance_history: 2 }),
     result?.counts,
   )
   const afterImport = await balances()
@@ -1585,7 +1587,7 @@ async function checkHistoryImport(
   check('history import: undo removes the batch', !undo.error, undo.error)
   check('history import: nothing of the batch is left (the created card included)', (await batchRows()) === 0)
   const afterUndo = await balances()
-  check('history import: after undo every account is back as before', JSON.stringify(afterUndo) === JSON.stringify(before), { before, afterUndo })
+  check('history import: after undo every account is back as before', sameEntries(afterUndo, before), { before, afterUndo })
 }
 
 async function run() {

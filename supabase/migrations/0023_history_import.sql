@@ -315,14 +315,14 @@ begin
     values (hid, 'business_cost', item ->> 'name', 0, (item ->> 'start_month')::date, (item ->> 'end_month')::date, true, batch)
     returning id into salary_id;
     if exists (
-      select 1 from jsonb_array_elements(item -> 'months') m
+      select 1 from jsonb_array_elements(item -> 'months') as e(m)
        where (m ->> 'month')::date not between (item ->> 'start_month')::date and (item ->> 'end_month')::date
     ) then
       raise exception 'invalid_payload' using errcode = 'P0001', detail = 'owner salary month outside the item';
     end if;
     insert into public.month_entries (household_id, month, recurring_item_id, kind, amount_cents, status, import_batch)
     select hid, (m ->> 'month')::date, salary_id, 'business_cost', (m ->> 'amount_cents')::bigint, 'done', batch
-      from jsonb_array_elements(item -> 'months') m;
+      from jsonb_array_elements(item -> 'months') as e(m);
   end if;
 
   -- Card statements: pre-loaded on the card (closing day) and paid from checking (due date).
@@ -362,7 +362,7 @@ begin
     fund_id := public.history_import_account(hid, refs, payload ->> 'emergency_fund', 'savings');
     insert into public.account_balance_history (household_id, account_id, month, balance_cents, import_batch)
     select hid, fund_id, (b ->> 'month')::date, (b ->> 'balance_cents')::bigint, batch
-      from jsonb_array_elements(payload -> 'balances') b;
+      from jsonb_array_elements(payload -> 'balances') as e(b);
     if exists (select 1 from public.account_balance_history where household_id = hid and import_batch = batch and month >= cutoff) then
       raise exception 'not_before_cutoff' using errcode = 'P0001', detail = 'balance';
     end if;

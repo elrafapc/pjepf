@@ -109,6 +109,16 @@ describe('buildPayload', () => {
     expect(payload.opening_deltas).toEqual({ 'checking-1': 80000 })
   })
 
+  it('dates a statement that closed before the history starts in its first month', () => {
+    const records = [statement('2024-01-01', 'Cartão Velho', 1000), statement('2024-02-01', 'Cartão Velho', 2000)]
+    const { payload } = build(records)
+    expect(payload.statements.map((s) => [s.invoice_month, s.closing_date, s.due_date])).toEqual([
+      ['2024-01-01', '2024-01-01', '2024-01-05'],
+      ['2024-02-01', '2024-01-25', '2024-02-05'],
+    ])
+    expect(simulate(payload, appState()).startMonthAfter).toBe('2024-01-01')
+  })
+
   it('creates only the missing card, out of use with the map’s days, and keeps the existing accounts', () => {
     const { payload, plan } = build()
     expect(payload.new_accounts).toEqual([

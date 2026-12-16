@@ -11,7 +11,7 @@ import { addMonths, compareMonths, monthLabel, monthOf, type Month } from '../..
 import type { ItemKind } from '../../src/domain/recurrence.ts'
 import { balancesOf, type AppAccount, type AppState } from './appState.ts'
 import { normalize } from './layout.ts'
-import { LAST_MONTH, type ImportMap, type ImportRecord, type RecordType } from './mapping.ts'
+import { FIRST_MONTH, LAST_MONTH, type ImportMap, type ImportRecord, type RecordType } from './mapping.ts'
 
 /** The history ends in nov/2026, so the app's first month with data must be dez/2026 (ADR-023). */
 export const REQUIRED_CUTOFF: Month = addMonths(LAST_MONTH, 1)
@@ -222,7 +222,9 @@ export function buildPayload({ records, app, householdId, batch, map = {}, creat
       card: card.ref,
       invoice_month: invoice,
       amount_cents: r.amountCents,
-      closing_date: dates.closingDate,
+      // A statement that closed before the history starts is dated in its first month, so the
+      // household's first month with data is that month and not the one before.
+      closing_date: dates.closingDate < FIRST_MONTH ? FIRST_MONTH : dates.closingDate,
       due_date: dates.dueDate,
       // The same text "Pagar fatura" writes (src/data/cards.ts).
       description: `Fatura ${card.name} ${monthLabel(invoice)}`,
@@ -409,6 +411,8 @@ export function formatPlan(built: Built, sim: Simulation, app: AppState, flags: 
   if (plan.statementsByCard.length) {
     lines.push('Statements (pre-loaded on the card + paid from the conta corrente on the due date):')
     for (const s of plan.statementsByCard) lines.push(`  - ${label(s.ref)}: ${s.count} statements, ${money(s.cents)}`)
+    const moved = payload.statements.filter((s) => s.closing_date === FIRST_MONTH).length
+    if (moved) lines.push(`  ${moved} of them closed before ${monthLabel(FIRST_MONTH)} and are dated on its 1st`)
   }
   if (plan.ownerSalary) {
     const o = plan.ownerSalary
